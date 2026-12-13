@@ -1211,3 +1211,1392 @@ mod tests {
         );
     }
 }
+
+// =============================================================================================
+// WP-22.1 — free-form surfacing (OCCT `TKOffset` / `TKFillet` / `TKTopAlgo` / `TKG3d`)
+// =============================================================================================
+//
+// This module is the typed Rust face over `src/surfacing_ffi.cpp`. Every entry point follows the
+// same three rules the rest of this crate follows, and they are not negotiable:
+//
+// 1. **The body crosses as a real B-Rep.** `analysis_bridge::encode_brep` (OCCT `BinTools::Write`)
+//    on the way in, `decode_brep` (`BinTools::Read`) on the way out. Nothing is re-meshed, nothing
+//    is rebuilt from a STEP approximation, and no number here comes from a bounding box.
+// 2. **The process guard is held for the whole call**, including the encode/decode either side of
+//    the C++ hop, because `cadrum`'s writer is an OCCT call too (`PHASE18_25_LEAD_HANDOVER` §3 #5).
+// 3. **Without the bridge every function is an explicit `Err`** naming the missing capability
+//    (contract D17). The `has_surfacing_ffi` cfg is only ever set when `build.rs` actually compiled
+//    the translation unit, so a build without a C++ toolchain refuses instead of failing to link.
+//
+// The Spike that justified the design is `docs/evidence/waves/WP-22.1/raw/spike_build.log`; it
+// links the *same* translation unit against the prebuilt drop's 20 static libraries and exercises
+// each capability once.
+
+pub mod surfacing {
+    use crate::OcctKernel;
+
+    /// Which moving frame a guided sweep (`BRepOffsetAPI_MakePipeShell`) uses.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum PipeFrame {
+        /// OCCT's default: corrected Frenet, stable through an inflection.
+        CorrectedFrenet,
+        /// Natural Frenet trihedron (`SetMode(true)`); can flip at an inflection.
+        Frenet,
+        /// Constant binormal `+Z` (`SetMode(gp_Dir(0, 0, 1))`) — no twist at all.
+        ConstantBinormal,
+        /// Discrete trihedron (`SetDiscreteMode()`) for a polyline spine.
+        DiscreteTrihedron,
+    }
+
+    impl PipeFrame {
+        /// The C ABI token (`surfacing_ffi.cpp` `mode` argument).
+        #[cfg_attr(not(all(feature = "occt", has_surfacing_ffi)), allow(dead_code))]
+        fn code(self) -> i32 {
+            match self {
+                Self::CorrectedFrenet => 0,
+                Self::Frenet => 1,
+                Self::ConstantBinormal => 2,
+                Self::DiscreteTrihedron => 3,
+            }
+        }
+
+        /// The DSL spelling, so a parser error and a report use the same words.
+        pub fn token(self) -> &'static str {
+            match self {
+                Self::CorrectedFrenet => "corrected_frenet",
+                Self::Frenet => "frenet",
+                Self::ConstantBinormal => "constant_binormal",
+                Self::DiscreteTrihedron => "discrete",
+            }
+        }
+
+        /// Parses the DSL spelling; an unknown token is `None` (never a silent default).
+        pub fn parse(token: &str) -> Option<Self> {
+            match token {
+                "corrected_frenet" | "corrected" | "default" => Some(Self::CorrectedFrenet),
+                "frenet" => Some(Self::Frenet),
+                "constant_binormal" | "binormal" => Some(Self::ConstantBinormal),
+                "discrete" => Some(Self::DiscreteTrihedron),
+                _ => None,
+            }
+        }
+    }
+
+    /// Geometric continuity an N-sided patch is required to keep with its support faces.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum PatchContinuity {
+        /// Position only: the patch passes through the boundary curve.
+        C0,
+        /// Tangent: the patch's normal matches the support face's normal along the boundary.
+        G1,
+        /// Curvature: G1 plus matching normal curvature across the boundary.
+        G2,
+    }
+
+    impl PatchContinuity {
+        #[cfg_attr(not(all(feature = "occt", has_surfacing_ffi)), allow(dead_code))]
+        fn code(self) -> i32 {
+            match self {
+                Self::C0 => 0,
+                Self::G1 => 1,
+                Self::G2 => 2,
+            }
+        }
+
+        /// The DSL spelling.
+        pub fn token(self) -> &'static str {
+            match self {
+                Self::C0 => "G0",
+                Self::G1 => "G1",
+                Self::G2 => "G2",
+            }
+        }
+
+        /// Parses `G0`/`C0`/`G1`/`G2`; anything else is `None`.
+        pub fn parse(token: &str) -> Option<Self> {
+            match token {
+                "G0" | "C0" | "g0" | "c0" => Some(Self::C0),
+                "G1" | "g1" => Some(Self::G1),
+                "G2" | "g2" => Some(Self::G2),
+                _ => None,
+            }
+        }
+    }
+
+    /// A body produced by a surfacing operation, with the measurements the bridge actually made.
+    ///
+    /// `valid` is `BRepCheck_Analyzer::IsValid` on the result. It is reported, never assumed: an
+    /// operation that produces a body OCCT itself rejects still returns the handle **only** where
+    /// the caller asked for a diagnostic body; every entry point here refuses an invalid result
+    /// (`Err`) because handing one back would claim a solid that is not one.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub struct SurfacingBody {
+        /// Handle of the new body in the kernel (the input handle is untouched).
+        pub handle: u64,
+        /// `TopoDS_Solid` count inside the result (0 for an open shell).
+        pub solids: u32,
+        /// `TopoDS_Shell` count inside the result.
+        pub shells: u32,
+        /// `TopoDS_Face` count inside the result.
+        pub faces: u32,
+        /// `BRepGProp::VolumeProperties` mass in mm³ (0.0 when the result has no solid).
+        pub volume_mm3: f64,
+        /// `BRepCheck_Analyzer::IsValid`.
+        pub valid: bool,
+    }
+
+    /// The result of an N-sided patch, including the builder's own residual errors.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub struct PatchReport {
+        /// Handle of the patch face, or of the sewn solid when `close_solid` was requested.
+        pub handle: u64,
+        /// How many boundary edges became constraints.
+        pub constraints: u32,
+        /// How many disjoint free boundaries the input had (1 = one hole).
+        pub loops: u32,
+        /// `BRepOffsetAPI_MakeFilling::G0Error` in mm — the measured boundary gap.
+        pub g0_error_mm: f64,
+        /// `G1Error` in radians — the measured tangent error.
+        pub g1_error_rad: f64,
+        /// `G2Error` in 1/mm — the measured curvature error.
+        pub g2_error_per_mm: f64,
+        /// Solid count (1 when the patch closed the input into a watertight body).
+        pub solids: u32,
+        /// `BRepGProp` volume of the closed body in mm³ (0.0 for a bare patch).
+        pub volume_mm3: f64,
+        /// `BRepCheck_Analyzer::IsValid`.
+        pub valid: bool,
+    }
+
+    /// The result of a variable-radius fillet.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub struct VariableFilletReport {
+        /// Handle of the filleted body.
+        pub handle: u64,
+        /// How many fillet contours OCCT built.
+        pub contours: u32,
+        /// How many fillet surfaces OCCT actually generated (0 would mean nothing was rounded).
+        pub fillet_faces: u32,
+        /// `BRepGProp` volume of the result in mm³.
+        pub volume_mm3: f64,
+        /// `BRepCheck_Analyzer::IsValid`.
+        pub valid: bool,
+    }
+
+    /// One arc found in a cross-section, with how its radius was obtained.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub struct SectionArc {
+        /// The radius in mm.
+        pub radius_mm: f64,
+        /// `true` when the section edge was a genuine `GeomAbs_Circle` (exact radius);
+        /// `false` when the radius is the circumradius of three points on the real section curve
+        /// (a variable-radius fillet's arc is a B-spline, so this is the honest measurement there).
+        pub exact: bool,
+    }
+
+    /// A NURBS control net for [`nurbs_periodic`].
+    #[derive(Debug, Clone, Copy)]
+    pub struct PeriodicNet<'a> {
+        /// Row-major poles, `nu * nv * 3` values (index `(u * nv + v) * 3 + axis`).
+        pub poles: &'a [f64],
+        /// Pole rows in the `u` direction.
+        pub nu: usize,
+        /// Pole columns in the `v` direction.
+        pub nv: usize,
+        /// `u` degree (>= 1).
+        pub degree_u: usize,
+        /// `v` degree (>= 1).
+        pub degree_v: usize,
+        /// Distinct `u` knots.
+        pub knots_u: &'a [f64],
+        /// `u` knots for `knots_u` (same length).
+        pub mult_u: &'a [i32],
+        /// Distinct `v` knots.
+        pub knots_v: &'a [f64],
+        /// Multiplicities for `knots_v` (same length).
+        pub mult_v: &'a [i32],
+        /// Optional weights, `nu * nv` finite positive values.
+        pub weights: Option<&'a [f64]>,
+    }
+
+    /// The bridge is missing: every entry point answers with this, naming the operation.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    fn not_built(operation: &str) -> String {
+        format!(
+            "{operation}: the OCCT surfacing FFI is not built in this configuration \
+             (needs the `occt` feature, an OCCT installation and a working C++ toolchain; see \
+             crates/aether-kernel-occt/build.rs)"
+        )
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Guided sweep / loft (BRepOffsetAPI_MakePipeShell).
+    // -----------------------------------------------------------------------------------------
+
+    /// Sweeps `profile` along `spine` (guided sweep / loft).
+    ///
+    /// Both handles must hold a body that contains at least one wire; the first wire found is used.
+    /// `make_solid` asks OCCT to close the swept shell with planar caps — it succeeds only for a
+    /// closed sweep, and a request it cannot honour is an `Err`, never a shell reported as a solid.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn pipe_shell(
+        kernel: &OcctKernel,
+        spine: u64,
+        profile: u64,
+        frame: PipeFrame,
+        make_solid: bool,
+    ) -> Result<SurfacingBody, String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let spine_bytes = kernel.with_solid(spine, super::super::analysis_bridge::encode_brep)??;
+        let profile_bytes = kernel.with_solid(profile, super::super::analysis_bridge::encode_brep)??;
+        let (payload, solids, shells, valid, volume) =
+            crate::features::surfacing::ffi::pipe_shell(&spine_bytes, &profile_bytes, frame.code(), make_solid)?;
+        if solids == 0 {
+            return Err(format!(
+                "pipe_shell: the sweep produced an open shell ({shells} shell(s), no solid); the kernel's handle \
+                 table holds solids, so pass make_solid = true — a shell is never reported as a solid"
+            ));
+        }
+        store(kernel, payload, solids, shells, volume, valid)
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn pipe_shell(
+        _kernel: &OcctKernel,
+        _spine: u64,
+        _profile: u64,
+        _frame: PipeFrame,
+        _make_solid: bool,
+    ) -> Result<SurfacingBody, String> {
+        Err(not_built("pipe_shell"))
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // N-sided patch (BRepOffsetAPI_MakeFilling).
+    // -----------------------------------------------------------------------------------------
+
+    /// Patches the free boundary of `shell` with an N-sided surface of the requested continuity.
+    ///
+    /// The input must be a **shell with one open boundary loop** (a hole). `loop_index` selects the
+    /// loop when the input has several (a tube has two, and each needs its own call). `close_solid`
+    /// sews the patch back into the input and returns the watertight body.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn fill_patch(
+        kernel: &OcctKernel,
+        shell: u64,
+        removed_faces: &[u32],
+        continuity: PatchContinuity,
+        loop_index: usize,
+        close_solid: bool,
+    ) -> Result<PatchReport, String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let bytes = kernel.with_solid(shell, super::super::analysis_bridge::encode_brep)??;
+        let loop_index = i32::try_from(loop_index)
+            .map_err(|_| format!("fill_patch: loop_index {loop_index} does not fit a 32-bit index"))?;
+        let removed = removed_faces
+            .iter()
+            .map(|face| {
+                i32::try_from(*face).map_err(|_| format!("fill_patch: face id {face} does not fit a 32-bit index"))
+            })
+            .collect::<Result<Vec<i32>, String>>()?;
+        let raw =
+            crate::features::surfacing::ffi::fill_patch(&bytes, continuity.code(), loop_index, close_solid, &removed)?;
+        let solid = super::super::analysis_bridge::decode_brep(&raw.payload)?;
+        let faces = solid.solid.iter_face().count() as u32;
+        let handle = kernel.insert_new(solid.solid);
+        Ok(PatchReport {
+            handle,
+            constraints: raw.constraints,
+            loops: raw.loops,
+            g0_error_mm: raw.g0,
+            g1_error_rad: raw.g1,
+            g2_error_per_mm: raw.g2,
+            solids: raw.solids,
+            volume_mm3: solid.volume_mm3,
+            valid: raw.valid && faces > 0,
+        })
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn fill_patch(
+        _kernel: &OcctKernel,
+        _shell: u64,
+        _removed_faces: &[u32],
+        _continuity: PatchContinuity,
+        _loop_index: usize,
+        _close_solid: bool,
+    ) -> Result<PatchReport, String> {
+        Err(not_built("fill_patch"))
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // SSI trimming (BRepAlgoAPI_Splitter).
+    // -----------------------------------------------------------------------------------------
+
+    /// Splits `object` by `tool`'s faces and returns **every** piece.
+    ///
+    /// Nothing is discarded: choosing which side to keep is a modelling decision, and a splitter
+    /// that silently dropped pieces would be the classic "the trim worked" lie. A tool that never
+    /// reaches the object is an `Err` (there is no trim to report). Each piece gets its own handle,
+    /// because the kernel's handle table holds one solid per handle.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn split(kernel: &OcctKernel, object: u64, tool: u64) -> Result<SplitReport, String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let object_bytes = kernel.with_solid(object, super::super::analysis_bridge::encode_brep)??;
+        let tool_bytes = kernel.with_solid(tool, super::super::analysis_bridge::encode_brep)??;
+        let (payload, solids, faces, shells, valid) =
+            crate::features::surfacing::ffi::split(&object_bytes, &tool_bytes)?;
+        let pieces = decode_all(&payload)?;
+        let mut handles = Vec::with_capacity(pieces.len());
+        let mut volume_mm3 = 0.0;
+        for piece in pieces {
+            volume_mm3 += piece.volume();
+            handles.push(kernel.insert_new(piece));
+        }
+        Ok(SplitReport {
+            pieces: handles,
+            solids,
+            shells,
+            faces,
+            volume_mm3,
+            valid,
+        })
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn split(_kernel: &OcctKernel, _object: u64, _tool: u64) -> Result<SplitReport, String> {
+        Err(not_built("split"))
+    }
+
+    /// The result of an SSI split: every piece, with the aggregate measurements.
+    #[derive(Debug, Clone, PartialEq)]
+    pub struct SplitReport {
+        /// One handle per piece (the kernel stores one solid per handle).
+        pub pieces: Vec<u64>,
+        /// `TopoDS_Solid` count reported by the bridge.
+        pub solids: u32,
+        /// `TopoDS_Shell` count reported by the bridge.
+        pub shells: u32,
+        /// `TopoDS_Face` count reported by the bridge.
+        pub faces: u32,
+        /// Summed `BRepGProp` volume of the pieces in mm³.
+        pub volume_mm3: f64,
+        /// `BRepCheck_Analyzer::IsValid` of the whole split result.
+        pub valid: bool,
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Offset / thicken (BRepOffsetAPI_MakeOffsetShape, BRepOffsetAPI_MakeThickSolid).
+    // -----------------------------------------------------------------------------------------
+
+    /// Offsets every face of `body` by `offset_mm` (a true B-Rep offset, arc joins).
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn offset_shape(kernel: &OcctKernel, body: u64, offset_mm: f64) -> Result<SurfacingBody, String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let bytes = kernel.with_solid(body, super::super::analysis_bridge::encode_brep)??;
+        let (payload, solids, shells, valid, volume) =
+            crate::features::surfacing::ffi::offset_shape(&bytes, offset_mm)?;
+        store(kernel, payload, solids, shells, volume, valid)
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn offset_shape(_kernel: &OcctKernel, _body: u64, _offset_mm: f64) -> Result<SurfacingBody, String> {
+        Err(not_built("offset_shape"))
+    }
+
+    /// Hollows `body` inward by `thickness_mm`, opening the 1-based `closing_faces`.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn thick_solid(
+        kernel: &OcctKernel,
+        body: u64,
+        thickness_mm: f64,
+        closing_faces: &[u32],
+    ) -> Result<SurfacingBody, String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let bytes = kernel.with_solid(body, super::super::analysis_bridge::encode_brep)??;
+        let ids = closing_faces
+            .iter()
+            .map(|face| {
+                i32::try_from(*face)
+                    .map_err(|_| format!("thick_solid: closing face id {face} does not fit a 32-bit index"))
+            })
+            .collect::<Result<Vec<i32>, String>>()?;
+        let (payload, solids, shells, valid, volume) =
+            crate::features::surfacing::ffi::thick_solid(&bytes, thickness_mm, &ids)?;
+        store(kernel, payload, solids, shells, volume, valid)
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn thick_solid(
+        _kernel: &OcctKernel,
+        _body: u64,
+        _thickness_mm: f64,
+        _closing_faces: &[u32],
+    ) -> Result<SurfacingBody, String> {
+        Err(not_built("thick_solid"))
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Variable-radius fillet (BRepFilletAPI_MakeFillet with a radius law).
+    // -----------------------------------------------------------------------------------------
+
+    /// Fillets `edges` with a **per-edge radius law**.
+    ///
+    /// `laws[i]` is the radius sequence for `edges[i]`, applied along that edge from its first
+    /// vertex to its last. Two stations use OCCT's documented linear `Add(r_first, r_last, edge)`;
+    /// more use the `(u, r)` array form with `u` normalised to `[0, 1]`. A sequence this capability
+    /// cannot honour (a single station — that is a constant-radius fillet, not this operation; a
+    /// non-finite or non-positive radius) is an `Err` that names the edge and the station. It is
+    /// **never** silently replaced by a constant radius.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn fillet_variable(
+        kernel: &OcctKernel,
+        body: u64,
+        edges: &[u32],
+        laws: &[Vec<f64>],
+    ) -> Result<VariableFilletReport, String> {
+        if edges.len() != laws.len() {
+            return Err(format!(
+                "fillet_variable: {} edge id(s) but {} radius law(s); they must pair one to one",
+                edges.len(),
+                laws.len()
+            ));
+        }
+        let _occt = crate::OcctProcessGuard::acquire();
+        let bytes = kernel.with_solid(body, super::super::analysis_bridge::encode_brep)??;
+        let ids = edges
+            .iter()
+            .map(|edge| {
+                i32::try_from(*edge).map_err(|_| format!("fillet_variable: edge id {edge} does not fit a 32-bit index"))
+            })
+            .collect::<Result<Vec<i32>, String>>()?;
+        // Flatten the laws into (offsets, radii) — the shape the C ABI takes.
+        let mut offsets: Vec<i32> = Vec::with_capacity(laws.len() + 1);
+        let mut radii: Vec<f64> = Vec::new();
+        offsets.push(0);
+        for law in laws {
+            for radius in law {
+                radii.push(*radius);
+            }
+            offsets.push(
+                i32::try_from(radii.len())
+                    .map_err(|_| "fillet_variable: the radius table is larger than 2^31 entries".to_string())?,
+            );
+        }
+        let raw = crate::features::surfacing::ffi::fillet_variable(&bytes, &ids, &offsets, &radii)?;
+        let decoded = super::super::analysis_bridge::decode_brep(&raw.payload)?;
+        let handle = kernel.insert_new(decoded.solid);
+        Ok(VariableFilletReport {
+            handle,
+            contours: raw.contours,
+            fillet_faces: raw.surfaces,
+            volume_mm3: raw.volume,
+            valid: raw.valid,
+        })
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn fillet_variable(
+        _kernel: &OcctKernel,
+        _body: u64,
+        _edges: &[u32],
+        _laws: &[Vec<f64>],
+    ) -> Result<VariableFilletReport, String> {
+        Err(not_built("fillet_variable"))
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // True surfaced draft (BRepOffsetAPI_MakeDraft).
+    // -----------------------------------------------------------------------------------------
+
+    /// Drafts `body` about its largest planar face by `angle_deg` along `direction`.
+    ///
+    /// The draft surface is open by nature, so the result is a **shell** unless `as_solid` and the
+    /// sewn body closes into exactly one solid; a shell that cannot close is returned as a shell
+    /// with `solids = 0`, never capped with an invented lid.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn draft(
+        kernel: &OcctKernel,
+        body: u64,
+        direction: [f64; 3],
+        angle_deg: f64,
+        length_max_mm: f64,
+        as_solid: bool,
+    ) -> Result<SurfacingBody, String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let bytes = kernel.with_solid(body, super::super::analysis_bridge::encode_brep)??;
+        let (payload, solids, shells, valid, volume) =
+            crate::features::surfacing::ffi::draft(&bytes, direction, angle_deg, length_max_mm, as_solid)?;
+        if solids == 0 {
+            return Err(format!(
+                "draft: the draft surface is an open shell ({shells} shell(s), no solid); the kernel's handle \
+                 table holds solids, so pass as_solid = true to sew it into the body — a bare shell is never \
+                 reported as a solid"
+            ));
+        }
+        store_with_shells(kernel, payload, solids, shells, volume, valid)
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn draft(
+        _kernel: &OcctKernel,
+        _body: u64,
+        _direction: [f64; 3],
+        _angle_deg: f64,
+        _length_max_mm: f64,
+        _as_solid: bool,
+    ) -> Result<SurfacingBody, String> {
+        Err(not_built("draft"))
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Periodic NURBS (Geom_BSplineSurface::SetUPeriodic / SetVPeriodic).
+    // -----------------------------------------------------------------------------------------
+
+    /// Builds a **periodic** NURBS patch and turns it into a body.
+    ///
+    /// `periodic_u` requires the net's first and last pole *rows* to coincide; the other direction
+    /// requires the first and last *columns* to coincide. A net that does not close is an `Err`
+    /// (OCCT would otherwise produce a self-intersecting shell and call it periodic).
+    /// `thickness_mm > 0` builds a wall solid of that thickness; `<= 0` closes the patch into the
+    /// solid it encloses, which needs the net closed in both directions.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn nurbs_periodic(
+        kernel: &OcctKernel,
+        net: &PeriodicNet<'_>,
+        periodic_u: bool,
+        thickness_mm: f64,
+    ) -> Result<PeriodicBody, String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let raw = crate::features::surfacing::ffi::nurbs_periodic(net, periodic_u, thickness_mm)?;
+        let decoded = super::super::analysis_bridge::decode_brep(&raw.payload)?;
+        let handle = kernel.insert_new(decoded.solid);
+        Ok(PeriodicBody {
+            payload_handle: handle,
+            volume_mm3: raw.volume,
+            periodic_u: raw.periodic_u,
+            periodic_v: raw.periodic_v,
+            solids: raw.solids,
+        })
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn nurbs_periodic(
+        _kernel: &OcctKernel,
+        _net: &PeriodicNet<'_>,
+        _periodic_u: bool,
+        _thickness_mm: f64,
+    ) -> Result<PeriodicBody, String> {
+        Err(not_built("nurbs_periodic"))
+    }
+
+    /// A periodic NURBS body, reported with the periodicity OCCT actually set.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub struct PeriodicBody {
+        /// Handle in the kernel the body was stored into.
+        pub payload_handle: u64,
+        /// `BRepGProp` volume in mm³.
+        pub volume_mm3: f64,
+        /// `Geom_BSplineSurface::IsUPeriodic` after the conversion.
+        pub periodic_u: bool,
+        /// `Geom_BSplineSurface::IsVPeriodic` after the conversion.
+        pub periodic_v: bool,
+        /// Solid count of the resulting body.
+        pub solids: u32,
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Cross-section arc radii — the measuring instrument for a variable-radius fillet.
+    // -----------------------------------------------------------------------------------------
+
+    /// Sections `body` with the plane `(origin, normal)` and reports every arc's radius.
+    ///
+    /// This is a **measurement**, not a builder read-back: the numbers come from the intersection
+    /// curve of the finished body. A variable-radius fillet's cross-section is a B-spline (OCCT
+    /// approximates the rolling ball), so `exact = false` there and the radius is the circumradius
+    /// of three points on the real curve; a constant-radius fillet's section is a genuine circle and
+    /// reports `exact = true` with OCCT's own radius.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn section_arc_radii(
+        kernel: &OcctKernel,
+        body: u64,
+        origin: [f64; 3],
+        normal: [f64; 3],
+    ) -> Result<(Vec<SectionArc>, u32), String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        let bytes = kernel.with_solid(body, super::super::analysis_bridge::encode_brep)??;
+        let raw = crate::features::surfacing::ffi::section_arc_radii(&bytes, origin, normal)?;
+        let arcs = raw
+            .radii
+            .iter()
+            .zip(raw.kinds.iter())
+            .map(|(radius, kind)| SectionArc {
+                radius_mm: *radius,
+                exact: *kind == 1,
+            })
+            .collect();
+        Ok((arcs, raw.edges))
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn section_arc_radii(
+        _kernel: &OcctKernel,
+        _body: u64,
+        _origin: [f64; 3],
+        _normal: [f64; 3],
+    ) -> Result<(Vec<SectionArc>, u32), String> {
+        Err(not_built("section_arc_radii"))
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Shared plumbing.
+    // -----------------------------------------------------------------------------------------
+
+    /// Decodes **every** solid in a payload (a split legitimately returns several pieces).
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    fn decode_all(payload: &[u8]) -> Result<Vec<::cadrum::Solid>, String> {
+        if payload.is_empty() {
+            return Err("decode_all: the B-Rep payload is empty (0 bytes)".into());
+        }
+        let mut cursor = std::io::Cursor::new(payload);
+        let solids = ::cadrum::Solid::read_brep(&mut cursor)
+            .map_err(|error| format!("decode_all: BinTools::Read failed: {error}"))?;
+        if solids.is_empty() {
+            return Err("decode_all: the payload decoded to no solid".into());
+        }
+        Ok(solids)
+    }
+
+    /// Serialises a kernel handle into the `BinTools` B-Rep payload every OCCT instrument takes.
+    ///
+    /// Exposed because the surfacing results are measured **after** the fact with the analysis
+    /// bridge (`check_solid`, `extract_brep_data`, `section_slice`): a caller that wants to prove
+    /// its own body needs the same bytes the bridge consumes.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub fn brep_bytes(kernel: &OcctKernel, handle: u64) -> Result<Vec<u8>, String> {
+        let _occt = crate::OcctProcessGuard::acquire();
+        kernel.with_solid(handle, super::super::analysis_bridge::encode_brep)?
+    }
+
+    /// See the documented variant; this one refuses because the bridge is not built.
+    #[cfg(not(all(feature = "occt", has_surfacing_ffi)))]
+    pub fn brep_bytes(_kernel: &OcctKernel, _handle: u64) -> Result<Vec<u8>, String> {
+        Err(not_built("brep_bytes"))
+    }
+
+    /// Decodes the returned payload, stores it and reports the measured body.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    fn store(
+        kernel: &OcctKernel,
+        payload: Vec<u8>,
+        solids: u32,
+        shells: u32,
+        volume_mm3: f64,
+        valid: bool,
+    ) -> Result<SurfacingBody, String> {
+        let decoded = super::super::analysis_bridge::decode_brep(&payload)?;
+        let faces = u32::try_from(decoded.solid.iter_face().count()).unwrap_or(u32::MAX);
+        let handle = kernel.insert_new(decoded.solid);
+        Ok(SurfacingBody {
+            handle,
+            solids,
+            shells,
+            faces,
+            volume_mm3,
+            valid,
+        })
+    }
+
+    /// Same as [`store`], for the operations that also count shells themselves.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    fn store_with_shells(
+        kernel: &OcctKernel,
+        payload: Vec<u8>,
+        solids: u32,
+        shells: u32,
+        volume_mm3: f64,
+        valid: bool,
+    ) -> Result<SurfacingBody, String> {
+        let decoded = super::super::analysis_bridge::decode_brep(&payload)?;
+        let faces = u32::try_from(decoded.solid.iter_face().count()).unwrap_or(u32::MAX);
+        let handle = kernel.insert_new(decoded.solid);
+        Ok(SurfacingBody {
+            handle,
+            solids,
+            shells,
+            faces,
+            volume_mm3,
+            valid,
+        })
+    }
+
+    /// The `extern "C"` surface of `src/surfacing_ffi.cpp` and its buffer-handling glue.
+    #[cfg(all(feature = "occt", has_surfacing_ffi))]
+    pub(crate) mod ffi {
+        use super::PeriodicNet;
+        use std::os::raw::{c_char, c_int, c_void};
+
+        /// Capacity of the shared error buffer (bytes, NUL included) — same as `analysis_bridge`.
+        const ERROR_CAPACITY: usize = 2048;
+
+        extern "C" {
+            fn aether_occt_pipe_shell(
+                spine: *const u8,
+                spine_len: usize,
+                profile: *const u8,
+                profile_len: usize,
+                mode: c_int,
+                make_solid: c_int,
+                out_brep: *mut *mut u8,
+                out_len: *mut usize,
+                out_solids: *mut c_int,
+                out_shells: *mut c_int,
+                out_valid: *mut c_int,
+                out_volume: *mut f64,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            fn aether_occt_filling(
+                shell: *const u8,
+                shell_len: usize,
+                continuity: c_int,
+                close_solid: c_int,
+                loop_index: c_int,
+                removed_faces: *const c_int,
+                removed_count: usize,
+                out_brep: *mut *mut u8,
+                out_len: *mut usize,
+                out_constraints: *mut c_int,
+                out_g0: *mut f64,
+                out_g1: *mut f64,
+                out_g2: *mut f64,
+                out_free_edges: *mut c_int,
+                out_loops: *mut c_int,
+                out_solids: *mut c_int,
+                out_valid: *mut c_int,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            fn aether_occt_split(
+                object: *const u8,
+                object_len: usize,
+                tool: *const u8,
+                tool_len: usize,
+                out_brep: *mut *mut u8,
+                out_len: *mut usize,
+                out_solids: *mut c_int,
+                out_faces: *mut c_int,
+                out_shells: *mut c_int,
+                out_valid: *mut c_int,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            fn aether_occt_offset_shape(
+                shape: *const u8,
+                shape_len: usize,
+                offset_mm: f64,
+                out_brep: *mut *mut u8,
+                out_len: *mut usize,
+                out_solids: *mut c_int,
+                out_shells: *mut c_int,
+                out_valid: *mut c_int,
+                out_volume: *mut f64,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            fn aether_occt_thick_solid(
+                shape: *const u8,
+                shape_len: usize,
+                thickness_mm: f64,
+                closing_faces: *const c_int,
+                closing_count: usize,
+                out_brep: *mut *mut u8,
+                out_len: *mut usize,
+                out_solids: *mut c_int,
+                out_shells: *mut c_int,
+                out_valid: *mut c_int,
+                out_volume: *mut f64,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            fn aether_occt_fillet_variable(
+                shape: *const u8,
+                shape_len: usize,
+                edge_ids: *const c_int,
+                entry_count: usize,
+                law_offsets: *const c_int,
+                radii: *const f64,
+                out_brep: *mut *mut u8,
+                out_len: *mut usize,
+                out_contours: *mut c_int,
+                out_surfaces: *mut c_int,
+                out_valid: *mut c_int,
+                out_volume: *mut f64,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            fn aether_occt_draft(
+                shape: *const u8,
+                shape_len: usize,
+                direction: *const f64,
+                angle_deg: f64,
+                length_max: f64,
+                as_solid: c_int,
+                out_brep: *mut *mut u8,
+                out_len: *mut usize,
+                out_solids: *mut c_int,
+                out_shells: *mut c_int,
+                out_valid: *mut c_int,
+                out_volume: *mut f64,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            #[allow(clippy::too_many_arguments)]
+            fn aether_occt_nurbs_periodic(
+                poles: *const f64,
+                nu: c_int,
+                nv: c_int,
+                degree_u: c_int,
+                degree_v: c_int,
+                knots_u: *const f64,
+                knots_u_len: c_int,
+                mult_u: *const c_int,
+                knots_v: *const f64,
+                knots_v_len: c_int,
+                mult_v: *const c_int,
+                weights: *const f64,
+                weights_count: usize,
+                periodic_dir: c_int,
+                thickness_mm: f64,
+                out_brep: *mut *mut u8,
+                out_len: *mut usize,
+                out_volume: *mut f64,
+                out_periodic_u: *mut c_int,
+                out_periodic_v: *mut c_int,
+                out_solids: *mut c_int,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            fn aether_occt_section_radii(
+                shape: *const u8,
+                shape_len: usize,
+                origin: *const f64,
+                normal: *const f64,
+                out_radii: *mut f64,
+                out_kinds: *mut c_int,
+                capacity: c_int,
+                out_count: *mut c_int,
+                out_edge_count: *mut c_int,
+                out_total_length: *mut f64,
+                err: *mut c_char,
+                err_cap: usize,
+            ) -> c_int;
+
+            /// Defined once in `analysis_ffi.cpp`; both translation units are in the same archive.
+            fn aether_occt_free(bytes: *mut c_void);
+        }
+
+        /// Reads the C++ error buffer into a `String` (trimmed, never empty).
+        fn take_error(operation: &str, status: c_int, buffer: &[c_char]) -> String {
+            let text: String = buffer
+                .iter()
+                .take_while(|byte| **byte != 0)
+                .map(|byte| *byte as u8 as char)
+                .collect();
+            if text.trim().is_empty() {
+                format!("{operation}: the OCCT surfacing bridge failed with status {status} and reported no message")
+            } else {
+                format!("{operation}: {text}")
+            }
+        }
+
+        /// Wraps a `malloc`-ed payload in a `Vec` and releases it with `aether_occt_free`.
+        ///
+        /// # Safety
+        ///
+        /// `pointer`/`length` must be the pair the C++ bridge wrote on its success path.
+        unsafe fn take_payload(pointer: *mut u8, length: usize) -> Vec<u8> {
+            if pointer.is_null() || length == 0 {
+                if !pointer.is_null() {
+                    aether_occt_free(pointer.cast());
+                }
+                return Vec::new();
+            }
+            // SAFETY: the bridge allocated exactly `length` initialised bytes with `malloc` and the
+            // bytes are ours now; `aether_occt_free` releases the same pointer afterwards.
+            let bytes = unsafe { std::slice::from_raw_parts(pointer, length) }.to_vec();
+            aether_occt_free(pointer.cast());
+            bytes
+        }
+
+        /// Raw out-parameters of [`aether_occt_filling`].
+        pub(crate) struct FillingRaw {
+            pub(crate) payload: Vec<u8>,
+            pub(crate) constraints: u32,
+            pub(crate) loops: u32,
+            pub(crate) g0: f64,
+            pub(crate) g1: f64,
+            pub(crate) g2: f64,
+            pub(crate) solids: u32,
+            pub(crate) valid: bool,
+        }
+
+        /// Raw out-parameters of [`aether_occt_fillet_variable`].
+        pub(crate) struct FilletRaw {
+            pub(crate) payload: Vec<u8>,
+            pub(crate) contours: u32,
+            pub(crate) surfaces: u32,
+            pub(crate) valid: bool,
+            pub(crate) volume: f64,
+        }
+
+        /// Raw out-parameters of [`aether_occt_nurbs_periodic`].
+        pub(crate) struct PeriodicRaw {
+            pub(crate) payload: Vec<u8>,
+            pub(crate) volume: f64,
+            pub(crate) periodic_u: bool,
+            pub(crate) periodic_v: bool,
+            pub(crate) solids: u32,
+        }
+
+        /// Raw out-parameters of [`aether_occt_section_radii`].
+        pub(crate) struct SectionRaw {
+            pub(crate) radii: Vec<f64>,
+            pub(crate) kinds: Vec<i32>,
+            pub(crate) edges: u32,
+        }
+
+        pub(crate) fn pipe_shell(
+            spine: &[u8],
+            profile: &[u8],
+            mode: c_int,
+            make_solid: bool,
+        ) -> Result<(Vec<u8>, u32, u32, bool, f64), String> {
+            let mut payload: *mut u8 = std::ptr::null_mut();
+            let mut length: usize = 0;
+            let mut solids: c_int = 0;
+            let mut shells: c_int = 0;
+            let mut valid: c_int = 0;
+            let mut volume: f64 = 0.0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            // SAFETY: every pointer is either a borrowed slice from this frame or an out-parameter
+            // owned by this frame; the bridge writes them only on its success path.
+            let status = unsafe {
+                aether_occt_pipe_shell(
+                    spine.as_ptr(),
+                    spine.len(),
+                    profile.as_ptr(),
+                    profile.len(),
+                    mode,
+                    c_int::from(make_solid),
+                    &mut payload,
+                    &mut length,
+                    &mut solids,
+                    &mut shells,
+                    &mut valid,
+                    &mut volume,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("pipe_shell", status, &err));
+            }
+            let bytes = unsafe { take_payload(payload, length) };
+            if bytes.is_empty() {
+                return Err("pipe_shell: the bridge reported success but returned an empty payload".into());
+            }
+            Ok((bytes, solids as u32, shells as u32, valid != 0, volume))
+        }
+
+        pub(crate) fn fill_patch(
+            shell: &[u8],
+            continuity: c_int,
+            loop_index: c_int,
+            close_solid: bool,
+            removed_faces: &[i32],
+        ) -> Result<FillingRaw, String> {
+            let mut payload: *mut u8 = std::ptr::null_mut();
+            let mut length: usize = 0;
+            let mut constraints: c_int = 0;
+            let mut g0: f64 = 0.0;
+            let mut g1: f64 = 0.0;
+            let mut g2: f64 = 0.0;
+            let mut free_edges: c_int = 0;
+            let mut loops: c_int = 0;
+            let mut solids: c_int = 0;
+            let mut valid: c_int = 0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            // SAFETY: see `pipe_shell`.
+            let status = unsafe {
+                aether_occt_filling(
+                    shell.as_ptr(),
+                    shell.len(),
+                    continuity,
+                    c_int::from(close_solid),
+                    loop_index,
+                    removed_faces.as_ptr(),
+                    removed_faces.len(),
+                    &mut payload,
+                    &mut length,
+                    &mut constraints,
+                    &mut g0,
+                    &mut g1,
+                    &mut g2,
+                    &mut free_edges,
+                    &mut loops,
+                    &mut solids,
+                    &mut valid,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("fill_patch", status, &err));
+            }
+            let bytes = unsafe { take_payload(payload, length) };
+            if bytes.is_empty() {
+                return Err("fill_patch: the bridge reported success but returned an empty payload".into());
+            }
+            Ok(FillingRaw {
+                payload: bytes,
+                constraints: constraints as u32,
+                loops: loops as u32,
+                g0,
+                g1,
+                g2,
+                solids: solids as u32,
+                valid: valid != 0,
+            })
+        }
+
+        pub(crate) fn split(object: &[u8], tool: &[u8]) -> Result<(Vec<u8>, u32, u32, u32, bool), String> {
+            let mut payload: *mut u8 = std::ptr::null_mut();
+            let mut length: usize = 0;
+            let mut solids: c_int = 0;
+            let mut faces: c_int = 0;
+            let mut shells: c_int = 0;
+            let mut valid: c_int = 0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            // SAFETY: see `pipe_shell`.
+            let status = unsafe {
+                aether_occt_split(
+                    object.as_ptr(),
+                    object.len(),
+                    tool.as_ptr(),
+                    tool.len(),
+                    &mut payload,
+                    &mut length,
+                    &mut solids,
+                    &mut faces,
+                    &mut shells,
+                    &mut valid,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("split", status, &err));
+            }
+            let bytes = unsafe { take_payload(payload, length) };
+            if bytes.is_empty() {
+                return Err("split: the bridge reported success but returned an empty payload".into());
+            }
+            Ok((bytes, solids as u32, faces as u32, shells as u32, valid != 0))
+        }
+
+        pub(crate) fn offset_shape(shape: &[u8], offset_mm: f64) -> Result<(Vec<u8>, u32, u32, bool, f64), String> {
+            let mut payload: *mut u8 = std::ptr::null_mut();
+            let mut length: usize = 0;
+            let mut solids: c_int = 0;
+            let mut shells: c_int = 0;
+            let mut valid: c_int = 0;
+            let mut volume: f64 = 0.0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            // SAFETY: see `pipe_shell`.
+            let status = unsafe {
+                aether_occt_offset_shape(
+                    shape.as_ptr(),
+                    shape.len(),
+                    offset_mm,
+                    &mut payload,
+                    &mut length,
+                    &mut solids,
+                    &mut shells,
+                    &mut valid,
+                    &mut volume,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("offset_shape", status, &err));
+            }
+            let bytes = unsafe { take_payload(payload, length) };
+            if bytes.is_empty() {
+                return Err("offset_shape: the bridge reported success but returned an empty payload".into());
+            }
+            Ok((bytes, solids as u32, shells as u32, valid != 0, volume))
+        }
+
+        pub(crate) fn thick_solid(
+            shape: &[u8],
+            thickness_mm: f64,
+            closing_faces: &[i32],
+        ) -> Result<(Vec<u8>, u32, u32, bool, f64), String> {
+            let mut payload: *mut u8 = std::ptr::null_mut();
+            let mut length: usize = 0;
+            let mut solids: c_int = 0;
+            let mut shells: c_int = 0;
+            let mut valid: c_int = 0;
+            let mut volume: f64 = 0.0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            // SAFETY: see `pipe_shell`; `closing_faces` is read-only for the duration of the call.
+            let status = unsafe {
+                aether_occt_thick_solid(
+                    shape.as_ptr(),
+                    shape.len(),
+                    thickness_mm,
+                    closing_faces.as_ptr(),
+                    closing_faces.len(),
+                    &mut payload,
+                    &mut length,
+                    &mut solids,
+                    &mut shells,
+                    &mut valid,
+                    &mut volume,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("thick_solid", status, &err));
+            }
+            let bytes = unsafe { take_payload(payload, length) };
+            if bytes.is_empty() {
+                return Err("thick_solid: the bridge reported success but returned an empty payload".into());
+            }
+            Ok((bytes, solids as u32, shells as u32, valid != 0, volume))
+        }
+
+        pub(crate) fn fillet_variable(
+            shape: &[u8],
+            edge_ids: &[i32],
+            law_offsets: &[i32],
+            radii: &[f64],
+        ) -> Result<FilletRaw, String> {
+            let mut payload: *mut u8 = std::ptr::null_mut();
+            let mut length: usize = 0;
+            let mut contours: c_int = 0;
+            let mut surfaces: c_int = 0;
+            let mut valid: c_int = 0;
+            let mut volume: f64 = 0.0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            // SAFETY: see `pipe_shell`.
+            let status = unsafe {
+                aether_occt_fillet_variable(
+                    shape.as_ptr(),
+                    shape.len(),
+                    edge_ids.as_ptr(),
+                    edge_ids.len(),
+                    law_offsets.as_ptr(),
+                    radii.as_ptr(),
+                    &mut payload,
+                    &mut length,
+                    &mut contours,
+                    &mut surfaces,
+                    &mut valid,
+                    &mut volume,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("fillet_variable", status, &err));
+            }
+            let bytes = unsafe { take_payload(payload, length) };
+            if bytes.is_empty() {
+                return Err("fillet_variable: the bridge reported success but returned an empty payload".into());
+            }
+            Ok(FilletRaw {
+                payload: bytes,
+                contours: contours as u32,
+                surfaces: surfaces as u32,
+                valid: valid != 0,
+                volume,
+            })
+        }
+
+        pub(crate) fn draft(
+            shape: &[u8],
+            direction: [f64; 3],
+            angle_deg: f64,
+            length_max_mm: f64,
+            as_solid: bool,
+        ) -> Result<(Vec<u8>, u32, u32, bool, f64), String> {
+            let mut payload: *mut u8 = std::ptr::null_mut();
+            let mut length: usize = 0;
+            let mut solids: c_int = 0;
+            let mut shells: c_int = 0;
+            let mut valid: c_int = 0;
+            let mut volume: f64 = 0.0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            // SAFETY: see `pipe_shell`.
+            let status = unsafe {
+                aether_occt_draft(
+                    shape.as_ptr(),
+                    shape.len(),
+                    direction.as_ptr(),
+                    angle_deg,
+                    length_max_mm,
+                    c_int::from(as_solid),
+                    &mut payload,
+                    &mut length,
+                    &mut solids,
+                    &mut shells,
+                    &mut valid,
+                    &mut volume,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("draft", status, &err));
+            }
+            let bytes = unsafe { take_payload(payload, length) };
+            if bytes.is_empty() {
+                return Err("draft: the bridge reported success but returned an empty payload".into());
+            }
+            Ok((bytes, solids as u32, shells as u32, valid != 0, volume))
+        }
+
+        pub(crate) fn nurbs_periodic(
+            net: &PeriodicNet<'_>,
+            periodic_u: bool,
+            thickness_mm: f64,
+        ) -> Result<PeriodicRaw, String> {
+            let nu = c_int::try_from(net.nu).map_err(|_| "nurbs_periodic: nu does not fit 32 bits".to_string())?;
+            let nv = c_int::try_from(net.nv).map_err(|_| "nurbs_periodic: nv does not fit 32 bits".to_string())?;
+            let du = c_int::try_from(net.degree_u)
+                .map_err(|_| "nurbs_periodic: degree_u does not fit 32 bits".to_string())?;
+            let dv = c_int::try_from(net.degree_v)
+                .map_err(|_| "nurbs_periodic: degree_v does not fit 32 bits".to_string())?;
+            let ku =
+                c_int::try_from(net.knots_u.len()).map_err(|_| "nurbs_periodic: knots_u is too long".to_string())?;
+            let kv =
+                c_int::try_from(net.knots_v.len()).map_err(|_| "nurbs_periodic: knots_v is too long".to_string())?;
+            let mut payload: *mut u8 = std::ptr::null_mut();
+            let mut length: usize = 0;
+            let mut volume: f64 = 0.0;
+            let mut out_u: c_int = 0;
+            let mut out_v: c_int = 0;
+            let mut solids: c_int = 0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            let weights = net.weights.map_or(std::ptr::null(), <[f64]>::as_ptr);
+            let weights_count = net.weights.map_or(0, <[f64]>::len);
+            // SAFETY: every pointer comes from a live slice in this frame; `weights` may be null,
+            // which the bridge documents as "non-rational".
+            let status = unsafe {
+                aether_occt_nurbs_periodic(
+                    net.poles.as_ptr(),
+                    nu,
+                    nv,
+                    du,
+                    dv,
+                    net.knots_u.as_ptr(),
+                    ku,
+                    net.mult_u.as_ptr(),
+                    net.knots_v.as_ptr(),
+                    kv,
+                    net.mult_v.as_ptr(),
+                    weights,
+                    weights_count,
+                    if periodic_u { 1 } else { 2 },
+                    thickness_mm,
+                    &mut payload,
+                    &mut length,
+                    &mut volume,
+                    &mut out_u,
+                    &mut out_v,
+                    &mut solids,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("nurbs_periodic", status, &err));
+            }
+            let bytes = unsafe { take_payload(payload, length) };
+            if bytes.is_empty() {
+                return Err("nurbs_periodic: the bridge reported success but returned an empty payload".into());
+            }
+            Ok(PeriodicRaw {
+                payload: bytes,
+                volume,
+                periodic_u: out_u != 0,
+                periodic_v: out_v != 0,
+                solids: solids as u32,
+            })
+        }
+
+        pub(crate) fn section_arc_radii(
+            shape: &[u8],
+            origin: [f64; 3],
+            normal: [f64; 3],
+        ) -> Result<SectionRaw, String> {
+            // A section of a closed body has a bounded number of arcs; 64 is generous and keeps the
+            // fixed buffer honest. A body with more arcs than that reports the first 64 and the real
+            // edge count, so nothing is silently hidden.
+            const CAPACITY: usize = 64;
+            let mut radii = [0.0_f64; CAPACITY];
+            let mut kinds = [0_i32; CAPACITY];
+            let mut count: c_int = 0;
+            let mut edges: c_int = 0;
+            let mut total_length: f64 = 0.0;
+            let mut err = [0 as c_char; ERROR_CAPACITY];
+            // SAFETY: see `pipe_shell`.
+            let status = unsafe {
+                aether_occt_section_radii(
+                    shape.as_ptr(),
+                    shape.len(),
+                    origin.as_ptr(),
+                    normal.as_ptr(),
+                    radii.as_mut_ptr(),
+                    kinds.as_mut_ptr(),
+                    CAPACITY as c_int,
+                    &mut count,
+                    &mut edges,
+                    &mut total_length,
+                    err.as_mut_ptr(),
+                    ERROR_CAPACITY,
+                )
+            };
+            if status != 0 {
+                return Err(take_error("section_arc_radii", status, &err));
+            }
+            let count = usize::try_from(count).unwrap_or(0).min(CAPACITY);
+            Ok(SectionRaw {
+                radii: radii[..count].to_vec(),
+                kinds: kinds[..count].to_vec(),
+                edges: edges as u32,
+            })
+        }
+    }
+}

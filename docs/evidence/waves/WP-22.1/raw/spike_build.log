@@ -1,0 +1,35 @@
+=== compiler ===
+=== the 20 OCCT static libraries, exactly as vendor/cadrum/build.rs emits them ===
+TKernel.lib TKMath.lib TKBRep.lib TKTopAlgo.lib TKPrim.lib TKBO.lib TKBool.lib TKShHealing.lib TKMesh.lib TKGeomBase.lib TKGeomAlgo.lib TKG3d.lib TKG2d.lib TKXSBase.lib TKDE.lib TKDECascade.lib TKOffset.lib TKFillet.lib TKFeat.lib TKDESTEP.lib
+=== compiling surfacing_ffi.cpp (product translation unit) ===
+surfacing_ffi.cpp
+G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc\TopTools_ListOfShape.hxx(27): warning: TopTools_ListOfShape.hxx is deprecated since OCCT 8.0.0. Use NCollection types directly.
+G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc\TopTools_IndexedDataMapOfShapeListOfShape.hxx(31): warning: TopTools_IndexedDataMapOfShapeListOfShape.hxx is deprecated since OCCT 8.0.0. Use NCollection_IndexedDataMap<TopoDS_Shape, TopTools_ListOfShape, TopTools_ShapeMapHasher> directly.
+G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc\TopTools_IndexedMapOfShape.hxx(28): warning: TopTools_IndexedMapOfShape.hxx is deprecated since OCCT 8.0.0. Use NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> directly.
+=== compiling spike_main.cpp ===
+spike_main.cpp
+G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc\TopTools_IndexedMapOfShape.hxx(28): warning: TopTools_IndexedMapOfShape.hxx is deprecated since OCCT 8.0.0. Use NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> directly.
+=== linking ===
+  ÕýÔÚ´´½¨¿â surfacing_spike.lib ºÍ¶ÔÏó surfacing_spike.exp
+=== object and image sizes ===
+surfacing_ffi.obj
+spike_main.obj
+surfacing_spike.exe
+=== running ===
+WP-22.1 surfacing spike â€” Dec 13 2026
+[PASS] pipe_shell(shell)          shell sweep: 2 faces, 1 shell(s), solids=0, valid=1, payload 2029 B
+[PASS] pipe_shell(make_solid)     make_solid: solids=1, volume=3926.99 mm3
+[PASS] filling(N=4,G1,watertight) loops=1, constraints=4, G0=1.00486e-14 mm, G1=0 rad, G2=0, solids=1, valid=1, volume=18000 mm3 (expected 18000)
+[PASS] filling(N=5,G1,watertight) loops=1, constraints=5, G0=1.00486e-14 mm, G1=0 rad, G2=0, solids=1, valid=1, volume=18000 mm3 (expected 18000)
+[PASS] filling(N=3,G1,watertight) loops=1, constraints=3, G0=7.94411e-15 mm, G1=0 rad, G2=0, solids=1, valid=1, volume=18000 mm3 (expected 18000)
+[PASS] split(SSI trim)            split: faces 6 -> 10, solids=2, valid=1
+[PASS] offset_shape(+2)           offset +2: solids=1, valid=1, volume=7861.83 mm3 (input 4000)
+[PASS] thick_solid(hollow 2mm)    hollow 2 mm open on face 1: solids=1, valid=1, volume=10112 mm3 (input 32000)
+[INFO] fillet edge index = 5 of 12
+[PASS] fillet_variable(r2->r6)    r = 2 -> 6: contours=1, fillet faces=1, valid=1, volume=15924.2 mm3 (sharp 16000)
+[PASS] fillet radius measured      z=1 -> r=2.10229 (sampled, 1/5 edges with a radius) z=10 -> r=4 (sampled, 1/5 edges with a radius) z=19 -> r=5.89771 (sampled, 1/5 edges with a radius)
+[PASS] draft(5deg)                draft 5 deg x 20 mm: shells=1, solids=0, valid=1
+[PASS] nurbs_periodic(U)          periodic U tube thickened 2 mm: periodic_u=1, periodic_v=0, solids=1, volume=1883.58 mm3
+
+WP-22.1 spike: 12 passed / 0 failed
+=== exit code: 0 ===
