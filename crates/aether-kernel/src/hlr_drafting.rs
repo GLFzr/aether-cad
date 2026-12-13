@@ -20,10 +20,11 @@
 //! Everything here is analytic and deterministic: no tessellation of curves is used for output,
 //! only for the triangle-mesh section cut (which is exact for a planar cut through a planar/curve
 //! tessellation).
-use crate::brep::{AnalyticalSurface, BRepFace, BRepSolid};
+use crate::brep::{AnalyticalSurface, BRepEdge, BRepFace, BRepSolid};
 use crate::exact_brep::{
     ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace, TopoEdge, TopoShell, TopoVertex,
 };
+use crate::persistent_id::{PersistentId, SolidPersistentIds};
 use crate::step_parser::StepPart21Parser;
 use nalgebra::{Point2, Point3, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
@@ -750,6 +751,1761 @@ pub const TITLE_BLOCK_WIDTH_MM: f64 = 180.0;
 pub const TITLE_BLOCK_HEIGHT_MM: f64 = 40.0;
 /// The drawing area starts above the title block strip.
 pub const DRAWING_AREA_BOTTOM_MM: f64 = SHEET_MARGIN_MM + TITLE_BLOCK_HEIGHT_MM + 5.0;
+
+// ---------------------------------------------------------------------------
+// WP-21.2 · sheet formats: A0–A4 × GB / ISO / ANSI frames and title blocks
+// ---------------------------------------------------------------------------
+
+/// ISO 216 / GB/T 148 trimmed sheet size.
+///
+/// A0–A3 are used **landscape** (the historical drawing writer was A3 landscape); A4 is portrait,
+/// because ISO 5457 and GB/T 14689 both require A4 to be used portrait only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SheetSize {
+    A0,
+    A1,
+    A2,
+    A3,
+    A4,
+}
+
+impl SheetSize {
+    /// Every size this writer supports, smallest first.
+    pub const ALL: [SheetSize; 5] = [
+        SheetSize::A4,
+        SheetSize::A3,
+        SheetSize::A2,
+        SheetSize::A1,
+        SheetSize::A0,
+    ];
+
+    /// Trimmed sheet size in millimetres, `(width, height)`.
+    pub fn sheet_mm(self) -> (f64, f64) {
+        match self {
+            SheetSize::A0 => (1189.0, 841.0),
+            SheetSize::A1 => (841.0, 594.0),
+            SheetSize::A2 => (594.0, 420.0),
+            SheetSize::A3 => (A3_WIDTH_MM, A3_HEIGHT_MM),
+            SheetSize::A4 => (210.0, 297.0),
+        }
+    }
+
+    /// Short label used in the title block (`A3`).
+    pub fn label(self) -> &'static str {
+        match self {
+            SheetSize::A0 => "A0",
+            SheetSize::A1 => "A1",
+            SheetSize::A2 => "A2",
+            SheetSize::A3 => "A3",
+            SheetSize::A4 => "A4",
+        }
+    }
+}
+
+/// The drafting standard a sheet is drawn to.
+///
+/// Only the **frame geometry and the title-block header** differ between the three: margin widths,
+/// title-block width and the standard identifier printed in the block. The cell subdivision of the
+/// title block is the same simplified 4 × 2 grid for every standard (documented limitation: this is
+/// *not* a certified GB/T 10609.1 or ASME Y14.1 form, see REPORT §5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SheetStandard {
+    /// GB/T 14689 (frame) + GB/T 10609.1 (title block convention).
+    Gb,
+    /// ISO 5457 (frame) + ISO 7200 (title block convention).
+    Iso,
+    /// ASME Y14.1 (frame + title block convention), inch-based margins.
+    Ansi,
+}
+
+impl SheetStandard {
+    /// Every standard this writer supports.
+    pub const ALL: [SheetStandard; 3] = [SheetStandard::Gb, SheetStandard::Iso, SheetStandard::Ansi];
+
+    /// Standard identifier printed in the title block.
+    pub fn id(self) -> &'static str {
+        match self {
+            SheetStandard::Gb => "GB/T 14689",
+            SheetStandard::Iso => "ISO 5457",
+            SheetStandard::Ansi => "ASME Y14.1",
+        }
+    }
+}
+
+/// One sheet: size + standard. `Default` is the A3 / GB sheet every drawing in this module printed
+/// before WP-21.2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SheetFormat {
+    pub size: SheetSize,
+    pub standard: SheetStandard,
+}
+
+impl Default for SheetFormat {
+    fn default() -> Self {
+        Self {
+            size: SheetSize::A3,
+            standard: SheetStandard::Gb,
+        }
+    }
+}
+
+impl SheetFormat {
+    pub fn new(size: SheetSize, standard: SheetStandard) -> Self {
+        Self { size, standard }
+    }
+
+    pub fn width_mm(self) -> f64 {
+        self.size.sheet_mm().0
+    }
+
+    pub fn height_mm(self) -> f64 {
+        self.size.sheet_mm().1
+    }
+
+    /// `(left, right, bottom, top)` margins in millimetres.
+    ///
+    /// * GB/T 14689 / ISO 5457: 20 mm filing margin on the left (25 mm for A0 / A1), 10 mm on the
+    ///   other three edges.
+    /// * ASME Y14.1: 0.75 in (19.05 mm) on the left, 0.5 in (12.7 mm) on the other three edges.
+    pub fn margins_mm(self) -> (f64, f64, f64, f64) {
+        match self.standard {
+            SheetStandard::Gb | SheetStandard::Iso => {
+                let left = match self.size {
+                    SheetSize::A0 | SheetSize::A1 => 25.0,
+                    _ => 20.0,
+                };
+                (left, 10.0, 10.0, 10.0)
+            }
+            SheetStandard::Ansi => (19.05, 12.7, 12.7, 12.7),
+        }
+    }
+
+    /// Width of the title block. GB/T 10609.1 and ISO 7200 both use 180 mm; ASME Y14.1's block is
+    /// 7 in wide (177.8 mm).
+    pub fn title_block_width_mm(self) -> f64 {
+        match self.standard {
+            SheetStandard::Gb | SheetStandard::Iso => TITLE_BLOCK_WIDTH_MM,
+            SheetStandard::Ansi => 177.8,
+        }
+    }
+
+    /// Height of the (simplified, 4-row) title block in millimetres.
+    pub fn title_block_height_mm(self) -> f64 {
+        TITLE_BLOCK_HEIGHT_MM
+    }
+
+    /// Inner frame rectangle in sheet millimetres: `(bottom-left, top-right)`.
+    pub fn frame_rect(self) -> (Point2<f64>, Point2<f64>) {
+        let (left, right, bottom, top) = self.margins_mm();
+        (
+            Point2::new(left, bottom),
+            Point2::new(self.width_mm() - right, self.height_mm() - top),
+        )
+    }
+
+    /// Title-block rectangle in sheet millimetres: `(bottom-left, top-right)`.
+    pub fn title_block_rect(self) -> (Point2<f64>, Point2<f64>) {
+        let (_, frame_max) = self.frame_rect();
+        let (_, _, bottom, _) = self.margins_mm();
+        let x0 = frame_max.x - self.title_block_width_mm();
+        let y0 = bottom;
+        (
+            Point2::new(x0, y0),
+            Point2::new(frame_max.x, y0 + self.title_block_height_mm()),
+        )
+    }
+
+    /// The y coordinate the drawing area starts at (above the title-block strip).
+    pub fn drawing_area_bottom_mm(self) -> f64 {
+        let (_, _, bottom, _) = self.margins_mm();
+        bottom + self.title_block_height_mm() + 5.0
+    }
+
+    /// Where the drawing area may start on the left (frame + a small clearance).
+    pub fn drawing_area_left_mm(self) -> f64 {
+        let (left, ..) = self.margins_mm();
+        left + 5.0
+    }
+}
+
+// ---------------------------------------------------------------------------
+// WP-21.2 · GD&T / surface-texture / weld / ISO 286 symbol library
+// ---------------------------------------------------------------------------
+//
+// The library is the single source of truth for *what a symbol means*; the writers below only place
+// its geometry. Every constructor validates and every unsupported code/value is an `Err` that names
+// itself — a drawing never carries an approximate symbol standing in for one the writer cannot draw
+// (see [`AnnotationContent::render`]).
+
+/// The fourteen geometric characteristics of ISO 1101 / ASME Y14.5 / GB/T 1182.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GeometricCharacteristic {
+    Straightness,
+    Flatness,
+    Circularity,
+    Cylindricity,
+    ProfileOfLine,
+    ProfileOfSurface,
+    Angularity,
+    Perpendicularity,
+    Parallelism,
+    Position,
+    Concentricity,
+    Symmetry,
+    CircularRunout,
+    TotalRunout,
+}
+
+impl GeometricCharacteristic {
+    pub const ALL: [GeometricCharacteristic; 14] = [
+        GeometricCharacteristic::Straightness,
+        GeometricCharacteristic::Flatness,
+        GeometricCharacteristic::Circularity,
+        GeometricCharacteristic::Cylindricity,
+        GeometricCharacteristic::ProfileOfLine,
+        GeometricCharacteristic::ProfileOfSurface,
+        GeometricCharacteristic::Angularity,
+        GeometricCharacteristic::Perpendicularity,
+        GeometricCharacteristic::Parallelism,
+        GeometricCharacteristic::Position,
+        GeometricCharacteristic::Concentricity,
+        GeometricCharacteristic::Symmetry,
+        GeometricCharacteristic::CircularRunout,
+        GeometricCharacteristic::TotalRunout,
+    ];
+
+    /// ASCII identifier written into the DXF channel (which cannot carry the ISO glyph).
+    pub fn iso_code(self) -> &'static str {
+        match self {
+            GeometricCharacteristic::Straightness => "STR",
+            GeometricCharacteristic::Flatness => "FLT",
+            GeometricCharacteristic::Circularity => "CIR",
+            GeometricCharacteristic::Cylindricity => "CYL",
+            GeometricCharacteristic::ProfileOfLine => "PRF-L",
+            GeometricCharacteristic::ProfileOfSurface => "PRF-S",
+            GeometricCharacteristic::Angularity => "ANG",
+            GeometricCharacteristic::Perpendicularity => "PER",
+            GeometricCharacteristic::Parallelism => "PAR",
+            GeometricCharacteristic::Position => "POS",
+            GeometricCharacteristic::Concentricity => "CON",
+            GeometricCharacteristic::Symmetry => "SYM",
+            GeometricCharacteristic::CircularRunout => "RUN-C",
+            GeometricCharacteristic::TotalRunout => "RUN-T",
+        }
+    }
+
+    /// ISO 1101 symbol glyph, written into the SVG channel.
+    pub fn glyph(self) -> &'static str {
+        match self {
+            GeometricCharacteristic::Straightness => "\u{2500}",
+            GeometricCharacteristic::Flatness => "\u{23e5}",
+            GeometricCharacteristic::Circularity => "\u{25cb}",
+            GeometricCharacteristic::Cylindricity => "\u{232d}",
+            GeometricCharacteristic::ProfileOfLine => "\u{2312}",
+            GeometricCharacteristic::ProfileOfSurface => "\u{2313}",
+            GeometricCharacteristic::Angularity => "\u{2220}",
+            GeometricCharacteristic::Perpendicularity => "\u{27c2}",
+            GeometricCharacteristic::Parallelism => "\u{2225}",
+            GeometricCharacteristic::Position => "\u{2316}",
+            GeometricCharacteristic::Concentricity => "\u{25ce}",
+            GeometricCharacteristic::Symmetry => "\u{232f}",
+            GeometricCharacteristic::CircularRunout => "\u{2197}",
+            GeometricCharacteristic::TotalRunout => "\u{2197}\u{2197}",
+        }
+    }
+
+    /// Which tolerance class this characteristic belongs to. Form tolerances take no datum; the
+    /// orientation / location / runout classes do (ISO 1101 §7).
+    pub fn datum_requirement(self) -> DatumRequirement {
+        match self {
+            GeometricCharacteristic::Straightness
+            | GeometricCharacteristic::Flatness
+            | GeometricCharacteristic::Circularity
+            | GeometricCharacteristic::Cylindricity => DatumRequirement::Forbidden,
+            GeometricCharacteristic::ProfileOfLine | GeometricCharacteristic::ProfileOfSurface => {
+                DatumRequirement::Optional
+            }
+            GeometricCharacteristic::Angularity
+            | GeometricCharacteristic::Perpendicularity
+            | GeometricCharacteristic::Parallelism
+            | GeometricCharacteristic::Position
+            | GeometricCharacteristic::Concentricity
+            | GeometricCharacteristic::Symmetry
+            | GeometricCharacteristic::CircularRunout
+            | GeometricCharacteristic::TotalRunout => DatumRequirement::Required,
+        }
+    }
+
+    /// Parse the ASCII identifier written by [`Self::iso_code`] (`FLT`) or the English name
+    /// (`FLATNESS` / `flatness`). Anything else is an `Err` naming the unknown code.
+    pub fn from_code(text: &str) -> Result<Self, String> {
+        let upper = text.trim().to_ascii_uppercase();
+        for characteristic in Self::ALL {
+            if characteristic.iso_code().eq_ignore_ascii_case(&upper) {
+                return Ok(characteristic);
+            }
+        }
+        let name = match upper.as_str() {
+            "STRAIGHTNESS" => Some(GeometricCharacteristic::Straightness),
+            "FLATNESS" => Some(GeometricCharacteristic::Flatness),
+            "CIRCULARITY" | "ROUNDNESS" => Some(GeometricCharacteristic::Circularity),
+            "CYLINDRICITY" => Some(GeometricCharacteristic::Cylindricity),
+            "PROFILE_OF_LINE" | "PROFILEOFLINE" => Some(GeometricCharacteristic::ProfileOfLine),
+            "PROFILE_OF_SURFACE" | "PROFILEOFSURFACE" => Some(GeometricCharacteristic::ProfileOfSurface),
+            "ANGULARITY" => Some(GeometricCharacteristic::Angularity),
+            "PERPENDICULARITY" => Some(GeometricCharacteristic::Perpendicularity),
+            "PARALLELISM" => Some(GeometricCharacteristic::Parallelism),
+            "POSITION" | "TRUE_POSITION" => Some(GeometricCharacteristic::Position),
+            "CONCENTRICITY" | "COAXIALITY" => Some(GeometricCharacteristic::Concentricity),
+            "SYMMETRY" => Some(GeometricCharacteristic::Symmetry),
+            "CIRCULAR_RUNOUT" | "CIRCULARRUNOUT" => Some(GeometricCharacteristic::CircularRunout),
+            "TOTAL_RUNOUT" | "TOTALRUNOUT" => Some(GeometricCharacteristic::TotalRunout),
+            _ => None,
+        };
+        match name {
+            Some(characteristic) => Ok(characteristic),
+            None => Err(format!(
+                "`{text}` is not a geometric characteristic this writer knows (ISO 1101 codes are \
+                 STR/FLT/CIR/CYL/PRF-L/PRF-S/ANG/PER/PAR/POS/CON/SYM/RUN-C/RUN-T); refusing to draw a \
+                 symbol that does not exist"
+            )),
+        }
+    }
+}
+
+/// Whether a characteristic may / must carry datum references.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DatumRequirement {
+    /// A form tolerance: datum references are meaningless.
+    Forbidden,
+    /// A profile tolerance: datum references are allowed but not required.
+    Optional,
+    /// An orientation / location / runout tolerance: at least one datum reference is required.
+    Required,
+}
+
+/// Material condition modifier of a tolerance zone (ISO 1101 / ASME Y14.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MaterialCondition {
+    /// Ⓜ maximum material condition.
+    Maximum,
+    /// Ⓛ least material condition.
+    Least,
+    /// Ⓢ regardless of feature size (the default, printed when it is stated explicitly).
+    Regardless,
+}
+
+impl MaterialCondition {
+    pub fn glyph(self) -> &'static str {
+        match self {
+            MaterialCondition::Maximum => "\u{24c2}",
+            MaterialCondition::Least => "\u{24c1}",
+            MaterialCondition::Regardless => "\u{24c8}",
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            MaterialCondition::Maximum => "MMC",
+            MaterialCondition::Least => "LMC",
+            MaterialCondition::Regardless => "RFS",
+        }
+    }
+}
+
+/// One feature control frame (GD&T callout): `[ symbol | tolerance | datum | datum | datum ]`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GdtFeatureControlFrame {
+    pub characteristic: GeometricCharacteristic,
+    /// Tolerance zone size in millimetres (`> 0`, finite).
+    pub tolerance_mm: f64,
+    /// Whether the zone is diametral (`⌀` in front of the value).
+    pub diameter_zone: bool,
+    pub material_condition: Option<MaterialCondition>,
+    /// Datum references, in the order they are printed (`["A", "B", "C"]`).
+    pub datums: Vec<String>,
+}
+
+impl GdtFeatureControlFrame {
+    /// Build a frame with a validated zone.
+    ///
+    /// The datum requirement is **not** checked here: [`Self::with_datums`] attaches the references
+    /// afterwards, so a builder chain would fail on its own first step. [`Self::validate`] enforces the
+    /// full ISO 1101 rule, and every writer calls it before drawing.
+    pub fn new(characteristic: GeometricCharacteristic, tolerance_mm: f64) -> Result<Self, String> {
+        let frame = Self {
+            characteristic,
+            tolerance_mm,
+            diameter_zone: false,
+            material_condition: None,
+            datums: Vec::new(),
+        };
+        frame.validate_zone()?;
+        Ok(frame)
+    }
+
+    /// The zone half of [`Self::validate`]: a finite positive length.
+    fn validate_zone(&self) -> Result<(), String> {
+        if !self.tolerance_mm.is_finite() || self.tolerance_mm <= 0.0 {
+            return Err(format!(
+                "GD&T frame {:?}: tolerance zone {} must be a finite positive length; a frame with no \
+                 zone states nothing",
+                self.characteristic, self.tolerance_mm
+            ));
+        }
+        Ok(())
+    }
+
+    /// Chainable `⌀` zone marker.
+    pub fn with_diameter_zone(mut self, diameter_zone: bool) -> Self {
+        self.diameter_zone = diameter_zone;
+        self
+    }
+
+    /// Chainable material condition.
+    pub fn with_material_condition(mut self, condition: MaterialCondition) -> Self {
+        self.material_condition = Some(condition);
+        self
+    }
+
+    /// Chainable datum references (each one or two upper-case letters / digits).
+    pub fn with_datums(mut self, datums: &[&str]) -> Result<Self, String> {
+        self.datums = datums.iter().map(|d| d.trim().to_ascii_uppercase()).collect();
+        self.validate()?;
+        Ok(self)
+    }
+
+    /// Validate the frame against ISO 1101: a finite positive zone, legal datum labels, and the
+    /// characteristic's own datum requirement.
+    pub fn validate(&self) -> Result<(), String> {
+        self.validate_zone()?;
+        for datum in &self.datums {
+            let legal = !datum.is_empty() && datum.len() <= 2 && datum.chars().all(|c| c.is_ascii_alphanumeric());
+            if !legal || !datum.chars().next().is_some_and(|c| c.is_ascii_uppercase()) {
+                return Err(format!(
+                    "GD&T frame {:?}: datum reference `{datum}` is not a legal datum label (one or two \
+                     upper-case letters / digits)",
+                    self.characteristic
+                ));
+            }
+        }
+        match self.characteristic.datum_requirement() {
+            DatumRequirement::Forbidden if !self.datums.is_empty() => Err(format!(
+                "GD&T frame {:?} is a form tolerance: it takes no datum reference, but {} were given",
+                self.characteristic,
+                self.datums.len()
+            )),
+            DatumRequirement::Required if self.datums.is_empty() => Err(format!(
+                "GD&T frame {:?} is an orientation / location / runout tolerance: it requires at least \
+                 one datum reference",
+                self.characteristic
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    /// The frame's cells in print order, ASCII only (DXF channel).
+    ///
+    /// `[FLT|0.05]`, `[POS|%%c0.2(MMC)|A|B|C]`.
+    pub fn cells_dxf(&self) -> Vec<String> {
+        let mut cells = vec![self.characteristic.iso_code().to_string()];
+        let mut zone = String::new();
+        if self.diameter_zone {
+            zone.push_str("%%c");
+        }
+        zone.push_str(&format_iso_zone(self.tolerance_mm));
+        if let Some(condition) = self.material_condition {
+            zone.push_str(&format!("({})", condition.code()));
+        }
+        cells.push(zone);
+        for datum in &self.datums {
+            cells.push(datum.clone());
+        }
+        cells
+    }
+
+    /// The frame's cells in print order, Unicode (SVG channel): the ISO glyph, `⌀`, `Ⓜ`.
+    pub fn cells_text(&self) -> Vec<String> {
+        let mut cells = vec![self.characteristic.glyph().to_string()];
+        let mut zone = String::new();
+        if self.diameter_zone {
+            zone.push('\u{2300}');
+        }
+        zone.push_str(&format_iso_zone(self.tolerance_mm));
+        if let Some(condition) = self.material_condition {
+            zone.push_str(&format!(" {}", condition.glyph()));
+        }
+        cells.push(zone);
+        for datum in &self.datums {
+            cells.push(datum.clone());
+        }
+        cells
+    }
+
+    /// `[FLT|0.05]` — the compact single-line rendering used by the report and by tests.
+    pub fn format_text(&self) -> String {
+        format!("[{}]", self.cells_text().join("|"))
+    }
+
+    /// Plain-ASCII single-line rendering (DXF `TEXT` payload).
+    pub fn format_dxf(&self) -> String {
+        format!("[{}]", self.cells_dxf().join("|"))
+    }
+}
+
+/// Millimetre value formatted the way an ISO tolerance zone is printed (`0.05`, `0.012`, `12.5`).
+fn format_iso_zone(value: f64) -> String {
+    let rounded = (value * 1e6).round() / 1e6;
+    let text = format!("{rounded:.6}");
+    let trimmed = text.trim_end_matches('0').trim_end_matches('.');
+    if trimmed.is_empty() {
+        "0".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// ISO 1302 / GB/T 131 surface texture requirement.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurfaceRoughness {
+    /// Arithmetic mean roughness `Ra` in micrometres (`> 0`, finite).
+    pub ra_um: f64,
+    /// Optional ten-point height `Rz` in micrometres.
+    pub rz_um: Option<f64>,
+    /// `true` = material removal required (the closed-triangle symbol), `false` = the open tick.
+    pub material_removal: bool,
+    /// Free-form note printed in the symbol tail (`None` = no tail).
+    pub note: Option<String>,
+}
+
+impl SurfaceRoughness {
+    /// Build and validate; a non-positive or non-finite `Ra` is an `Err` (a roughness of 0 µm is
+    /// physically impossible and would be a fabricated requirement).
+    pub fn ra(ra_um: f64) -> Result<Self, String> {
+        let roughness = Self {
+            ra_um,
+            rz_um: None,
+            material_removal: false,
+            note: None,
+        };
+        roughness.validate()?;
+        Ok(roughness)
+    }
+
+    pub fn with_rz(mut self, rz_um: f64) -> Result<Self, String> {
+        self.rz_um = Some(rz_um);
+        self.validate()?;
+        Ok(self)
+    }
+
+    pub fn with_material_removal(mut self, material_removal: bool) -> Self {
+        self.material_removal = material_removal;
+        self
+    }
+
+    pub fn with_note(mut self, note: &str) -> Self {
+        let trimmed = note.trim();
+        self.note = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+        self
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if !self.ra_um.is_finite() || self.ra_um <= 0.0 {
+            return Err(format!(
+                "surface roughness Ra = {} um is not a finite positive value; refusing to print a \
+                 requirement no process can meet",
+                self.ra_um
+            ));
+        }
+        if let Some(rz) = self.rz_um {
+            if !rz.is_finite() || rz <= 0.0 {
+                return Err(format!("surface roughness Rz = {rz} um is not a finite positive value"));
+            }
+        }
+        Ok(())
+    }
+
+    /// `Ra 1.6` (+ ` Rz 6.3`), the requirement line of the symbol.
+    pub fn format_text(&self) -> String {
+        match self.rz_um {
+            Some(rz) => format!("Ra {} Rz {}", format_iso_zone(self.ra_um), format_iso_zone(rz)),
+            None => format!("Ra {}", format_iso_zone(self.ra_um)),
+        }
+    }
+
+    /// ASCII rendering for the DXF channel (`Ra 1.6`; the DXF subset has no µ glyph).
+    pub fn format_dxf(&self) -> String {
+        self.format_text()
+    }
+}
+
+/// Weld type of an ISO 2553 / GB/T 324 symbol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WeldType {
+    /// Fillet weld (right triangle on the reference line).
+    Fillet,
+    /// Square butt weld (two parallel lines).
+    SquareButt,
+    /// Single-V butt weld.
+    VButt,
+    /// Single-bevel butt weld.
+    SingleBevel,
+    /// Single-U butt weld.
+    UButt,
+    /// Plug weld.
+    Plug,
+    /// Spot weld.
+    Spot,
+    /// Seam weld.
+    Seam,
+}
+
+impl WeldType {
+    pub const ALL: [WeldType; 8] = [
+        WeldType::Fillet,
+        WeldType::SquareButt,
+        WeldType::VButt,
+        WeldType::SingleBevel,
+        WeldType::UButt,
+        WeldType::Plug,
+        WeldType::Spot,
+        WeldType::Seam,
+    ];
+
+    pub fn iso_code(self) -> &'static str {
+        match self {
+            WeldType::Fillet => "FILLET",
+            WeldType::SquareButt => "SQUARE-BUTT",
+            WeldType::VButt => "V-BUTT",
+            WeldType::SingleBevel => "SINGLE-BEVEL",
+            WeldType::UButt => "U-BUTT",
+            WeldType::Plug => "PLUG",
+            WeldType::Spot => "SPOT",
+            WeldType::Seam => "SEAM",
+        }
+    }
+
+    /// Parse an ISO 2553 weld-type name; an unknown name is an `Err` naming it.
+    pub fn from_code(text: &str) -> Result<Self, String> {
+        let upper = text.trim().to_ascii_uppercase().replace('_', "-");
+        for weld in Self::ALL {
+            if weld.iso_code() == upper {
+                return Ok(weld);
+            }
+        }
+        Err(format!(
+            "`{text}` is not a weld type this writer knows (ISO 2553 codes are FILLET / SQUARE-BUTT / \
+             V-BUTT / SINGLE-BEVEL / U-BUTT / PLUG / SPOT / SEAM); refusing to draw a symbol that does \
+             not exist"
+        ))
+    }
+}
+
+/// One ISO 2553 welding symbol.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WeldingSymbol {
+    pub weld: WeldType,
+    /// Leg / throat size in millimetres (`> 0`, finite).
+    pub size_mm: f64,
+    /// Weld length in millimetres (`None` = the full joint length).
+    pub length_mm: Option<f64>,
+    /// Pitch of an intermittent weld (`None` = continuous).
+    pub pitch_mm: Option<f64>,
+    /// Weld all around the joint (the circle at the elbow).
+    pub all_around: bool,
+    /// Field weld (the flag at the elbow).
+    pub field_weld: bool,
+    /// Tail text (`None` = no tail).
+    pub tail: Option<String>,
+}
+
+impl WeldingSymbol {
+    pub fn new(weld: WeldType, size_mm: f64) -> Result<Self, String> {
+        let symbol = Self {
+            weld,
+            size_mm,
+            length_mm: None,
+            pitch_mm: None,
+            all_around: false,
+            field_weld: false,
+            tail: None,
+        };
+        symbol.validate()?;
+        Ok(symbol)
+    }
+
+    pub fn with_length(mut self, length_mm: Option<f64>) -> Result<Self, String> {
+        self.length_mm = length_mm;
+        self.validate()?;
+        Ok(self)
+    }
+
+    pub fn with_pitch(mut self, pitch_mm: Option<f64>) -> Result<Self, String> {
+        self.pitch_mm = pitch_mm;
+        self.validate()?;
+        Ok(self)
+    }
+
+    pub fn with_all_around(mut self, all_around: bool) -> Self {
+        self.all_around = all_around;
+        self
+    }
+
+    pub fn with_field_weld(mut self, field_weld: bool) -> Self {
+        self.field_weld = field_weld;
+        self
+    }
+
+    pub fn with_tail(mut self, tail: &str) -> Self {
+        let trimmed = tail.trim();
+        self.tail = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+        self
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if !self.size_mm.is_finite() || self.size_mm <= 0.0 {
+            return Err(format!(
+                "welding symbol {:?}: size {} mm must be a finite positive length",
+                self.weld, self.size_mm
+            ));
+        }
+        if let Some(length) = self.length_mm {
+            if !length.is_finite() || length <= 0.0 {
+                return Err(format!(
+                    "welding symbol: length {length} mm must be a finite positive length"
+                ));
+            }
+        }
+        if let Some(pitch) = self.pitch_mm {
+            if !pitch.is_finite() || pitch <= 0.0 {
+                return Err(format!(
+                    "welding symbol: pitch {pitch} mm must be a finite positive length"
+                ));
+            }
+            let Some(length) = self.length_mm else {
+                return Err(
+                    "welding symbol: a pitch without a weld length describes nothing (an intermittent \
+                     weld states length - pitch)"
+                        .to_string(),
+                );
+            };
+            if pitch < length {
+                return Err(format!(
+                    "welding symbol: pitch {pitch} mm is shorter than the weld length {length} mm"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// `FILLET 3 a` style requirement line (`a` = all around, `f` = field weld).
+    pub fn format_dxf(&self) -> String {
+        let mut text = format!("{} {}", self.weld.iso_code(), format_iso_zone(self.size_mm));
+        if let (Some(length), Some(pitch)) = (self.length_mm, self.pitch_mm) {
+            text.push_str(&format!("-{}", format_iso_zone(length)));
+            text.push('(');
+            text.push_str(&format_iso_zone(pitch));
+            text.push(')');
+        } else if let Some(length) = self.length_mm {
+            text.push_str(&format!("-{}", format_iso_zone(length)));
+        }
+        if self.all_around {
+            text.push_str(" (ALL AROUND)");
+        }
+        if self.field_weld {
+            text.push_str(" (FIELD)");
+        }
+        if let Some(tail) = &self.tail {
+            text.push_str(&format!(" {tail}"));
+        }
+        text
+    }
+
+    /// Unicode rendering used by the SVG channel and the report.
+    pub fn format_text(&self) -> String {
+        let mut text = self.format_dxf();
+        text = text.replace('~', "\u{2248}");
+        text
+    }
+}
+
+/// ISO 286 fundamental-deviation size ranges (upper bound of each range, mm). A nominal size is
+/// looked up with `nominal <= upper_bound`.
+const ISO_286_RANGE_UPPER_MM: [f64; 13] = [
+    3.0, 6.0, 10.0, 18.0, 30.0, 50.0, 80.0, 120.0, 180.0, 250.0, 315.0, 400.0, 500.0,
+];
+
+/// ISO 286-1 standard tolerance grades IT5 … IT11 in micrometres, one row per size range.
+const ISO_286_IT_UM: [[f64; 7]; 13] = [
+    [4.0, 6.0, 10.0, 14.0, 25.0, 40.0, 60.0],
+    [5.0, 8.0, 12.0, 18.0, 30.0, 48.0, 75.0],
+    [6.0, 9.0, 15.0, 22.0, 36.0, 58.0, 90.0],
+    [8.0, 11.0, 18.0, 27.0, 43.0, 70.0, 110.0],
+    [9.0, 13.0, 21.0, 33.0, 52.0, 84.0, 130.0],
+    [11.0, 16.0, 25.0, 39.0, 62.0, 100.0, 160.0],
+    [13.0, 19.0, 30.0, 46.0, 74.0, 120.0, 190.0],
+    [15.0, 22.0, 35.0, 54.0, 87.0, 140.0, 220.0],
+    [18.0, 25.0, 40.0, 63.0, 100.0, 160.0, 250.0],
+    [20.0, 29.0, 46.0, 72.0, 115.0, 185.0, 290.0],
+    [23.0, 32.0, 52.0, 81.0, 130.0, 210.0, 320.0],
+    [25.0, 36.0, 57.0, 89.0, 140.0, 230.0, 360.0],
+    [27.0, 40.0, 63.0, 97.0, 155.0, 250.0, 400.0],
+];
+
+/// ISO 286-2 fundamental deviations of **shafts** in micrometres: `es` for `f` / `g`, `ei` for
+/// `k` / `n` / `p`. Hole letters are derived with the ISO 286-1 mirror rule (see
+/// [`IsoToleranceBand::deviations_um`]).
+const ISO_286_SHAFT_G_ES_UM: [f64; 13] = [
+    -2.0, -4.0, -5.0, -6.0, -7.0, -9.0, -10.0, -12.0, -14.0, -15.0, -17.0, -18.0, -20.0,
+];
+const ISO_286_SHAFT_F_ES_UM: [f64; 13] = [
+    -6.0, -10.0, -13.0, -16.0, -20.0, -25.0, -30.0, -36.0, -43.0, -50.0, -56.0, -62.0, -68.0,
+];
+const ISO_286_SHAFT_K_EI_UM: [f64; 13] = [0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 4.0, 5.0];
+const ISO_286_SHAFT_N_EI_UM: [f64; 13] = [
+    4.0, 8.0, 10.0, 12.0, 15.0, 17.0, 20.0, 23.0, 27.0, 31.0, 34.0, 37.0, 40.0,
+];
+const ISO_286_SHAFT_P_EI_UM: [f64; 13] = [
+    6.0, 12.0, 15.0, 18.0, 22.0, 26.0, 32.0, 37.0, 43.0, 50.0, 56.0, 62.0, 68.0,
+];
+
+/// Size index of an ISO 286 table row for `nominal_mm`, or an `Err` outside the tabulated 0–500 mm.
+fn iso_286_size_index(nominal_mm: f64) -> Result<usize, String> {
+    if !nominal_mm.is_finite() || nominal_mm <= 0.0 || nominal_mm > 500.0 {
+        return Err(format!(
+            "nominal size {nominal_mm} mm is outside the ISO 286-2 tables this writer carries \
+             (0 < nominal <= 500 mm); refusing to invent a tolerance band"
+        ));
+    }
+    ISO_286_RANGE_UPPER_MM
+        .iter()
+        .position(|&upper| nominal_mm <= upper)
+        .ok_or_else(|| format!("internal: no ISO 286 size range for {nominal_mm} mm"))
+}
+
+/// An ISO 286 tolerance class applied to a nominal size: `24 H7`, `30 h6`, `12 g6`.
+///
+/// This is intentionally a **table lookup**, not a formula: a band the tables do not carry is an
+/// `Err` naming the class and the size, never an interpolated guess.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IsoToleranceBand {
+    /// Class letter; upper case = hole (`H7`), lower case = shaft (`h6`).
+    pub letter: char,
+    /// Standard tolerance grade (5 … 11).
+    pub grade: u8,
+    /// Basic (nominal) size in millimetres.
+    pub nominal_mm: f64,
+}
+
+impl IsoToleranceBand {
+    /// Parse `"24 H7"` / `"24H7"` (nominal size first, then the class). A class outside the tables
+    /// is an `Err`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+        let split = compact
+            .find(|c: char| c.is_ascii_alphabetic())
+            .ok_or_else(|| format!("`{text}` carries no tolerance-class letter (e.g. `24 H7`)"))?;
+        let digits_end = compact[split..]
+            .find(|c: char| !c.is_ascii_alphabetic())
+            .map_or(compact.len(), |offset| split + offset);
+        let letter_text = &compact[split..digits_end];
+        let mut letters = letter_text.chars();
+        let letter = letters
+            .next()
+            .ok_or_else(|| format!("`{text}` carries no tolerance-class letter"))?;
+        if letters.next().is_some() {
+            return Err(format!(
+                "`{text}`: multi-letter tolerance classes are not tabulated by this writer (single \
+                 letters H/h/JS/js/G/g/F/f/K/k/N/n/P/p only)"
+            ));
+        }
+        let grade_text = &compact[digits_end..];
+        let grade: u8 = grade_text
+            .parse()
+            .map_err(|_| format!("`{text}`: `{grade_text}` is not a tolerance grade (IT5 … IT11)"))?;
+        let nominal_mm: f64 = compact[..split]
+            .parse()
+            .map_err(|_| format!("`{text}`: `{}` is not a nominal size in millimetres", &compact[..split]))?;
+        let band = Self {
+            letter,
+            grade,
+            nominal_mm,
+        };
+        band.deviations_um()?;
+        Ok(band)
+    }
+
+    /// Upper and lower deviation in micrometres, `(upper, lower)`.
+    ///
+    /// Hole letters `A..H` mirror the shaft `es` (`EI = -es`); hole letters `K..ZC` mirror the shaft
+    /// `ei` (`ES = -ei`) — ISO 286-1 §5.3.2. `js` / `JS` are symmetric (`±IT/2`).
+    pub fn deviations_um(&self) -> Result<(f64, f64), String> {
+        let index = iso_286_size_index(self.nominal_mm)?;
+        let grade_index = (self.grade as usize)
+            .checked_sub(5)
+            .filter(|&offset| offset < 7)
+            .ok_or_else(|| {
+                format!(
+                    "IT{} is outside the ISO 286-1 grades this writer carries (IT5 … IT11); refusing \
+                     to print an untabulated tolerance grade",
+                    self.grade
+                )
+            })?;
+        let it = ISO_286_IT_UM[index][grade_index];
+        let letter = self.letter;
+        let lower_case = letter.to_ascii_lowercase();
+        match (letter, lower_case) {
+            ('H', 'h') => Ok((it, 0.0)),
+            ('h', 'h') => Ok((0.0, -it)),
+            ('J', 'j') | ('j', 'j') => Ok((it / 2.0, -it / 2.0)),
+            // Shafts: es (f, g) is the upper deviation, ei (k, n, p) the lower one.
+            ('f', 'f') => {
+                let es = ISO_286_SHAFT_F_ES_UM[index];
+                Ok((es, es - it))
+            }
+            ('g', 'g') => {
+                let es = ISO_286_SHAFT_G_ES_UM[index];
+                Ok((es, es - it))
+            }
+            ('k', 'k') => {
+                let ei = ISO_286_SHAFT_K_EI_UM[index];
+                Ok((ei + it, ei))
+            }
+            ('n', 'n') => {
+                let ei = ISO_286_SHAFT_N_EI_UM[index];
+                Ok((ei + it, ei))
+            }
+            ('p', 'p') => {
+                let ei = ISO_286_SHAFT_P_EI_UM[index];
+                Ok((ei + it, ei))
+            }
+            // Holes: the mirror of the shaft of the same letter.
+            ('F', 'f') => {
+                let es = ISO_286_SHAFT_F_ES_UM[index];
+                let ei = es - it;
+                Ok((-ei, -es))
+            }
+            ('G', 'g') => {
+                let es = ISO_286_SHAFT_G_ES_UM[index];
+                let ei = es - it;
+                Ok((-ei, -es))
+            }
+            ('K', 'k') => {
+                let ei = ISO_286_SHAFT_K_EI_UM[index];
+                let es = ei + it;
+                Ok((-ei, -es))
+            }
+            ('N', 'n') => {
+                let ei = ISO_286_SHAFT_N_EI_UM[index];
+                let es = ei + it;
+                Ok((-ei, -es))
+            }
+            ('P', 'p') => {
+                let ei = ISO_286_SHAFT_P_EI_UM[index];
+                let es = ei + it;
+                Ok((-ei, -es))
+            }
+            other => Err(format!(
+                "tolerance class `{}{}` is not tabulated by this writer (H/h/JS/js/G/g/F/f/K/k/N/n/\
+                 P/p, IT5 … IT11); refusing to invent a fundamental deviation",
+                other.0, self.grade
+            )),
+        }
+    }
+
+    /// Deviation band in millimetres driven through [`DimensionTolerance`] (the drawing-side type).
+    pub fn tolerance_mm(&self) -> Result<DimensionTolerance, String> {
+        let (upper, lower) = self.deviations_um()?;
+        DimensionTolerance::new(upper / 1000.0, lower / 1000.0)
+    }
+
+    /// `24 H7`.
+    pub fn format_text(&self) -> String {
+        format!("{} {}{}", format_iso_zone(self.nominal_mm), self.letter, self.grade)
+    }
+
+    /// `24 H7 (+0.021/0)` — the class *and* its tabulated deviations, so a reader can verify it.
+    pub fn format_with_deviations(&self) -> Result<String, String> {
+        let tolerance = self.tolerance_mm()?;
+        Ok(format!("{} ({})", self.format_text(), tolerance.format_text()))
+    }
+}
+
+/// Chamfer callout: `C2` (45°) or `2 x 30 deg`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ChamferCallout {
+    pub size_mm: f64,
+    pub angle_deg: f64,
+}
+
+impl ChamferCallout {
+    pub fn new(size_mm: f64, angle_deg: f64) -> Result<Self, String> {
+        if !size_mm.is_finite() || size_mm <= 0.0 {
+            return Err(format!("chamfer size {size_mm} mm must be a finite positive length"));
+        }
+        if !angle_deg.is_finite() || angle_deg <= 0.0 || angle_deg >= 90.0 {
+            return Err(format!(
+                "chamfer angle {angle_deg} deg must be in (0, 90); a chamfer at or beyond 90 deg is \
+                 not a chamfer"
+            ));
+        }
+        Ok(Self { size_mm, angle_deg })
+    }
+
+    /// `C2` for the 45° default, `2 x 30` otherwise.
+    pub fn format_dxf(&self) -> String {
+        if (self.angle_deg - 45.0).abs() <= 1e-9 {
+            format!("C{}", format_iso_zone(self.size_mm))
+        } else {
+            format!(
+                "{} x {}",
+                format_iso_zone(self.size_mm),
+                format_iso_zone(self.angle_deg)
+            )
+        }
+    }
+
+    /// Unicode rendering (`2 x 30°`).
+    pub fn format_text(&self) -> String {
+        if (self.angle_deg - 45.0).abs() <= 1e-9 {
+            format!("C{}", format_iso_zone(self.size_mm))
+        } else {
+            format!(
+                "{} x {}\u{00b0}",
+                format_iso_zone(self.size_mm),
+                format_iso_zone(self.angle_deg)
+            )
+        }
+    }
+}
+
+/// Counterbore / spotface callout: `⌀16 ↧ 8` (through `⌀9`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CounterboreCallout {
+    /// Counterbore diameter in millimetres.
+    pub diameter_mm: f64,
+    /// Counterbore depth in millimetres.
+    pub depth_mm: f64,
+    /// Through-hole diameter in millimetres (`None` = the callout states only the counterbore).
+    pub through_diameter_mm: Option<f64>,
+}
+
+impl CounterboreCallout {
+    pub fn new(diameter_mm: f64, depth_mm: f64, through_diameter_mm: Option<f64>) -> Result<Self, String> {
+        if !diameter_mm.is_finite() || diameter_mm <= 0.0 {
+            return Err(format!(
+                "counterbore diameter {diameter_mm} mm must be a finite positive length"
+            ));
+        }
+        if !depth_mm.is_finite() || depth_mm <= 0.0 {
+            return Err(format!(
+                "counterbore depth {depth_mm} mm must be a finite positive length"
+            ));
+        }
+        if let Some(through) = through_diameter_mm {
+            if !through.is_finite() || through <= 0.0 {
+                return Err(format!(
+                    "through-hole diameter {through} mm must be a finite positive length"
+                ));
+            }
+            if through >= diameter_mm {
+                return Err(format!(
+                    "through-hole diameter {through} mm must be smaller than the counterbore diameter \
+                     {diameter_mm} mm"
+                ));
+            }
+        }
+        Ok(Self {
+            diameter_mm,
+            depth_mm,
+            through_diameter_mm,
+        })
+    }
+
+    /// `%%c16 DOWN 8` (+ ` THRU %%c9`) — the DXF subset has `%%c` for ⌀ and no ↧ glyph, so the
+    /// depth is spelled `DOWN` rather than drawn as an approximate symbol.
+    pub fn format_dxf(&self) -> String {
+        let mut text = format!(
+            "%%c{} DOWN {}",
+            format_iso_zone(self.diameter_mm),
+            format_iso_zone(self.depth_mm)
+        );
+        if let Some(through) = self.through_diameter_mm {
+            text.push_str(&format!(" THRU %%c{}", format_iso_zone(through)));
+        }
+        text
+    }
+
+    /// Unicode rendering (`⌀16 ↧8 THRU ⌀9`).
+    pub fn format_text(&self) -> String {
+        let mut text = format!(
+            "\u{2300}{} \u{21a7}{}",
+            format_iso_zone(self.diameter_mm),
+            format_iso_zone(self.depth_mm)
+        );
+        if let Some(through) = self.through_diameter_mm {
+            text.push_str(&format!(" THRU \u{2300}{}", format_iso_zone(through)));
+        }
+        text
+    }
+}
+
+/// Angular callout drawn as a real arc between two rays: `45°`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct AngularCallout {
+    /// Measured angle in degrees, in `(0, 360)`.
+    pub degrees: f64,
+    /// Direction of the first ray in degrees (sheet, CCW from +X).
+    pub ray_a_deg: f64,
+    /// Direction of the second ray in degrees.
+    pub ray_b_deg: f64,
+    /// Radius of the dimension arc in millimetres.
+    pub arc_radius_mm: f64,
+}
+
+impl AngularCallout {
+    pub fn new(degrees: f64, ray_a_deg: f64, ray_b_deg: f64, arc_radius_mm: f64) -> Result<Self, String> {
+        if !degrees.is_finite() || !(0.0 < degrees && degrees < 360.0) {
+            return Err(format!(
+                "angular dimension {degrees} deg must be finite and in (0, 360)"
+            ));
+        }
+        if !ray_a_deg.is_finite() || !ray_b_deg.is_finite() {
+            return Err("angular dimension rays must be finite angles".to_string());
+        }
+        if !arc_radius_mm.is_finite() || arc_radius_mm <= 0.0 {
+            return Err(format!(
+                "angular dimension arc radius {arc_radius_mm} mm must be a finite positive length"
+            ));
+        }
+        let sweep = (ray_b_deg - ray_a_deg).rem_euclid(360.0);
+        let mirrored = 360.0 - sweep;
+        if (sweep - degrees).abs() > 1e-6 && (mirrored - degrees).abs() > 1e-6 {
+            return Err(format!(
+                "angular dimension states {degrees} deg but its rays span {sweep} deg; the value and \
+                 the drawn arc must be the same angle"
+            ));
+        }
+        Ok(Self {
+            degrees,
+            ray_a_deg,
+            ray_b_deg,
+            arc_radius_mm,
+        })
+    }
+
+    /// `45°`.
+    pub fn format_text(&self) -> String {
+        format!("{}\u{00b0}", format_iso_zone(self.degrees))
+    }
+
+    /// `45 deg` — the DXF subset cannot rely on a `°` glyph, so the unit is spelled out.
+    pub fn format_dxf(&self) -> String {
+        format!("{} deg", format_iso_zone(self.degrees))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// WP-21.2 · placed annotations (symbols on the sheet) and the assembly BOM
+// ---------------------------------------------------------------------------
+
+/// Layer a drafting symbol is drawn on.
+pub const ANNOTATION_LAYER_GD_T: &str = "GD_T";
+pub const ANNOTATION_LAYER_SURFACE: &str = "SURFACE_FINISH";
+pub const ANNOTATION_LAYER_WELD: &str = "WELD";
+pub const ANNOTATION_LAYER_GENERAL: &str = "ANNOTATIONS";
+pub const ANNOTATION_LAYER_BOM: &str = "BOM";
+
+/// What a placed annotation says.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum AnnotationContent {
+    /// A GD&T feature control frame.
+    Gdt(GdtFeatureControlFrame),
+    /// An ISO 1302 surface-texture symbol.
+    Roughness(SurfaceRoughness),
+    /// An ISO 2553 welding symbol.
+    Welding(WeldingSymbol),
+    /// An ISO 286 tolerance class (`24 H7 (+0.021/0)`).
+    ToleranceBand(IsoToleranceBand),
+    /// A chamfer leader callout.
+    Chamfer(ChamferCallout),
+    /// A counterbore / spotface leader callout.
+    Counterbore(CounterboreCallout),
+    /// An angular dimension drawn as a real arc between two rays.
+    Angular(AngularCallout),
+    /// A callout kind this writer does not implement.
+    ///
+    /// It exists so the writer can refuse an unknown requirement **by name** instead of drawing an
+    /// approximate symbol that a reader would mistake for the real one.
+    Unsupported { kind: String },
+}
+
+/// Geometry of one rendered annotation, in sheet millimetres.
+#[derive(Debug, Clone, Default)]
+pub struct AnnotationGeometry {
+    pub layer: &'static str,
+    pub lines: Vec<(Point2<f64>, Point2<f64>)>,
+    /// `(anchor, text, height, rotation degrees)` — the **DXF** rendering (ASCII control codes).
+    pub texts: Vec<(Point2<f64>, String, f64, f64)>,
+    /// The **SVG** rendering of the same texts when it differs (`None` = use `texts`).
+    ///
+    /// This is where the Unicode glyphs live: `⏥` for flatness, `⌀` for a diametral zone, `Ⓜ` for
+    /// MMC. The DXF R2000 subset this writer emits cannot carry them, so it prints the ISO code
+    /// (`FLT`) instead — the same requirement, spelled one way per channel, never an invented symbol.
+    pub svg_texts: Option<Vec<(Point2<f64>, String, f64, f64)>>,
+    /// `(centre, radius, start degrees, end degrees)` — a native `ARC` in DXF, an `A` command in SVG.
+    pub arcs: Vec<(Point2<f64>, f64, f64, f64)>,
+}
+
+impl AnnotationGeometry {
+    /// The texts the SVG channel prints.
+    pub fn svg_texts(&self) -> &[(Point2<f64>, String, f64, f64)] {
+        self.svg_texts.as_deref().unwrap_or(&self.texts)
+    }
+}
+
+impl AnnotationContent {
+    /// The layer this content is drawn on.
+    pub fn layer(&self) -> &'static str {
+        match self {
+            AnnotationContent::Gdt(_) => ANNOTATION_LAYER_GD_T,
+            AnnotationContent::Roughness(_) => ANNOTATION_LAYER_SURFACE,
+            AnnotationContent::Welding(_) => ANNOTATION_LAYER_WELD,
+            AnnotationContent::Unsupported { .. } => ANNOTATION_LAYER_GENERAL,
+            AnnotationContent::ToleranceBand(_)
+            | AnnotationContent::Chamfer(_)
+            | AnnotationContent::Counterbore(_)
+            | AnnotationContent::Angular(_) => ANNOTATION_LAYER_GENERAL,
+        }
+    }
+
+    /// The single-line requirement text of this annotation, ASCII channel.
+    pub fn text_dxf(&self) -> String {
+        match self {
+            AnnotationContent::Gdt(frame) => frame.format_dxf(),
+            AnnotationContent::Roughness(roughness) => roughness.format_dxf(),
+            AnnotationContent::Welding(symbol) => symbol.format_dxf(),
+            AnnotationContent::ToleranceBand(band) => {
+                band.format_with_deviations().unwrap_or_else(|_| band.format_text())
+            }
+            AnnotationContent::Chamfer(chamfer) => chamfer.format_dxf(),
+            AnnotationContent::Counterbore(counterbore) => counterbore.format_dxf(),
+            AnnotationContent::Angular(angular) => angular.format_dxf(),
+            AnnotationContent::Unsupported { kind } => format!("UNSUPPORTED({kind})"),
+        }
+    }
+
+    /// The single-line requirement text of this annotation, Unicode channel.
+    pub fn text_text(&self) -> String {
+        match self {
+            AnnotationContent::Gdt(frame) => frame.format_text(),
+            AnnotationContent::Roughness(roughness) => roughness.format_text(),
+            AnnotationContent::Welding(symbol) => symbol.format_text(),
+            AnnotationContent::ToleranceBand(band) => {
+                band.format_with_deviations().unwrap_or_else(|_| band.format_text())
+            }
+            AnnotationContent::Chamfer(chamfer) => chamfer.format_text(),
+            AnnotationContent::Counterbore(counterbore) => counterbore.format_text(),
+            AnnotationContent::Angular(angular) => angular.format_text(),
+            AnnotationContent::Unsupported { kind } => format!("UNSUPPORTED({kind})"),
+        }
+    }
+
+    /// Render the symbol at `anchor` (its bottom-left / leader origin, sheet millimetres).
+    ///
+    /// Every branch validates first: an annotation whose values are not drawable is an `Err` naming
+    /// the content, never a silently degraded symbol.
+    pub fn render(&self, anchor: Point2<f64>) -> Result<AnnotationGeometry, String> {
+        match self {
+            AnnotationContent::Gdt(frame) => {
+                frame.validate()?;
+                Ok(gdt_frame_geometry(frame, anchor))
+            }
+            AnnotationContent::Roughness(roughness) => {
+                roughness.validate()?;
+                Ok(roughness_geometry(roughness, anchor))
+            }
+            AnnotationContent::Welding(symbol) => {
+                symbol.validate()?;
+                Ok(weld_geometry(symbol, anchor))
+            }
+            AnnotationContent::ToleranceBand(band) => {
+                let text = band.format_with_deviations()?;
+                Ok(AnnotationGeometry {
+                    layer: ANNOTATION_LAYER_GENERAL,
+                    lines: vec![(anchor, anchor + Vector2::new(10.0, 0.0))],
+                    texts: vec![(anchor + Vector2::new(11.0, -1.2), text, 3.0, 0.0)],
+                    svg_texts: None,
+                    arcs: Vec::new(),
+                })
+            }
+            AnnotationContent::Chamfer(chamfer) => {
+                let checked = ChamferCallout::new(chamfer.size_mm, chamfer.angle_deg)?;
+                Ok(leader_callout_geometry(
+                    checked.format_dxf(),
+                    anchor,
+                    ANNOTATION_LAYER_GENERAL,
+                ))
+            }
+            AnnotationContent::Counterbore(counterbore) => {
+                let checked = CounterboreCallout::new(
+                    counterbore.diameter_mm,
+                    counterbore.depth_mm,
+                    counterbore.through_diameter_mm,
+                )?;
+                Ok(leader_callout_geometry(
+                    checked.format_dxf(),
+                    anchor,
+                    ANNOTATION_LAYER_GENERAL,
+                ))
+            }
+            AnnotationContent::Angular(angular) => {
+                let checked = AngularCallout::new(
+                    angular.degrees,
+                    angular.ray_a_deg,
+                    angular.ray_b_deg,
+                    angular.arc_radius_mm,
+                )?;
+                let radius = checked.arc_radius_mm;
+                let a = checked.ray_a_deg.to_radians();
+                let b = checked.ray_b_deg.to_radians();
+                let mid = (checked.ray_a_deg + (checked.ray_b_deg - checked.ray_a_deg) * 0.5).to_radians();
+                let mut lines = Vec::new();
+                for angle in [a, b] {
+                    let dir = Vector2::new(angle.cos(), angle.sin());
+                    lines.push((anchor, anchor + dir * (radius + 6.0)));
+                }
+                let text_anchor = anchor + Vector2::new(mid.cos(), mid.sin()) * (radius + 2.0);
+                Ok(AnnotationGeometry {
+                    layer: ANNOTATION_LAYER_GENERAL,
+                    lines,
+                    texts: vec![(text_anchor, checked.format_dxf(), 3.0, 0.0)],
+                    svg_texts: Some(vec![(text_anchor, checked.format_text(), 3.0, 0.0)]),
+                    arcs: vec![(
+                        anchor,
+                        radius,
+                        checked.ray_a_deg.rem_euclid(360.0),
+                        checked.ray_b_deg.rem_euclid(360.0),
+                    )],
+                })
+            }
+            AnnotationContent::Unsupported { kind } => Err(format!(
+                "annotation kind `{kind}` is not implemented by this drawing writer; refusing to draw \
+                 an approximate symbol in its place"
+            )),
+        }
+    }
+}
+
+/// Leader + text geometry shared by the chamfer / counterbore callouts.
+fn leader_callout_geometry(text: String, anchor: Point2<f64>, layer: &'static str) -> AnnotationGeometry {
+    let elbow = anchor + Vector2::new(8.0, 0.0);
+    let tail = elbow + Vector2::new(10.0, 0.0);
+    AnnotationGeometry {
+        layer,
+        lines: vec![(anchor, elbow), (elbow, tail)],
+        texts: vec![(tail + Vector2::new(2.0, -1.2), text, 3.0, 0.0)],
+        svg_texts: None,
+        arcs: Vec::new(),
+    }
+}
+
+/// Cell height of a feature control frame, millimetres.
+pub const GDT_FRAME_CELL_HEIGHT_MM: f64 = 6.0;
+/// Width of the characteristic cell of a feature control frame.
+pub const GDT_SYMBOL_CELL_WIDTH_MM: f64 = 8.0;
+
+/// Feature control frame geometry: a closed box subdivided into `[symbol | zone | datum…]` cells.
+fn gdt_frame_geometry(frame: &GdtFeatureControlFrame, anchor: Point2<f64>) -> AnnotationGeometry {
+    let cells = frame.cells_dxf();
+    let unicode_cells = frame.cells_text();
+    let mut widths = Vec::with_capacity(cells.len());
+    for (index, cell) in cells.iter().enumerate() {
+        let width = if index == 0 {
+            GDT_SYMBOL_CELL_WIDTH_MM
+        } else if index == 1 {
+            // A zone cell must fit `%%c0.012(MMC)`; the `%%c` control code prints as one glyph.
+            (cell.chars().filter(|c| *c != '%').count() as f64 * 2.4 + 2.0).max(8.0)
+        } else {
+            (cell.chars().count() as f64 * 2.4 + 2.0).max(6.0)
+        };
+        widths.push(width);
+    }
+    let total: f64 = widths.iter().sum();
+    let height = GDT_FRAME_CELL_HEIGHT_MM;
+    let corners = [
+        anchor,
+        anchor + Vector2::new(total, 0.0),
+        anchor + Vector2::new(total, height),
+        anchor + Vector2::new(0.0, height),
+    ];
+    let mut lines = Vec::new();
+    for index in 0..4 {
+        lines.push((corners[index], corners[(index + 1) % 4]));
+    }
+    let mut texts = Vec::new();
+    let mut unicode_texts = Vec::new();
+    let mut x = anchor.x;
+    for (index, cell) in cells.iter().enumerate() {
+        if index > 0 {
+            let divider = anchor + Vector2::new(x - anchor.x, 0.0);
+            lines.push((divider, divider + Vector2::new(0.0, height)));
+        }
+        // Centre the glyph strip in its cell (a fixed advance per character, no font metrics).
+        let glyph_advance = 2.4;
+        let text_width = cell.chars().count() as f64 * glyph_advance;
+        let cell_anchor = Point2::new(x + (widths[index] - text_width) * 0.5, anchor.y + height * 0.22);
+        texts.push((cell_anchor, cell.clone(), 3.0, 0.0));
+        if let Some(unicode) = unicode_cells.get(index) {
+            unicode_texts.push((cell_anchor, unicode.clone(), 3.0, 0.0));
+        }
+        x += widths[index];
+    }
+    AnnotationGeometry {
+        layer: ANNOTATION_LAYER_GD_T,
+        lines,
+        texts,
+        svg_texts: Some(unicode_texts),
+        arcs: Vec::new(),
+    }
+}
+
+/// Leg length of the long stroke of the surface-texture symbol, millimetres.
+pub const ROUGHNESS_LONG_LEG_MM: f64 = 5.0;
+/// Leg length of the short stroke (ISO 1302: about half the long stroke).
+pub const ROUGHNESS_SHORT_LEG_MM: f64 = 2.5;
+
+/// ISO 1302 symbol: two strokes at 60° to the surface, optionally closed into a triangle, plus the
+/// requirement text. The included angle at the vertex is 60° and the leg ratio is 2:1 by geometry,
+/// so a test can measure it instead of trusting the drawing.
+fn roughness_geometry(roughness: &SurfaceRoughness, anchor: Point2<f64>) -> AnnotationGeometry {
+    let short_top = anchor
+        + Vector2::new(
+            -ROUGHNESS_SHORT_LEG_MM * 0.5,
+            ROUGHNESS_SHORT_LEG_MM * 0.866_025_403_784_438_6,
+        );
+    let long_top = anchor
+        + Vector2::new(
+            ROUGHNESS_LONG_LEG_MM * 0.5,
+            ROUGHNESS_LONG_LEG_MM * 0.866_025_403_784_438_6,
+        );
+    let mut lines = vec![(anchor, short_top), (anchor, long_top)];
+    if roughness.material_removal {
+        // Material removal: the two strokes are closed into a triangle by the bar across them.
+        lines.push((short_top, long_top));
+    }
+    let mut texts = vec![(
+        Point2::new(short_top.x, long_top.y + 1.2),
+        roughness.format_dxf(),
+        3.0,
+        0.0,
+    )];
+    if let Some(note) = &roughness.note {
+        texts.push((Point2::new(short_top.x, long_top.y + 5.0), note.clone(), 2.4, 0.0));
+    }
+    AnnotationGeometry {
+        layer: ANNOTATION_LAYER_SURFACE,
+        lines,
+        texts,
+        svg_texts: None,
+        arcs: Vec::new(),
+    }
+}
+
+/// Length of the reference line of a welding symbol, millimetres.
+pub const WELD_REFERENCE_LINE_MM: f64 = 25.0;
+
+/// ISO 2553 welding symbol: reference line, arrow leader, the weld-type symbol on the line and the
+/// size text at its tail.
+fn weld_geometry(symbol: &WeldingSymbol, anchor: Point2<f64>) -> AnnotationGeometry {
+    let reference_start = anchor + Vector2::new(0.0, 8.0);
+    let reference_end = reference_start + Vector2::new(WELD_REFERENCE_LINE_MM, 0.0);
+    let mut lines = vec![(reference_start, reference_end), (anchor, reference_start)];
+    let mut texts = vec![(
+        Point2::new(reference_start.x + 1.0, reference_start.y + 1.4),
+        symbol.format_dxf(),
+        3.0,
+        0.0,
+    )];
+    // The weld-type symbol sits on the far side of the reference line.
+    let base = reference_start + Vector2::new(6.0, 0.0);
+    match symbol.weld {
+        WeldType::Fillet => {
+            // A right triangle: the vertical leg carries the throat, the hypotenuse the face.
+            let apex = base + Vector2::new(5.0, 0.0);
+            let top = base + Vector2::new(5.0, 5.0);
+            lines.push((base, top));
+            lines.push((top, apex));
+            lines.push((base, apex));
+        }
+        WeldType::SquareButt => {
+            lines.push((base, base + Vector2::new(0.0, 5.0)));
+            lines.push((base + Vector2::new(3.0, 0.0), base + Vector2::new(3.0, 5.0)));
+        }
+        WeldType::VButt => {
+            let apex = base + Vector2::new(2.5, 0.0);
+            lines.push((base + Vector2::new(0.0, 5.0), apex));
+            lines.push((apex, base + Vector2::new(5.0, 5.0)));
+        }
+        WeldType::SingleBevel => {
+            lines.push((base, base + Vector2::new(0.0, 5.0)));
+            lines.push((base + Vector2::new(0.0, 5.0), base + Vector2::new(5.0, 0.0)));
+        }
+        WeldType::UButt => {
+            lines.push((base, base + Vector2::new(0.0, 3.0)));
+            lines.push((base + Vector2::new(0.0, 3.0), base + Vector2::new(2.5, 5.0)));
+            lines.push((base + Vector2::new(2.5, 5.0), base + Vector2::new(5.0, 3.0)));
+            lines.push((base + Vector2::new(5.0, 3.0), base + Vector2::new(5.0, 0.0)));
+        }
+        WeldType::Plug | WeldType::Spot | WeldType::Seam => {
+            // The three resistance-weld symbols are drawn as a rectangle with the process note; the
+            // exact pictogram is a filled shape this DXF subset cannot express, and the note says so
+            // instead of faking the fill.
+            lines.push((base, base + Vector2::new(5.0, 0.0)));
+            lines.push((base + Vector2::new(5.0, 0.0), base + Vector2::new(5.0, 3.0)));
+            lines.push((base + Vector2::new(5.0, 3.0), base + Vector2::new(0.0, 3.0)));
+            lines.push((base + Vector2::new(0.0, 3.0), base));
+        }
+    }
+    if symbol.all_around {
+        texts.push((
+            Point2::new(reference_start.x - 3.0, reference_start.y - 6.0),
+            "(ALL AROUND)".to_string(),
+            2.4,
+            0.0,
+        ));
+    }
+    if symbol.field_weld {
+        let flag_base = reference_start;
+        lines.push((flag_base, flag_base + Vector2::new(-5.0, 5.0)));
+        lines.push((flag_base + Vector2::new(-5.0, 5.0), flag_base + Vector2::new(0.0, 5.0)));
+        lines.push((flag_base + Vector2::new(0.0, 5.0), flag_base));
+    }
+    AnnotationGeometry {
+        layer: ANNOTATION_LAYER_WELD,
+        lines,
+        texts,
+        svg_texts: None,
+        arcs: Vec::new(),
+    }
+}
+
+/// One row of an assembly bill of materials.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BomItem {
+    /// Position number printed in the `ITEM` column (`>= 1`).
+    pub item_no: u32,
+    pub part_name: String,
+    /// Quantity of this part in the assembly (`>= 1`).
+    pub quantity: u32,
+    pub material: String,
+    pub note: String,
+}
+
+impl BomItem {
+    pub fn new(item_no: u32, part_name: &str, quantity: u32, material: &str) -> Result<Self, String> {
+        let item = Self {
+            item_no,
+            part_name: part_name.trim().to_string(),
+            quantity,
+            material: material.trim().to_string(),
+            note: String::new(),
+        };
+        item.validate()?;
+        Ok(item)
+    }
+
+    pub fn with_note(mut self, note: &str) -> Self {
+        self.note = note.trim().to_string();
+        self
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.item_no == 0 {
+            return Err("BOM item number 0 is not a legal position number (1-based)".to_string());
+        }
+        if self.part_name.is_empty() {
+            return Err(format!("BOM item {} has no part name", self.item_no));
+        }
+        if self.quantity == 0 {
+            return Err(format!(
+                "BOM item {} (`{}`) has quantity 0; a row that lists no part is a lie",
+                self.item_no, self.part_name
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// The assembly bill of materials printed above the title block.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AssemblyBom {
+    pub items: Vec<BomItem>,
+}
+
+impl AssemblyBom {
+    /// Build and validate: position numbers must be unique and every row must be complete.
+    pub fn new(items: Vec<BomItem>) -> Result<Self, String> {
+        let bom = Self { items };
+        bom.validate()?;
+        Ok(bom)
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        for (index, item) in self.items.iter().enumerate() {
+            item.validate()?;
+            if self.items[..index].iter().any(|other| other.item_no == item.item_no) {
+                return Err(format!(
+                    "BOM item number {} is used twice; a position number must be unique",
+                    item.item_no
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Total number of physical parts (sum of the quantities).
+    pub fn total_quantity(&self) -> u64 {
+        self.items.iter().map(|item| u64::from(item.quantity)).sum()
+    }
+}
+
+/// A laid-out BOM table: its rectangle, header row and item rows, top row first.
+#[derive(Debug, Clone)]
+pub struct BomTable {
+    pub rect_min: Point2<f64>,
+    pub rect_max: Point2<f64>,
+    /// Header texts, in column order (`ITEM`, `PART NAME`, `QTY`, `MATERIAL`, `NOTE`).
+    pub header: Vec<String>,
+    /// Item rows, in item order; each row is column-aligned with [`Self::header`].
+    pub rows: Vec<Vec<String>>,
+    /// Column widths in millimetres.
+    pub column_widths: Vec<f64>,
+    pub row_height_mm: f64,
+    /// `true` when the header row is the one adjacent to the title block (GB/T 10609.2 reads
+    /// upwards from the title block).
+    pub header_at_bottom: bool,
+}
+
+impl BomTable {
+    /// Number of table rows including the header.
+    pub fn total_rows(&self) -> usize {
+        self.rows.len() + 1
+    }
+
+    /// Every text of the table with its row index (0 = header) and column index.
+    pub fn cell_texts(&self) -> Vec<(usize, usize, String)> {
+        let mut out = Vec::new();
+        for (column, text) in self.header.iter().enumerate() {
+            out.push((0, column, text.clone()));
+        }
+        for (row, cells) in self.rows.iter().enumerate() {
+            for (column, text) in cells.iter().enumerate() {
+                out.push((row + 1, column, text.clone()));
+            }
+        }
+        out
+    }
+}
+
+/// Lay the BOM out directly above the title block, growing upwards.
+///
+/// An empty BOM prints no table (an empty table would claim the assembly has no parts); a table that
+/// would not fit into the space above the title block is an `Err` naming the overflow.
+pub fn bom_table(bom: &AssemblyBom, sheet: &SheetFormat) -> Result<Option<BomTable>, String> {
+    if bom.items.is_empty() {
+        return Ok(None);
+    }
+    bom.validate()?;
+    let (title_min, title_max) = sheet.title_block_rect();
+    let column_widths = vec![
+        12.0,
+        70.0,
+        14.0,
+        50.0,
+        sheet.title_block_width_mm() - 12.0 - 70.0 - 14.0 - 50.0,
+    ];
+    let header = vec![
+        "ITEM".to_string(),
+        "PART NAME".to_string(),
+        "QTY".to_string(),
+        "MATERIAL".to_string(),
+        "NOTE".to_string(),
+    ];
+    let rows: Vec<Vec<String>> = bom
+        .items
+        .iter()
+        .map(|item| {
+            vec![
+                item.item_no.to_string(),
+                item.part_name.clone(),
+                item.quantity.to_string(),
+                item.material.clone(),
+                item.note.clone(),
+            ]
+        })
+        .collect();
+    let row_height = 8.0;
+    let total_height = (rows.len() + 1) as f64 * row_height;
+    let bottom = title_max.y;
+    let top = bottom + total_height;
+    let (_, frame_max) = sheet.frame_rect();
+    if top > frame_max.y - 2.0 {
+        return Err(format!(
+            "BOM with {} rows needs {total_height:.1} mm above the title block but the frame only \
+             leaves {:.1} mm; use a larger sheet instead of a table that overflows the frame",
+            rows.len(),
+            frame_max.y - bottom
+        ));
+    }
+    Ok(Some(BomTable {
+        rect_min: Point2::new(title_min.x, bottom),
+        rect_max: Point2::new(frame_max.x, top),
+        header,
+        rows,
+        column_widths,
+        row_height_mm: row_height,
+        header_at_bottom: matches!(sheet.standard, SheetStandard::Gb | SheetStandard::Iso),
+    }))
+}
+
+/// One annotation the caller asks the writer to place on the sheet.
+///
+/// `anchor_mm` is in **sheet** millimetres (bottom-left of the frame is `(0, 0)`), the same space the
+/// dimensions and the title block live in, so a caller can anchor a symbol to a placed view with
+/// [`HlrPlacedView::to_sheet`] and to nothing else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DraftingAnnotation {
+    /// Caller-supplied identifier (printed in the evidence, not on the sheet).
+    pub label: String,
+    pub anchor_mm: [f64; 2],
+    pub content: AnnotationContent,
+}
+
+impl DraftingAnnotation {
+    pub fn new(label: &str, anchor_mm: [f64; 2], content: AnnotationContent) -> Self {
+        Self {
+            label: label.to_string(),
+            anchor_mm,
+            content,
+        }
+    }
+
+    /// Render the annotation at its own anchor.
+    pub fn render(&self) -> Result<AnnotationGeometry, String> {
+        self.content
+            .render(Point2::new(self.anchor_mm[0], self.anchor_mm[1]))
+            .map_err(|error| format!("annotation `{}`: {error}", self.label))
+    }
+}
 
 impl AnalyticalHlrEngine {
     /// Compute analytical HLR 2D line segments for a given orthographic view.
@@ -2967,6 +4723,19 @@ fn layout_projected_views_with_section_reserved(
     left_reserve_mm: f64,
     angle: ProjectionAngle,
 ) -> ThreeViewLayout {
+    layout_projected_views_on_sheet(views, section_size_mm, left_reserve_mm, angle, &SheetFormat::default())
+}
+
+/// Sheet-aware body of [`layout_projected_views_with_section_reserved`] (WP-21.2): every sheet
+/// dimension (frame margins, drawing-area bottom, available width / height) comes from the
+/// [`SheetFormat`], so the same layout code serves A0–A4 under GB / ISO / ANSI.
+fn layout_projected_views_on_sheet(
+    views: Vec<HlrViewProjection>,
+    section_size_mm: Option<(f64, f64)>,
+    left_reserve_mm: f64,
+    angle: ProjectionAngle,
+    sheet: &SheetFormat,
+) -> ThreeViewLayout {
     let front = views
         .iter()
         .find(|v| v.view == OrthoProjectionView::Front)
@@ -3006,9 +4775,12 @@ fn layout_projected_views_with_section_reserved(
 
     // The drawing area left edge moves right by the reserved dimension column; the scale search
     // uses the reduced width so the scaled layout plus its dimension column still fits the sheet.
-    let left_inset = SHEET_MARGIN_MM + 5.0 + left_reserve_mm.max(0.0);
-    let avail_w = (A3_WIDTH_MM - left_inset - SHEET_MARGIN_MM - 5.0).max(1.0);
-    let avail_h = A3_HEIGHT_MM - DRAWING_AREA_BOTTOM_MM - SHEET_MARGIN_MM - 10.0;
+    let (margin_left, margin_right, _, margin_top) = sheet.margins_mm();
+    let _ = margin_left;
+    let left_inset = sheet.drawing_area_left_mm() + left_reserve_mm.max(0.0);
+    let avail_w = (sheet.width_mm() - left_inset - margin_right - 5.0).max(1.0);
+    let avail_h = sheet.height_mm() - sheet.drawing_area_bottom_mm() - margin_top - 10.0;
+    let _ = margin_left;
 
     // Footprint of the finished layout in **sheet** millimetres for a trial scale. The inter-view
     // gaps are sheet distances and must not be scaled with the model geometry; the previous fit
@@ -3105,9 +4877,9 @@ fn layout_projected_views_with_section_reserved(
     let (width_mm, height_mm) = sheet_extents(scale);
 
     // Shift the whole drawing into the sheet: centre it horizontally in the remaining drawing area,
-    // put the bottom at DRAWING_AREA_BOTTOM_MM and leave room for dimension lines.
-    let dx = left_inset + ((A3_WIDTH_MM - left_inset - SHEET_MARGIN_MM - 5.0) - width_mm).max(0.0) * 0.5;
-    let dy = DRAWING_AREA_BOTTOM_MM + 6.0;
+    // put the bottom above the title block and leave room for dimension lines.
+    let dx = left_inset + ((sheet.width_mm() - left_inset - margin_right - 5.0) - width_mm).max(0.0) * 0.5;
+    let dy = sheet.drawing_area_bottom_mm() + 6.0;
     for v in &mut placed {
         v.origin.x += dx;
         v.origin.y += dy;
@@ -3240,6 +5012,114 @@ pub enum DimensionSeedSource {
     SketchDistance,
 }
 
+/// What a TNP-bound dimension measures on the entity it is attached to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DimensionMeasure {
+    /// Diameter of the target cylindrical face (`2 * radius`).
+    Diameter,
+    /// Radius of the target cylindrical face.
+    Radius,
+    /// Extent of the target face's own bounding box along a world axis (0 = X, 1 = Y, 2 = Z).
+    ExtentAlong { axis: usize },
+    /// Length of the target edge (`BRepEdge::length_mm`).
+    EdgeLength,
+}
+
+impl DimensionMeasure {
+    /// The drawing dimension kind this measure produces.
+    pub fn kind(self) -> DrawingDimensionKind {
+        // Resolved per target below; the axis of an extent decides horizontal vs vertical, so this
+        // only names the default the caller sees in the report.
+        match self {
+            DimensionMeasure::Diameter => DrawingDimensionKind::Diameter,
+            DimensionMeasure::Radius => DrawingDimensionKind::Radius,
+            DimensionMeasure::ExtentAlong { axis: 0 } => DrawingDimensionKind::Horizontal,
+            DimensionMeasure::ExtentAlong { .. } => DrawingDimensionKind::Vertical,
+            DimensionMeasure::EdgeLength => DrawingDimensionKind::Horizontal,
+        }
+    }
+
+    /// Whether this measure needs a face (as opposed to an edge).
+    pub fn needs_face(self) -> bool {
+        !matches!(self, DimensionMeasure::EdgeLength)
+    }
+}
+
+/// The topology a dimension is attached to (WP-21.2, on top of the WP-18.3 `PersistentId`).
+///
+/// The name — not the value — is what re-binds a dimension after a rebuild. Two features whose
+/// measurements happen to be equal are two different features, and a scalar match cannot tell them
+/// apart; a [`PersistentId`] can.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DimensionTarget {
+    /// Face the dimension measures (`PersistentId` of a `BRepFace`).
+    #[serde(default)]
+    pub face: Option<PersistentId>,
+    /// Edge the dimension measures (`PersistentId` of a `BRepEdge`).
+    #[serde(default)]
+    pub edge: Option<PersistentId>,
+    pub measure: DimensionMeasure,
+}
+
+impl DimensionTarget {
+    /// A dimension measured on a face.
+    pub fn on_face(face: PersistentId, measure: DimensionMeasure) -> Result<Self, String> {
+        if !measure.needs_face() {
+            return Err(format!(
+                "{measure:?} measures an edge, not a face; attach it with `DimensionTarget::on_edge`"
+            ));
+        }
+        Ok(Self {
+            face: Some(face),
+            edge: None,
+            measure,
+        })
+    }
+
+    /// A dimension measured on an edge.
+    pub fn on_edge(edge: PersistentId) -> Self {
+        Self {
+            face: None,
+            edge: Some(edge),
+            measure: DimensionMeasure::EdgeLength,
+        }
+    }
+
+    /// The persistent id this target names (face first, then edge).
+    pub fn persistent_id(&self) -> Option<PersistentId> {
+        self.face.or(self.edge)
+    }
+}
+
+/// How a dimension was attached to the model.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DimensionBinding {
+    /// Re-measured on the entity its TNP target names (exact, survives a parameter change).
+    Topology,
+    /// Matched the model value against a measured quantity (the legacy path; an ambiguous
+    /// collision is refused, see [`DimensionMatchReport::ambiguous_seeds`]).
+    Value,
+}
+
+impl DimensionBinding {
+    pub fn label(self) -> &'static str {
+        match self {
+            DimensionBinding::Topology => "TNP",
+            DimensionBinding::Value => "VALUE",
+        }
+    }
+}
+
+/// A TNP target that the rebuilt solid no longer contains.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LostDimensionTarget {
+    pub label: String,
+    /// The name the dimension was bound to.
+    pub persistent_id: Option<PersistentId>,
+    /// Why the rebind was refused (the name is gone, or the target is malformed).
+    pub reason: String,
+}
+
 /// One dimension source entry supplied by the caller (which parses the `.aether` source).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DimensionSeed {
@@ -3250,6 +5130,15 @@ pub struct DimensionSeed {
     /// declares no tolerance, so the drawing prints a bare nominal (never a fabricated zero band).
     #[serde(default)]
     pub tolerance: Option<DimensionTolerance>,
+    /// WP-21.2: what this dimension measures. `None` = the caller did not say, and a value collision
+    /// between a feature (diameter / radius) and the part envelope is then **refused** instead of
+    /// silently resolved.
+    #[serde(default)]
+    pub kind: Option<DrawingDimensionKind>,
+    /// WP-21.2: the topology this dimension is attached to. A seed with a target is resolved by name
+    /// and **never** falls back to value matching.
+    #[serde(default)]
+    pub target: Option<DimensionTarget>,
 }
 
 impl DimensionSeed {
@@ -3259,6 +5148,8 @@ impl DimensionSeed {
             value_mm,
             source: DimensionSeedSource::Parameter,
             tolerance: None,
+            kind: None,
+            target: None,
         }
     }
 
@@ -3269,6 +5160,8 @@ impl DimensionSeed {
             value_mm,
             source: DimensionSeedSource::Parameter,
             tolerance: Some(tolerance),
+            kind: None,
+            target: None,
         }
     }
 
@@ -3278,6 +5171,8 @@ impl DimensionSeed {
             value_mm,
             source: DimensionSeedSource::SketchDistance,
             tolerance: None,
+            kind: None,
+            target: None,
         }
     }
 
@@ -3285,6 +5180,29 @@ impl DimensionSeed {
     pub fn with_tolerance(mut self, tolerance: Option<DimensionTolerance>) -> Self {
         self.tolerance = tolerance;
         self
+    }
+
+    /// Declare what this dimension measures (WP-21.2).
+    pub fn with_kind(mut self, kind: DrawingDimensionKind) -> Self {
+        self.kind = Some(kind);
+        self
+    }
+
+    /// Attach the dimension to a topology name (WP-21.2).
+    pub fn with_target(mut self, target: DimensionTarget) -> Self {
+        self.target = Some(target);
+        self
+    }
+
+    /// Attach the dimension to a face and state what it measures there.
+    pub fn at_face(self, face: PersistentId, measure: DimensionMeasure) -> Result<Self, String> {
+        let target = DimensionTarget::on_face(face, measure)?;
+        Ok(self.with_target(target))
+    }
+
+    /// Attach the dimension to an edge (its length).
+    pub fn at_edge(self, edge: PersistentId) -> Self {
+        self.with_target(DimensionTarget::on_edge(edge))
     }
 }
 
@@ -3319,15 +5237,55 @@ pub struct MatchedDimension {
     pub anchor_a: [f64; 3],
     /// Second extension-line origin in 3D (WCS).
     pub anchor_b: [f64; 3],
+    /// WP-21.2: how the dimension was attached to the model.
+    #[serde(default = "default_dimension_binding")]
+    pub binding: DimensionBinding,
+    /// WP-21.2: the topology name the dimension is attached to (`None` for a value-matched seed).
+    #[serde(default)]
+    pub persistent_id: Option<PersistentId>,
+    /// WP-21.2: the measure that produced this dimension (reported so a reader can verify a rebind
+    /// without re-deriving it).
+    #[serde(default)]
+    pub measure: Option<DimensionMeasure>,
+}
+
+fn default_dimension_binding() -> DimensionBinding {
+    DimensionBinding::Value
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DimensionMatchReport {
     pub dimensions: Vec<MatchedDimension>,
     /// Seeds that had no corresponding measurable 3D quantity (reported, never invented).
+    ///
+    /// A seed whose TNP target disappeared, and a seed whose value collides with two different kinds
+    /// of quantity, are listed here as well: every seed either produced a dimension or is named.
     pub unmatched_seeds: Vec<String>,
     pub candidate_count: usize,
     pub tolerance_mm: f64,
+    /// WP-21.2: seeds whose model value matched candidates of **different kinds** (a feature and the
+    /// part envelope). Binding one of those by value is exactly the silent-wrong-face failure this
+    /// work package removes, so they are refused and named here.
+    #[serde(default)]
+    pub ambiguous_seeds: Vec<String>,
+    /// WP-21.2: TNP targets the rebuilt solid no longer contains.
+    #[serde(default)]
+    pub lost_targets: Vec<LostDimensionTarget>,
+    /// WP-21.2: dimensions whose re-measured geometry disagrees with the model value by more than
+    /// the match tolerance (a stale parameter). They are still drawn — with the residual reported —
+    /// because dropping them would hide the disagreement.
+    #[serde(default)]
+    pub stale_dimensions: Vec<String>,
+}
+
+impl DimensionMatchReport {
+    /// Dimensions attached by topology name.
+    pub fn topology_bound(&self) -> usize {
+        self.dimensions
+            .iter()
+            .filter(|dimension| dimension.binding == DimensionBinding::Topology)
+            .count()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -3431,66 +5389,224 @@ fn measured_quantities(solid: &BRepSolid) -> Vec<MeasuredQuantity> {
     //    (bosses, fillets) as radii.
     let mut seen_cylinders: Vec<(usize, f64, [f64; 3])> = Vec::new();
     for face in &solid.faces {
-        if let AnalyticalSurface::Cylinder { origin, axis, radius } = &face.surface {
-            let ax = Vector3::from(*axis).normalize();
-            let axis_index = (0..3)
-                .max_by(|&a, &b| ax[a].abs().partial_cmp(&ax[b].abs()).unwrap())
-                .unwrap_or(2);
-            // Project the face centroid onto the axis line to get a stable feature centre.
-            let o = Point3::from(*origin);
-            let t = (Point3::from(face.centroid) - o).dot(&ax);
-            let center = o + ax * t;
-            let key = (axis_index, (radius * 1e6).round() * 1e-6, center);
-            if seen_cylinders.iter().any(|(ai, r, c)| {
-                *ai == key.0 && (r - radius).abs() < 1e-6 && (Vector3::from(*c) - center.coords).norm() < 1e-6
-            }) {
-                continue;
-            }
-            seen_cylinders.push((axis_index, *radius, [center.x, center.y, center.z]));
-            // In-plane radial direction for the diameter/radius anchor.
-            let view = match axis_index {
-                0 => OrthoProjectionView::Right,
-                1 => OrthoProjectionView::Front,
-                _ => OrthoProjectionView::Top,
-            };
-            let right = Vector3::from(ViewBasis::for_view(view).right);
-            let mut radial = right - ax * ax.dot(&right);
-            if radial.norm() < 1e-9 {
-                let up = Vector3::from(ViewBasis::for_view(view).up);
-                radial = up - ax * ax.dot(&up);
-            }
-            let radial = radial.normalize();
-            let a = [center.x, center.y, center.z];
-            let rim = center + radial * *radius;
-            let b = [rim.x, rim.y, rim.z];
-            if face.is_inner_cavity {
-                out.push(MeasuredQuantity {
-                    value_mm: 2.0 * *radius,
-                    kind: DrawingDimensionKind::Diameter,
-                    view,
-                    anchor_a: a,
-                    anchor_b: b,
-                });
-            } else {
-                out.push(MeasuredQuantity {
-                    value_mm: *radius,
-                    kind: DrawingDimensionKind::Radius,
-                    view,
-                    anchor_a: a,
-                    anchor_b: b,
-                });
-            }
+        let Some((axis_index, radius, center, quantity)) = cylinder_quantity(face) else {
+            continue;
+        };
+        if seen_cylinders.iter().any(|(ai, r, c)| {
+            *ai == axis_index && (r - radius).abs() < 1e-6 && (Vector3::from(*c) - Vector3::from(center)).norm() < 1e-6
+        }) {
+            continue;
         }
+        seen_cylinders.push((axis_index, radius, center));
+        out.push(quantity);
     }
     out
+}
+
+/// The diameter / radius quantity of one cylindrical face, with the axis index that decides its view.
+///
+/// Shared by the value matcher and by the TNP rebind so both measure the very same quantity: a rebind
+/// can never produce a dimension the value path would have measured differently.
+fn cylinder_quantity(face: &BRepFace) -> Option<(usize, f64, [f64; 3], MeasuredQuantity)> {
+    let AnalyticalSurface::Cylinder { origin, axis, radius } = &face.surface else {
+        return None;
+    };
+    let ax = Vector3::from(*axis).normalize();
+    let axis_index = (0..3)
+        .max_by(|&a, &b| ax[a].abs().partial_cmp(&ax[b].abs()).unwrap())
+        .unwrap_or(2);
+    // Project the face centroid onto the axis line to get a stable feature centre.
+    let o = Point3::from(*origin);
+    let t = (Point3::from(face.centroid) - o).dot(&ax);
+    let center = o + ax * t;
+    // In-plane radial direction for the diameter/radius anchor.
+    let view = match axis_index {
+        0 => OrthoProjectionView::Right,
+        1 => OrthoProjectionView::Front,
+        _ => OrthoProjectionView::Top,
+    };
+    let right = Vector3::from(ViewBasis::for_view(view).right);
+    let mut radial = right - ax * ax.dot(&right);
+    if radial.norm() < 1e-9 {
+        let up = Vector3::from(ViewBasis::for_view(view).up);
+        radial = up - ax * ax.dot(&up);
+    }
+    let radial = radial.normalize();
+    let center_point = [center.x, center.y, center.z];
+    let rim = center + radial * *radius;
+    let rim_point = [rim.x, rim.y, rim.z];
+    let quantity = if face.is_inner_cavity {
+        MeasuredQuantity {
+            value_mm: 2.0 * *radius,
+            kind: DrawingDimensionKind::Diameter,
+            view,
+            anchor_a: center_point,
+            anchor_b: rim_point,
+        }
+    } else {
+        MeasuredQuantity {
+            value_mm: *radius,
+            kind: DrawingDimensionKind::Radius,
+            view,
+            anchor_a: center_point,
+            anchor_b: rim_point,
+        }
+    };
+    Some((axis_index, *radius, center_point, quantity))
+}
+
+/// Whether a dimension kind measures a *feature* (a hole / boss) rather than the part envelope.
+fn is_feature_kind(kind: DrawingDimensionKind) -> bool {
+    matches!(kind, DrawingDimensionKind::Diameter | DrawingDimensionKind::Radius)
+}
+
+/// Measure the quantity a TNP target names on the rebuilt solid.
+///
+/// The name is resolved through [`SolidPersistentIds`], never through the value: a target whose name
+/// is gone is an `Err` (the caller reports a lost dimension), not a re-match onto whatever feature
+/// happens to carry the same measurement.
+fn measure_target(
+    solid: &BRepSolid,
+    ids: &SolidPersistentIds,
+    target: &DimensionTarget,
+) -> Result<MeasuredQuantity, String> {
+    if let Some(face_id) = target.face {
+        let Some(face_ordinal) = ids.resolve_face(face_id) else {
+            return Err(format!(
+                "TNP face id {} is not present in the rebuilt solid (the topology changed); refusing to \
+                 re-bind the dimension by value",
+                face_id.to_hex()
+            ));
+        };
+        let Some(face) = solid.faces.iter().find(|face| face.face_id == face_ordinal) else {
+            return Err(format!(
+                "TNP face id {} resolved to face ordinal {face_ordinal}, which the solid does not carry",
+                face_id.to_hex()
+            ));
+        };
+        return match target.measure {
+            DimensionMeasure::Diameter | DimensionMeasure::Radius => {
+                let Some((_axis, radius, center, mut quantity)) = cylinder_quantity(face) else {
+                    return Err(format!(
+                        "TNP face id {} is a {:?}, not a cylinder: a diameter / radius cannot be measured \
+                         on it",
+                        face_id.to_hex(),
+                        std::mem::discriminant(&face.surface)
+                    ));
+                };
+                match target.measure {
+                    DimensionMeasure::Diameter => {
+                        quantity.value_mm = 2.0 * radius;
+                        quantity.kind = DrawingDimensionKind::Diameter;
+                    }
+                    _ => {
+                        quantity.value_mm = radius;
+                        quantity.kind = DrawingDimensionKind::Radius;
+                    }
+                }
+                let _ = center;
+                Ok(quantity)
+            }
+            DimensionMeasure::ExtentAlong { axis } => {
+                if axis > 2 {
+                    return Err(format!(
+                        "TNP face id {}: extent axis {axis} is not a world axis (0 = X, 1 = Y, 2 = Z)",
+                        face_id.to_hex()
+                    ));
+                }
+                let value = face.bbox_max[axis] - face.bbox_min[axis];
+                if value <= 1e-9 {
+                    return Err(format!(
+                        "TNP face id {}: the face has no extent along axis {axis} (degenerate face)",
+                        face_id.to_hex()
+                    ));
+                }
+                let (kind, view) = match axis {
+                    0 => (DrawingDimensionKind::Horizontal, OrthoProjectionView::Front),
+                    1 => (DrawingDimensionKind::Vertical, OrthoProjectionView::Top),
+                    _ => (DrawingDimensionKind::Vertical, OrthoProjectionView::Front),
+                };
+                let mut anchor_a = face.centroid;
+                let mut anchor_b = face.centroid;
+                anchor_a[axis] = face.bbox_min[axis];
+                anchor_b[axis] = face.bbox_max[axis];
+                Ok(MeasuredQuantity {
+                    value_mm: value,
+                    kind,
+                    view,
+                    anchor_a,
+                    anchor_b,
+                })
+            }
+            DimensionMeasure::EdgeLength => Err(format!(
+                "TNP face id {}: an edge length is measured on an edge, not on a face",
+                face_id.to_hex()
+            )),
+        };
+    }
+    if let Some(edge_id) = target.edge {
+        let Some(edge_ordinal) = ids.resolve_edge(edge_id) else {
+            return Err(format!(
+                "TNP edge id {} is not present in the rebuilt solid (the topology changed); refusing to \
+                 re-bind the dimension by value",
+                edge_id.to_hex()
+            ));
+        };
+        let Some(edge) = solid.edges.iter().find(|edge| edge.edge_id == edge_ordinal) else {
+            return Err(format!(
+                "TNP edge id {} resolved to edge ordinal {edge_ordinal}, which the solid does not carry",
+                edge_id.to_hex()
+            ));
+        };
+        if target.measure != DimensionMeasure::EdgeLength {
+            return Err(format!(
+                "TNP edge id {}: {:?} is measured on a face, not on an edge",
+                edge_id.to_hex(),
+                target.measure
+            ));
+        }
+        return Ok(edge_length_quantity(edge));
+    }
+    Err("dimension target names neither a face nor an edge".to_string())
+}
+
+/// The length of one edge, in the view that shows it longest.
+fn edge_length_quantity(edge: &BRepEdge) -> MeasuredQuantity {
+    let tangent = Vector3::from(edge.tangent);
+    let axis = (0..3)
+        .max_by(|&a, &b| tangent[a].abs().partial_cmp(&tangent[b].abs()).unwrap())
+        .unwrap_or(0);
+    let (kind, view) = match axis {
+        0 => (DrawingDimensionKind::Horizontal, OrthoProjectionView::Front),
+        1 => (DrawingDimensionKind::Vertical, OrthoProjectionView::Top),
+        _ => (DrawingDimensionKind::Vertical, OrthoProjectionView::Front),
+    };
+    MeasuredQuantity {
+        value_mm: edge.length_mm,
+        kind,
+        view,
+        anchor_a: edge.start,
+        anchor_b: edge.end,
+    }
 }
 
 /// Match caller-supplied dimension seeds (`@param` values / sketch distance constraints) against
 /// measurements of the 3D B-Rep.
 ///
-/// Matching is an exact-value correspondence within `tolerance_mm` (default `1e-6`); a seed with no
-/// matching measured quantity is reported in `unmatched_seeds` and produces no dimension — the
-/// drawing never invents a value that is not in the model.
+/// # Two matching paths (WP-21.2)
+///
+/// * **A seed with a [`DimensionTarget`] is bound by topology.** Its [`PersistentId`] is resolved on
+///   the rebuilt solid and the quantity is re-measured *on that entity*. It never falls back to a
+///   value match: when the name is gone the seed is reported in
+///   [`DimensionMatchReport::lost_targets`] instead of silently attaching to a feature that happens to
+///   measure the same number.
+/// * **A seed without a target is matched by value** within `tolerance_mm` (default `1e-6`), as
+///   before — with one addition: a seed that does not declare its [`DimensionSeed::kind`] and whose
+///   value matches both a *feature* (diameter / radius) and the *part envelope* is refused as
+///   ambiguous. That collision is how a ⌀40 bore used to be drawn as the 40 mm plate thickness.
+///
+/// A seed with no correspondence at all is reported in `unmatched_seeds` and produces no dimension —
+/// the drawing never invents a value that is not in the model.
 pub fn match_dimension_seeds(solid: &BRepSolid, seeds: &[DimensionSeed]) -> DimensionMatchReport {
     let tolerance = 1e-6;
     let candidates = measured_quantities(solid);
@@ -3498,43 +5614,106 @@ pub fn match_dimension_seeds(solid: &BRepSolid, seeds: &[DimensionSeed]) -> Dime
     let mut used = vec![false; candidates.len()];
     let mut dimensions = Vec::new();
     let mut unmatched = Vec::new();
+    let mut ambiguous = Vec::new();
+    let mut lost = Vec::new();
+    let mut stale = Vec::new();
+    // The persistent-id map is only built when at least one seed names a topology: a value-only
+    // drawing must not pay for (or depend on) the signature computation.
+    let ids = if seeds.iter().any(|seed| seed.target.is_some()) {
+        Some(SolidPersistentIds::build(solid))
+    } else {
+        None
+    };
     for seed in seeds {
-        let mut best: Option<(usize, f64)> = None;
-        for (i, c) in candidates.iter().enumerate() {
-            if used[i] {
-                continue;
+        if let Some(target) = &seed.target {
+            let map = ids
+                .as_ref()
+                .expect("the persistent-id map is built exactly when a seed carries a target");
+            match measure_target(solid, map, target) {
+                Ok(quantity) => {
+                    let residual = (quantity.value_mm - seed.value_mm).abs();
+                    if residual > tolerance {
+                        // The model value is stale: the geometry says something else. Draw it (the
+                        // geometry is the truth) and say so, instead of hiding the disagreement.
+                        stale.push(seed.label.clone());
+                    }
+                    dimensions.push(MatchedDimension {
+                        label: seed.label.clone(),
+                        kind: quantity.kind,
+                        value_mm: seed.value_mm,
+                        measured_value_mm: quantity.value_mm,
+                        residual_mm: residual,
+                        source: seed.source,
+                        view: quantity.view,
+                        tolerance: seed.tolerance,
+                        anchor_a: quantity.anchor_a,
+                        anchor_b: quantity.anchor_b,
+                        binding: DimensionBinding::Topology,
+                        persistent_id: target.persistent_id(),
+                        measure: Some(target.measure),
+                    });
+                }
+                Err(reason) => {
+                    lost.push(LostDimensionTarget {
+                        label: seed.label.clone(),
+                        persistent_id: target.persistent_id(),
+                        reason,
+                    });
+                    unmatched.push(seed.label.clone());
+                }
             }
-            let residual = (c.value_mm - seed.value_mm).abs();
-            if residual <= tolerance {
-                best = Some((i, residual));
-                break;
-            }
+            continue;
         }
-        match best {
-            Some((i, residual)) => {
-                used[i] = true;
-                let c = &candidates[i];
-                dimensions.push(MatchedDimension {
-                    label: seed.label.clone(),
-                    kind: c.kind,
-                    value_mm: seed.value_mm,
-                    measured_value_mm: c.value_mm,
-                    residual_mm: residual,
-                    source: seed.source,
-                    view: c.view,
-                    tolerance: seed.tolerance,
-                    anchor_a: c.anchor_a,
-                    anchor_b: c.anchor_b,
-                });
-            }
-            None => unmatched.push(seed.label.clone()),
+        let matches: Vec<usize> = candidates
+            .iter()
+            .enumerate()
+            .filter(|(index, candidate)| {
+                !used[*index]
+                    && (candidate.value_mm - seed.value_mm).abs() <= tolerance
+                    && seed.kind.is_none_or(|kind| candidate.kind == kind)
+            })
+            .map(|(index, _)| index)
+            .collect();
+        if matches.is_empty() {
+            unmatched.push(seed.label.clone());
+            continue;
         }
+        let feature = matches.iter().any(|&index| is_feature_kind(candidates[index].kind));
+        let envelope = matches.iter().any(|&index| !is_feature_kind(candidates[index].kind));
+        if seed.kind.is_none() && feature && envelope {
+            // A scalar collision between a feature and the envelope: refuse instead of picking one.
+            ambiguous.push(seed.label.clone());
+            unmatched.push(seed.label.clone());
+            continue;
+        }
+        let index = matches[0];
+        used[index] = true;
+        let candidate = &candidates[index];
+        let residual = (candidate.value_mm - seed.value_mm).abs();
+        dimensions.push(MatchedDimension {
+            label: seed.label.clone(),
+            kind: candidate.kind,
+            value_mm: seed.value_mm,
+            measured_value_mm: candidate.value_mm,
+            residual_mm: residual,
+            source: seed.source,
+            view: candidate.view,
+            tolerance: seed.tolerance,
+            anchor_a: candidate.anchor_a,
+            anchor_b: candidate.anchor_b,
+            binding: DimensionBinding::Value,
+            persistent_id: None,
+            measure: None,
+        });
     }
     DimensionMatchReport {
         dimensions,
         unmatched_seeds: unmatched,
         candidate_count,
         tolerance_mm: tolerance,
+        ambiguous_seeds: ambiguous,
+        lost_targets: lost,
+        stale_dimensions: stale,
     }
 }
 
@@ -3588,6 +5767,10 @@ pub struct DrawingLayoutOptions {
     pub projection: ProjectionAngle,
     /// Draw the isometric view. `None` keeps [`DrawingSpec::include_iso`].
     pub include_iso: Option<bool>,
+    /// Sheet size and drafting standard of the frame / title block (WP-21.2).
+    ///
+    /// Default = A3 + GB, which is the sheet every drawing in this module printed before WP-21.2.
+    pub sheet: SheetFormat,
 }
 
 impl Default for DrawingLayoutOptions {
@@ -3595,6 +5778,7 @@ impl Default for DrawingLayoutOptions {
         Self {
             projection: ProjectionAngle::ThirdAngle,
             include_iso: None,
+            sheet: SheetFormat::default(),
         }
     }
 }
@@ -3609,6 +5793,32 @@ pub struct DrawingExport {
     pub section_offset_mm: Option<f64>,
     /// Projection angle the views were arranged in (WP-21.1).
     pub projection: ProjectionAngle,
+    /// Sheet size + standard the frame and title block were drawn to (WP-21.2).
+    #[serde(default)]
+    pub sheet: SheetFormat,
+    /// BOM rows printed (header excluded); `0` = no table on the sheet.
+    #[serde(default)]
+    pub bom_rows: usize,
+    /// Drafting symbols placed on the sheet (GD&T frames, roughness, welds, callouts).
+    #[serde(default)]
+    pub annotation_count: usize,
+    /// Dimension-text pairs that still overlap after the anti-overlap pass. A delivered drawing
+    /// reports `0`; a non-zero count is the honest statement that the layout could not be cleaned.
+    #[serde(default)]
+    pub dimension_text_overlaps: usize,
+}
+
+/// Extra sheet content a caller may attach to a composed drawing (WP-21.2).
+///
+/// Kept apart from [`DrawingLayoutOptions`] because it owns vectors (an options struct stays `Copy`)
+/// and apart from [`DrawingSpec`] because a spec is *model* metadata — a BOM and its annotations
+/// belong to the sheet, not to the part.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DrawingExtras {
+    /// Assembly bill of materials printed above the title block (`None` = single part, no table).
+    pub bom: Option<AssemblyBom>,
+    /// Drafting symbols placed on the sheet (GD&T frames, surface texture, welds, callouts).
+    pub annotations: Vec<DraftingAnnotation>,
 }
 
 /// One placed dimension with its sheet-space extension-line origins.
@@ -3623,6 +5833,10 @@ struct PlacedDimension {
     b: Point2<f64>,
     view_bbox_min: Point2<f64>,
     stack: usize,
+    /// WP-21.2 anti-overlap: extra millimetres the whole dimension is pushed away from its view
+    /// (down for horizontal dimensions, left for vertical ones, outwards along the leader for
+    /// diameter / radius dimensions). Zero means "the nominal position did not collide".
+    text_shift: f64,
 }
 
 /// Compose the full 2D drawing (views + dimensions + title block + section) for a solid.
@@ -3634,6 +5848,14 @@ struct ComposedDrawing {
     spec: DrawingSpec,
     /// Projection angle the layout was built with (reported by [`DrawingExport`]).
     spec_projection: ProjectionAngle,
+    /// Sheet size + standard the drawing was laid out on (WP-21.2).
+    sheet: SheetFormat,
+    /// Laid-out bill of materials (`None` = no BOM requested, or a single-part drawing).
+    bom: Option<BomTable>,
+    /// Rendered annotations with their labels.
+    annotations: Vec<(String, AnnotationGeometry)>,
+    /// Dimension-text pairs that still overlap after the anti-overlap pass (`0` = clean sheet).
+    dimension_text_overlaps: usize,
 }
 
 struct SectionDrawing {
@@ -3651,7 +5873,14 @@ struct SectionDrawing {
 }
 
 impl ComposedDrawing {
-    fn compose(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec, options: &DrawingLayoutOptions) -> Self {
+    fn compose(
+        solid: &BRepSolid,
+        seeds: &[DimensionSeed],
+        spec: &DrawingSpec,
+        options: &DrawingLayoutOptions,
+        extras: &DrawingExtras,
+    ) -> Result<Self, String> {
+        let sheet = options.sheet;
         // 1. Project the orthographic views (+ optional isometric) in third-angle order.
         let mut projections = vec![
             AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Front),
@@ -3688,12 +5917,8 @@ impl ComposedDrawing {
 
         // 4. Third-angle layout: TOP above FRONT (matching the printed THIRD ANGLE title block),
         //    with the dimension column reserved so no dimension line/text leaves the A3 frame.
-        let layout = layout_projected_views_with_section_reserved(
-            projections,
-            section_size,
-            left_reserve_mm,
-            options.projection,
-        );
+        let layout =
+            layout_projected_views_on_sheet(projections, section_size, left_reserve_mm, options.projection, &sheet);
 
         // 5. Place the source-matched dimensions into their views' sheet coordinates.
         let mut placed: Vec<PlacedDimension> = Vec::new();
@@ -3724,6 +5949,7 @@ impl ComposedDrawing {
                 b,
                 view_bbox_min: vmin,
                 stack,
+                text_shift: 0.0,
             });
         }
 
@@ -3780,14 +6006,38 @@ impl ComposedDrawing {
             }
         });
 
-        Self {
+        // 6. Anti-overlap pass (WP-21.2): push every dimension text out of every other text's box,
+        //    out of the title block / BOM strip and inside the frame.
+        let bom_table = match &extras.bom {
+            Some(bom) => bom_table(bom, &sheet)?,
+            None => None,
+        };
+        let mut keep_clear = vec![sheet.title_block_rect()];
+        if let Some(table) = &bom_table {
+            keep_clear.push((table.rect_min, table.rect_max));
+        }
+        let dimension_text_overlaps = resolve_dimension_text_overlaps(&mut placed, &sheet, &keep_clear);
+
+        // 7. Render the requested symbols; an unsupported kind is refused here, before any document
+        //    is written, so a partial drawing is never delivered.
+        let mut annotations = Vec::with_capacity(extras.annotations.len());
+        for annotation in &extras.annotations {
+            let geometry = annotation.render()?;
+            annotations.push((annotation.label.clone(), geometry));
+        }
+
+        Ok(Self {
             layout,
             dims: placed,
             report,
             section,
             spec: spec.clone(),
             spec_projection: options.projection,
-        }
+            sheet,
+            bom: bom_table,
+            annotations,
+            dimension_text_overlaps,
+        })
     }
 
     /// Generate the DXF document. Includes native `DIMENSION` entities (with anonymous dimension
@@ -3889,11 +6139,49 @@ impl ComposedDrawing {
             }
         }
 
+        // Sheet frame (WP-21.2: the border the drawing is clipped to).
+        for (p1, p2) in frame_lines(&self.sheet) {
+            write_dxf_line(&mut dxf, "FRAME", p1, p2, &mut handles);
+        }
+
+        // BOM table (above the title block).
+        if let Some(table) = &self.bom {
+            for (p1, p2) in bom_lines(table) {
+                write_dxf_line(&mut dxf, ANNOTATION_LAYER_BOM, p1, p2, &mut handles);
+            }
+            for (p, text, height) in bom_texts(table) {
+                write_dxf_text(&mut dxf, ANNOTATION_LAYER_BOM, p, &text, height, 0.0, &mut handles);
+            }
+        }
+
+        // Drafting symbols (GD&T frames, surface texture, welds, callouts).
+        for (_label, geometry) in &self.annotations {
+            for (p1, p2) in &geometry.lines {
+                write_dxf_line(&mut dxf, geometry.layer, *p1, *p2, &mut handles);
+            }
+            for (centre, radius, start_deg, end_deg) in &geometry.arcs {
+                write_dxf_arc(
+                    &mut dxf,
+                    geometry.layer,
+                    *centre,
+                    *radius,
+                    *start_deg,
+                    *end_deg,
+                    &mut handles,
+                );
+            }
+            for (p, text, height, rotation) in &geometry.texts {
+                write_dxf_text(&mut dxf, geometry.layer, *p, text, *height, *rotation, &mut handles);
+            }
+        }
+
         // Title block.
-        for (layer, p, text, height, rotation) in title_block_entities(&self.spec, &self.layout) {
+        for (layer, p, text, height, rotation) in
+            title_block_entities(&self.spec, &self.layout, &self.sheet, self.spec_projection)
+        {
             write_dxf_text(&mut dxf, layer, p, &text, height, rotation, &mut handles);
         }
-        for (p1, p2) in title_block_lines(&self.layout) {
+        for (p1, p2) in title_block_lines(&self.sheet) {
             write_dxf_line(&mut dxf, "TITLE_BLOCK", p1, p2, &mut handles);
         }
 
@@ -3915,15 +6203,16 @@ impl ComposedDrawing {
         writeln!(
             svg,
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {:.0} {:.0}" width="{:.0}" height="{:.0}">"#,
-            A3_WIDTH_MM, A3_HEIGHT_MM, A3_WIDTH_MM, A3_HEIGHT_MM
+            self.sheet.width_mm(),
+            self.sheet.height_mm(),
+            self.sheet.width_mm(),
+            self.sheet.height_mm()
         )
         .unwrap();
-        let y_down = |p: Point2<f64>| -> (f64, f64) { (p.x, A3_HEIGHT_MM - p.y) };
+        let sheet_height = self.sheet.height_mm();
+        let y_down = |p: Point2<f64>| -> (f64, f64) { (p.x, sheet_height - p.y) };
         // Sheet frame + title block frame.
-        let frame = (
-            Point2::new(SHEET_MARGIN_MM, SHEET_MARGIN_MM),
-            Point2::new(A3_WIDTH_MM - SHEET_MARGIN_MM, A3_HEIGHT_MM - SHEET_MARGIN_MM),
-        );
+        let frame = self.sheet.frame_rect();
         let a = y_down(frame.0);
         let b = y_down(frame.1);
         writeln!(
@@ -3935,7 +6224,7 @@ impl ComposedDrawing {
             a.1 - b.1
         )
         .unwrap();
-        for (p1, p2) in title_block_lines(&self.layout) {
+        for (p1, p2) in title_block_lines(&self.sheet) {
             let a = y_down(p1);
             let b = y_down(p2);
             writeln!(
@@ -4161,7 +6450,77 @@ impl ComposedDrawing {
             )
             .unwrap();
         }
-        for (layer, p, text, height, rotation) in title_block_entities(&self.spec, &self.layout) {
+        // BOM table (above the title block) and the placed drafting symbols.
+        if let Some(table) = &self.bom {
+            for (p1, p2) in bom_lines(table) {
+                let a = y_down(p1);
+                let b = y_down(p2);
+                writeln!(
+                    svg,
+                    r##"<line x1="{:.3}" y1="{:.3}" x2="{:.3}" y2="{:.3}" stroke="#0f172a" stroke-width="0.35"/>"##,
+                    a.0, a.1, b.0, b.1
+                )
+                .unwrap();
+            }
+            for (p, text, height) in bom_texts(table) {
+                let anchor = y_down(p);
+                writeln!(
+                    svg,
+                    r##"<text x="{:.3}" y="{:.3}" fill="#0f172a" font-size="{:.2}" font-family="monospace">{}</text>"##,
+                    anchor.0, anchor.1, height, text
+                )
+                .unwrap();
+            }
+        }
+        for (_label, geometry) in &self.annotations {
+            for (p1, p2) in &geometry.lines {
+                let a = y_down(*p1);
+                let b = y_down(*p2);
+                writeln!(
+                    svg,
+                    r##"<line x1="{:.3}" y1="{:.3}" x2="{:.3}" y2="{:.3}" stroke="#7c3aed" stroke-width="0.35"/>"##,
+                    a.0, a.1, b.0, b.1
+                )
+                .unwrap();
+            }
+            for (centre, radius, start_deg, end_deg) in &geometry.arcs {
+                let sweep = (end_deg - start_deg).rem_euclid(360.0);
+                let p0 = y_down(Point2::new(
+                    centre.x + radius * start_deg.to_radians().cos(),
+                    centre.y + radius * start_deg.to_radians().sin(),
+                ));
+                let end = start_deg + sweep;
+                let p1 = y_down(Point2::new(
+                    centre.x + radius * end.to_radians().cos(),
+                    centre.y + radius * end.to_radians().sin(),
+                ));
+                writeln!(
+                    svg,
+                    r##"<path d="M{:.3},{:.3} A{:.3},{:.3} 0 {} 1 {:.3},{:.3}" fill="none" stroke="#7c3aed" stroke-width="0.35"/>"##,
+                    p0.0,
+                    p0.1,
+                    radius,
+                    radius,
+                    u8::from(sweep > 180.0),
+                    p1.0,
+                    p1.1
+                )
+                .unwrap();
+            }
+            for (p, text, height, rotation) in geometry.svg_texts() {
+                let anchor = y_down(*p);
+                let rot = if rotation.abs() > 1e-9 { -rotation } else { 0.0 };
+                writeln!(
+                    svg,
+                    r##"<text x="{:.3}" y="{:.3}" fill="#7c3aed" font-size="{:.2}" font-family="monospace" transform="rotate({:.2} {:.3} {:.3})">{}</text>"##,
+                    anchor.0, anchor.1, height.max(2.0), rot, anchor.0, anchor.1, text
+                )
+                .unwrap();
+            }
+        }
+        for (layer, p, text, height, rotation) in
+            title_block_entities(&self.spec, &self.layout, &self.sheet, self.spec_projection)
+        {
             let s = y_down(p);
             let rot = if rotation.abs() > 1e-9 { -rotation } else { 0.0 };
             writeln!(
@@ -4439,6 +6798,209 @@ pub fn format_dimension_value(value_mm: f64) -> String {
     }
 }
 
+// ---------------------------------------------------------------------------
+// WP-21.2 · dimension text boxes and the anti-overlap pass
+// ---------------------------------------------------------------------------
+
+/// Cap height of a dimension value text, millimetres (the `40` group of the emitted `TEXT`).
+pub const DIMENSION_TEXT_HEIGHT_MM: f64 = 3.0;
+/// Advance of one glyph as a fraction of the cap height.
+///
+/// This is the *reading convention* the layout and its verifier share: DXF/ISO 3098 lettering
+/// advances about 0.7–0.8 of the cap height per glyph, so a box built with 0.75 is a fair envelope.
+/// The layout keeps a 1 mm clearance on top of it, so a reader using a narrower metric cannot find an
+/// overlap the layout claims does not exist.
+pub const TEXT_ADVANCE_RATIO: f64 = 0.75;
+/// Clearance the anti-overlap pass keeps between two text boxes, millimetres.
+pub const DIMENSION_TEXT_CLEARANCE_MM: f64 = 1.0;
+
+/// An axis-aligned box on the sheet, in millimetres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SheetTextBox {
+    pub min: Point2<f64>,
+    pub max: Point2<f64>,
+}
+
+impl SheetTextBox {
+    pub fn new(min: Point2<f64>, max: Point2<f64>) -> Self {
+        Self { min, max }
+    }
+
+    pub fn width(self) -> f64 {
+        (self.max.x - self.min.x).max(0.0)
+    }
+
+    pub fn height(self) -> f64 {
+        (self.max.y - self.min.y).max(0.0)
+    }
+
+    /// Strict interior overlap: touching edges do not count (a text may sit flush against another).
+    pub fn overlaps(self, other: Self) -> bool {
+        self.min.x < other.max.x - 1e-9
+            && other.min.x < self.max.x - 1e-9
+            && self.min.y < other.max.y - 1e-9
+            && other.min.y < self.max.y - 1e-9
+    }
+
+    /// The box grown by `margin` on every side.
+    pub fn inflated(self, margin: f64) -> Self {
+        Self {
+            min: Point2::new(self.min.x - margin, self.min.y - margin),
+            max: Point2::new(self.max.x + margin, self.max.y + margin),
+        }
+    }
+
+    /// Whether the box lies inside `frame` (bottom-left, top-right).
+    pub fn inside(self, frame: (Point2<f64>, Point2<f64>)) -> bool {
+        self.min.x >= frame.0.x - 1e-9
+            && self.min.y >= frame.0.y - 1e-9
+            && self.max.x <= frame.1.x + 1e-9
+            && self.max.y <= frame.1.y + 1e-9
+    }
+}
+
+/// Glyph count of a DXF text: `%%c` / `%%p` / `%%d` are one glyph each, not three.
+fn dxf_glyph_count(text: &str) -> usize {
+    text.matches("%%c").count()
+        + text.matches("%%p").count()
+        + text.matches("%%d").count()
+        + text
+            .replace("%%c", "")
+            .replace("%%p", "")
+            .replace("%%d", "")
+            .chars()
+            .count()
+}
+
+/// The sheet box a `TEXT` occupies: anchored at the left end of its baseline, rotated CCW.
+pub fn sheet_text_box(anchor: Point2<f64>, text: &str, height: f64, rotation_deg: f64) -> SheetTextBox {
+    let advance = dxf_glyph_count(text) as f64 * height * TEXT_ADVANCE_RATIO;
+    let (sin, cos) = rotation_deg.to_radians().sin_cos();
+    if cos.abs() >= 0.5 {
+        // Horizontal text: the baseline runs along +X, the glyphs stand up in +Y.
+        SheetTextBox::new(anchor, Point2::new(anchor.x + advance, anchor.y + height))
+    } else if sin > 0.0 {
+        // 90° text: the baseline runs along +Y, the glyphs stand out in -X.
+        SheetTextBox::new(
+            Point2::new(anchor.x - height, anchor.y),
+            Point2::new(anchor.x, anchor.y + advance),
+        )
+    } else {
+        // 270° text: the baseline runs along -Y, the glyphs stand out in +X.
+        SheetTextBox::new(
+            Point2::new(anchor.x, anchor.y - advance),
+            Point2::new(anchor.x + height, anchor.y),
+        )
+    }
+}
+
+/// The box of one placed dimension's value text.
+fn dimension_text_box(dim: &PlacedDimension) -> SheetTextBox {
+    sheet_text_box(
+        dimension_text_position(dim),
+        &dimension_plain_text(dim),
+        DIMENSION_TEXT_HEIGHT_MM,
+        dimension_text_rotation(dim),
+    )
+}
+
+/// Rotation of a dimension's value text (`90` for a vertical dimension, `0` otherwise).
+fn dimension_text_rotation(dim: &PlacedDimension) -> f64 {
+    if dim.kind == DrawingDimensionKind::Vertical {
+        90.0
+    } else {
+        0.0
+    }
+}
+
+/// Signature of one sheet conflict class, used by [`resolve_dimension_text_overlaps`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TextConflict {
+    Overlap,
+    OutsideFrame,
+    OnTable,
+}
+
+/// Every text conflict on the finished sheet: `(dimension index, class)`.
+///
+/// Measured on the placed geometry, not on a counter: the writer carries this number in
+/// [`DrawingExport::dimension_text_overlaps`] so a caller can check a delivered drawing.
+fn dimension_text_conflicts(
+    dims: &[PlacedDimension],
+    sheet: &SheetFormat,
+    keep_clear: &[(Point2<f64>, Point2<f64>)],
+) -> Vec<(usize, TextConflict)> {
+    let frame = sheet.frame_rect();
+    let boxes: Vec<SheetTextBox> = dims.iter().map(dimension_text_box).collect();
+    let mut out = Vec::new();
+    for (index, box_) in boxes.iter().enumerate() {
+        if !box_.inside(frame) {
+            out.push((index, TextConflict::OutsideFrame));
+        }
+        for (min, max) in keep_clear {
+            if box_.overlaps(SheetTextBox::new(*min, *max)) {
+                out.push((index, TextConflict::OnTable));
+            }
+        }
+        for (other, other_box) in boxes.iter().enumerate() {
+            if other <= index {
+                continue;
+            }
+            if box_.overlaps(*other_box) {
+                out.push((index, TextConflict::Overlap));
+            }
+        }
+    }
+    out
+}
+
+/// Push dimension texts apart until no two boxes overlap, nothing sits on the title block / BOM and
+/// everything is inside the frame.
+///
+/// Greedy and deterministic: dimensions are placed in their authored order, and each one takes the
+/// first offset (from a fixed ± ladder, in millimetres) that is conflict-free. A dimension that cannot
+/// be placed cleanly keeps its nominal position and its conflict stays in the returned count — the
+/// drawing says so instead of pretending.
+fn resolve_dimension_text_overlaps(
+    dims: &mut [PlacedDimension],
+    sheet: &SheetFormat,
+    keep_clear: &[(Point2<f64>, Point2<f64>)],
+) -> usize {
+    let frame = sheet.frame_rect();
+    let clear_boxes = keep_clear.to_vec();
+    let mut accepted: Vec<SheetTextBox> = Vec::new();
+    const SHIFT_LADDER_MM: [f64; 29] = [
+        0.0, 4.0, -4.0, 8.0, -8.0, 12.0, -12.0, 16.0, -16.0, 20.0, -20.0, 24.0, -24.0, 28.0, -28.0, 32.0, -32.0, 36.0,
+        -36.0, 40.0, -40.0, 44.0, -44.0, 48.0, -48.0, 52.0, -52.0, 56.0, -56.0,
+    ];
+    for dim in dims.iter_mut() {
+        let mut placed = false;
+        for shift in SHIFT_LADDER_MM {
+            dim.text_shift = shift;
+            let candidate = dimension_text_box(dim).inflated(DIMENSION_TEXT_CLEARANCE_MM * 0.5);
+            if !candidate.inside(frame) {
+                continue;
+            }
+            if clear_boxes
+                .iter()
+                .any(|(min, max)| candidate.overlaps(SheetTextBox::new(*min, *max)))
+            {
+                continue;
+            }
+            if accepted.iter().any(|other| candidate.overlaps(*other)) {
+                continue;
+            }
+            placed = true;
+            break;
+        }
+        if !placed {
+            dim.text_shift = 0.0;
+        }
+        accepted.push(dimension_text_box(dim));
+    }
+    dimension_text_conflicts(dims, sheet, keep_clear).len()
+}
+
 fn dimension_plain_text(dim: &PlacedDimension) -> String {
     let nominal = match dim.kind {
         DrawingDimensionKind::Diameter => format!("%%c{}", format_dimension_value(dim.value_mm)),
@@ -4470,7 +7032,7 @@ fn dimension_graphic(dim: &PlacedDimension) -> Vec<((Point2<f64>, Point2<f64>), 
     let mut out = Vec::new();
     match dim.kind {
         DrawingDimensionKind::Horizontal => {
-            let offset = 12.0 + 9.0 * dim.stack as f64;
+            let offset = 12.0 + 9.0 * dim.stack as f64 + dim.text_shift;
             let y = dim.view_bbox_min.y - offset;
             out.push(((dim.a, Point2::new(dim.a.x, y + 1.5)), HlrLineLayer::CenterAxis));
             out.push(((dim.b, Point2::new(dim.b.x, y + 1.5)), HlrLineLayer::CenterAxis));
@@ -4481,7 +7043,7 @@ fn dimension_graphic(dim: &PlacedDimension) -> Vec<((Point2<f64>, Point2<f64>), 
             out
         }
         DrawingDimensionKind::Vertical => {
-            let offset = 14.0 + 9.0 * dim.stack as f64;
+            let offset = 14.0 + 9.0 * dim.stack as f64 + dim.text_shift;
             let x = dim.view_bbox_min.x - offset;
             out.push(((dim.a, Point2::new(x - 1.5, dim.a.y)), HlrLineLayer::CenterAxis));
             out.push(((dim.b, Point2::new(x - 1.5, dim.b.y)), HlrLineLayer::CenterAxis));
@@ -4495,7 +7057,7 @@ fn dimension_graphic(dim: &PlacedDimension) -> Vec<((Point2<f64>, Point2<f64>), 
             let center = dim.a;
             let rim = dim.b;
             let dir = (rim - center).try_normalize(1e-9).unwrap_or_else(Vector2::x);
-            let leader_len = 18.0;
+            let leader_len = dimension_leader_length(dim);
             let leader_end = rim + dir * leader_len;
             out.push((
                 (center - dir * ((rim - center).norm() + 2.0), leader_end),
@@ -4508,21 +7070,26 @@ fn dimension_graphic(dim: &PlacedDimension) -> Vec<((Point2<f64>, Point2<f64>), 
     }
 }
 
+/// Leader length of a diameter / radius dimension: the nominal 18 mm plus the anti-overlap shift.
+fn dimension_leader_length(dim: &PlacedDimension) -> f64 {
+    (18.0 + dim.text_shift).max(4.0)
+}
+
 fn dimension_text_position(dim: &PlacedDimension) -> Point2<f64> {
     match dim.kind {
         DrawingDimensionKind::Horizontal => {
-            let y = dim.view_bbox_min.y - (12.0 + 9.0 * dim.stack as f64) + 2.5;
+            let y = dim.view_bbox_min.y - (12.0 + 9.0 * dim.stack as f64 + dim.text_shift) + 2.5;
             Point2::new((dim.a.x + dim.b.x) * 0.5, y)
         }
         DrawingDimensionKind::Vertical => {
-            let x = dim.view_bbox_min.x - (14.0 + 9.0 * dim.stack as f64);
+            let x = dim.view_bbox_min.x - (14.0 + 9.0 * dim.stack as f64 + dim.text_shift);
             Point2::new(x - 3.0, (dim.a.y + dim.b.y) * 0.5)
         }
         DrawingDimensionKind::Diameter | DrawingDimensionKind::Radius => {
             let center = dim.a;
             let rim = dim.b;
             let dir = (rim - center).try_normalize(1e-9).unwrap_or_else(Vector2::x);
-            rim + dir * 18.0
+            rim + dir * dimension_leader_length(dim)
         }
     }
 }
@@ -4553,11 +7120,7 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
         .unwrap();
     }
     let text_pos = dimension_text_position(dim);
-    let text_rotation = if dim.kind == DrawingDimensionKind::Vertical {
-        90.0
-    } else {
-        0.0
-    };
+    let text_rotation = dimension_text_rotation(dim);
     write!(
         block,
         "0\nTEXT\n8\nDIMENSIONS\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n40\n3.0\n1\n{}\n50\n{:.3}\n7\nSTANDARD\n",
@@ -4581,11 +7144,11 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
     };
     let def_point = match dim.kind {
         DrawingDimensionKind::Horizontal => {
-            let y = dim.view_bbox_min.y - (12.0 + 9.0 * dim.stack as f64);
+            let y = dim.view_bbox_min.y - (12.0 + 9.0 * dim.stack as f64 + dim.text_shift);
             Point2::new((dim.a.x + dim.b.x) * 0.5, y)
         }
         DrawingDimensionKind::Vertical => {
-            let x = dim.view_bbox_min.x - (14.0 + 9.0 * dim.stack as f64);
+            let x = dim.view_bbox_min.x - (14.0 + 9.0 * dim.stack as f64 + dim.text_shift);
             Point2::new(x, (dim.a.y + dim.b.y) * 0.5)
         }
         // Diameter/radius: group 10 is a point on the circle.
@@ -4611,7 +7174,9 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
         write!(
             entity,
             "15\n{:.6}\n25\n{:.6}\n35\n0.0\n40\n{:.6}\n",
-            dim.a.x, dim.a.y, 18.0
+            dim.a.x,
+            dim.a.y,
+            dimension_leader_length(dim)
         )
         .unwrap();
     }
@@ -4631,14 +7196,19 @@ fn render_dimension(index: usize, dim: &PlacedDimension, handles: &mut u32) -> (
 // Title block
 // ---------------------------------------------------------------------------
 
-fn title_block_marker(_layout: &ThreeViewLayout) -> (f64, f64) {
-    (A3_WIDTH_MM - SHEET_MARGIN_MM - TITLE_BLOCK_WIDTH_MM, SHEET_MARGIN_MM)
+/// Bottom-left corner of the title block on `sheet`.
+fn title_block_marker(sheet: &SheetFormat) -> (f64, f64) {
+    let (min, _) = sheet.title_block_rect();
+    (min.x, min.y)
 }
 
-fn title_block_lines(_layout: &ThreeViewLayout) -> Vec<(Point2<f64>, Point2<f64>)> {
-    let (x0, y0) = title_block_marker(_layout);
-    let x1 = A3_WIDTH_MM - SHEET_MARGIN_MM;
-    let y1 = y0 + TITLE_BLOCK_HEIGHT_MM;
+/// Border of the title block plus its inner row / column dividers.
+fn title_block_lines(sheet: &SheetFormat) -> Vec<(Point2<f64>, Point2<f64>)> {
+    let (min, max) = sheet.title_block_rect();
+    let (x0, y0) = (min.x, min.y);
+    let (x1, y1) = (max.x, max.y);
+    let width = x1 - x0;
+    let height = y1 - y0;
     let mut out = vec![
         (Point2::new(x0, y0), Point2::new(x1, y0)),
         (Point2::new(x0, y1), Point2::new(x1, y1)),
@@ -4647,21 +7217,45 @@ fn title_block_lines(_layout: &ThreeViewLayout) -> Vec<(Point2<f64>, Point2<f64>
     ];
     // Inner rows.
     for frac in [0.25, 0.5, 0.75] {
-        let y = y0 + TITLE_BLOCK_HEIGHT_MM * frac;
+        let y = y0 + height * frac;
         out.push((Point2::new(x0, y), Point2::new(x1, y)));
     }
     // Column split for the header row.
-    let xm = x0 + TITLE_BLOCK_WIDTH_MM * 0.55;
+    let xm = x0 + width * 0.55;
     out.push((Point2::new(xm, y0), Point2::new(xm, y1)));
     out
+}
+
+/// The four sides of the sheet frame (the inner border a drawing is clipped to).
+fn frame_lines(sheet: &SheetFormat) -> Vec<(Point2<f64>, Point2<f64>)> {
+    let (min, max) = sheet.frame_rect();
+    vec![
+        (min, Point2::new(max.x, min.y)),
+        (Point2::new(max.x, min.y), max),
+        (max, Point2::new(min.x, max.y)),
+        (Point2::new(min.x, max.y), min),
+    ]
+}
+
+/// Projection symbol text that matches the arrangement actually used.
+fn projection_symbol(projection: ProjectionAngle) -> &'static str {
+    match projection {
+        ProjectionAngle::FirstAngle => "FIRST ANGLE",
+        ProjectionAngle::ThirdAngle => "THIRD ANGLE",
+    }
 }
 
 fn title_block_entities(
     spec: &DrawingSpec,
     layout: &ThreeViewLayout,
+    sheet: &SheetFormat,
+    projection: ProjectionAngle,
 ) -> Vec<(&'static str, Point2<f64>, String, f64, f64)> {
-    let (x0, y0) = title_block_marker(layout);
-    let rows = TITLE_BLOCK_HEIGHT_MM / 4.0;
+    let (x0, y0) = title_block_marker(sheet);
+    let (min, max) = sheet.title_block_rect();
+    let height = max.y - min.y;
+    let width = max.x - min.x;
+    let rows = height / 4.0;
     let mut out = Vec::new();
     let mut push = |x: f64, y: f64, text: String, h: f64| out.push(("TITLE_BLOCK", Point2::new(x, y), text, h, 0.0));
     push(
@@ -4683,7 +7277,7 @@ fn title_block_entities(
         3.2,
     );
     push(x0 + 3.0, y0 + 5.0, format!("DATE: {}", spec.date), 3.2);
-    let xm = x0 + TITLE_BLOCK_WIDTH_MM * 0.55;
+    let xm = x0 + width * 0.55;
     push(
         xm + 3.0,
         y0 + rows * 3.0 + 5.0,
@@ -4694,10 +7288,93 @@ fn title_block_entities(
     push(
         xm + 3.0,
         y0 + rows + 5.0,
-        format!("UNITS: {} / THIRD ANGLE", spec.units),
+        format!("UNITS: {} / {}", spec.units, projection_symbol(projection)),
         3.2,
     );
-    push(xm + 3.0, y0 + 5.0, "DIMENSIONS FROM MODEL SOURCE".to_string(), 2.4);
+    push(
+        xm + 3.0,
+        y0 + 5.0,
+        format!("{} {}", sheet.standard.id(), sheet.size.label()),
+        2.4,
+    );
+    push(xm + 3.0, y0 + 1.6, "DIMENSIONS FROM MODEL SOURCE".to_string(), 2.0);
+    out
+}
+
+/// Row rectangles of a BOM table, bottom row first: `(cells, bottom-left, top-right)`.
+fn bom_display_rows(table: &BomTable) -> Vec<(Vec<String>, Point2<f64>, Point2<f64>)> {
+    let height = table.row_height_mm;
+    let width = table.rect_max.x - table.rect_min.x;
+    let mut out = Vec::new();
+    if table.header_at_bottom {
+        let mut y = table.rect_min.y;
+        out.push((
+            table.header.clone(),
+            Point2::new(table.rect_min.x, y),
+            Point2::new(table.rect_min.x + width, y + height),
+        ));
+        for row in &table.rows {
+            y += height;
+            out.push((
+                row.clone(),
+                Point2::new(table.rect_min.x, y),
+                Point2::new(table.rect_min.x + width, y + height),
+            ));
+        }
+    } else {
+        let mut y = table.rect_max.y;
+        out.push((
+            table.header.clone(),
+            Point2::new(table.rect_min.x, y - height),
+            Point2::new(table.rect_min.x + width, y),
+        ));
+        for row in &table.rows {
+            y -= height;
+            out.push((
+                row.clone(),
+                Point2::new(table.rect_min.x, y - height),
+                Point2::new(table.rect_min.x + width, y),
+            ));
+        }
+    }
+    out
+}
+
+/// The BOM cell borders and the column dividers, in sheet millimetres.
+fn bom_lines(table: &BomTable) -> Vec<(Point2<f64>, Point2<f64>)> {
+    let mut out = Vec::new();
+    let (min, max) = (table.rect_min, table.rect_max);
+    out.push((min, Point2::new(max.x, min.y)));
+    out.push((Point2::new(min.x, max.y), max));
+    out.push((min, Point2::new(min.x, max.y)));
+    out.push((Point2::new(max.x, min.y), max));
+    for (_, row_min, row_max) in bom_display_rows(table) {
+        out.push((row_min, Point2::new(row_max.x, row_min.y)));
+    }
+    let mut x = min.x;
+    for width in &table.column_widths {
+        x += width;
+        if x < max.x - 1e-9 {
+            out.push((Point2::new(x, min.y), Point2::new(x, max.y)));
+        }
+    }
+    out
+}
+
+/// The BOM cell texts with their anchors, in sheet millimetres.
+fn bom_texts(table: &BomTable) -> Vec<(Point2<f64>, String, f64)> {
+    let mut out = Vec::new();
+    for (cells, row_min, row_max) in bom_display_rows(table) {
+        let mut x = row_min.x;
+        for (column, cell) in cells.iter().enumerate() {
+            let width = table.column_widths.get(column).copied().unwrap_or(0.0);
+            if !cell.is_empty() {
+                out.push((Point2::new(x + 1.2, row_min.y + 2.4), cell.clone(), 2.6));
+            }
+            x += width;
+        }
+        let _ = row_max;
+    }
     out
 }
 
@@ -4778,7 +7455,7 @@ fn write_dxf_preamble(dxf: &mut String) {
          0\nLTYPE\n2\nDASHED\n70\n0\n3\nDashed __ __ __\n72\n65\n73\n2\n40\n3.0\n49\n2.0\n49\n-1.0\n\
          0\nLTYPE\n2\nDASHDOT\n70\n0\n3\nDash dot __ . __\n72\n65\n73\n4\n40\n5.0\n49\n4.0\n49\n-1.0\n49\n0.0\n49\n-1.0\n\
          0\nENDTAB\n\
-         0\nTABLE\n2\nLAYER\n70\n12\n"
+         0\nTABLE\n2\nLAYER\n70\n17\n"
     )
     .unwrap();
     for (name, color, ltype) in [
@@ -4793,6 +7470,11 @@ fn write_dxf_preamble(dxf: &mut String) {
         ("SECTION_HATCH", 4, "CONTINUOUS"),
         ("SECTION_LINE", 1, "DASHDOT"),
         ("DEFPOINTS", 8, "CONTINUOUS"),
+        ("BOM", 7, "CONTINUOUS"),
+        ("GD_T", 5, "CONTINUOUS"),
+        ("SURFACE_FINISH", 5, "CONTINUOUS"),
+        ("WELD", 5, "CONTINUOUS"),
+        ("ANNOTATIONS", 5, "CONTINUOUS"),
         ("0", 7, "CONTINUOUS"),
     ] {
         write!(dxf, "0\nLAYER\n2\n{}\n70\n0\n62\n{}\n6\n{}\n", name, color, ltype).unwrap();
@@ -4829,6 +7511,30 @@ fn write_dxf_line(dxf: &mut String, layer: &str, p1: Point2<f64>, p2: Point2<f64
         dxf,
         "0\nLINE\n8\n{}\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n11\n{:.6}\n21\n{:.6}\n31\n0.0\n",
         layer, p1.x, p1.y, p2.x, p2.y
+    )
+    .unwrap();
+}
+
+/// A native `ARC` whose `50` / `51` group codes are **degrees** CCW (DXF reference), given degrees.
+fn write_dxf_arc(
+    dxf: &mut String,
+    layer: &str,
+    centre: Point2<f64>,
+    radius: f64,
+    start_deg: f64,
+    end_deg: f64,
+    handles: &mut u32,
+) {
+    *handles += 1;
+    write!(
+        dxf,
+        "0\nARC\n8\n{}\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n40\n{:.6}\n50\n{:.6}\n51\n{:.6}\n",
+        layer,
+        centre.x,
+        centre.y,
+        radius,
+        start_deg.rem_euclid(360.0),
+        end_deg.rem_euclid(360.0)
     )
     .unwrap();
 }
@@ -5122,16 +7828,36 @@ impl AnalyticalHlrEngine {
     }
 
     /// Same as [`Self::export_drawing_dxf`] with an explicit view-arrangement convention: the
-    /// projection angle (first/third angle) and the isometric switch.
+    /// projection angle (first/third angle), the isometric switch and the sheet format.
     pub fn export_drawing_dxf_with_options(
         solid: &BRepSolid,
         seeds: &[DimensionSeed],
         spec: &DrawingSpec,
         options: &DrawingLayoutOptions,
     ) -> DrawingExport {
-        let drawing = ComposedDrawing::compose(solid, seeds, spec, options);
+        match Self::export_drawing_dxf_with_extras(solid, seeds, spec, options, &DrawingExtras::default()) {
+            Ok(export) => export,
+            // The default extras cannot fail: no BOM, no annotation, so nothing to refuse. Keep the
+            // infallible signature every existing caller uses.
+            Err(error) => unreachable!("the default drawing extras cannot fail: {error}"),
+        }
+    }
+
+    /// Full parametric drawing as DXF, including BOM and drafting symbols (WP-21.2).
+    ///
+    /// An annotation this writer cannot draw, a BOM that does not fit the sheet and a BOM row that
+    /// describes nothing are all `Err` **before** any document is produced — a caller never receives a
+    /// drawing that quietly dropped a requirement.
+    pub fn export_drawing_dxf_with_extras(
+        solid: &BRepSolid,
+        seeds: &[DimensionSeed],
+        spec: &DrawingSpec,
+        options: &DrawingLayoutOptions,
+        extras: &DrawingExtras,
+    ) -> Result<DrawingExport, String> {
+        let drawing = ComposedDrawing::compose(solid, seeds, spec, options, extras)?;
         let text = drawing.to_dxf();
-        export_of(drawing, text)
+        Ok(export_of(drawing, text))
     }
 
     /// Full parametric drawing as SVG.
@@ -5146,9 +7872,23 @@ impl AnalyticalHlrEngine {
         spec: &DrawingSpec,
         options: &DrawingLayoutOptions,
     ) -> DrawingExport {
-        let drawing = ComposedDrawing::compose(solid, seeds, spec, options);
+        match Self::export_drawing_svg_with_extras(solid, seeds, spec, options, &DrawingExtras::default()) {
+            Ok(export) => export,
+            Err(error) => unreachable!("the default drawing extras cannot fail: {error}"),
+        }
+    }
+
+    /// Full parametric drawing as SVG, including BOM and drafting symbols (WP-21.2).
+    pub fn export_drawing_svg_with_extras(
+        solid: &BRepSolid,
+        seeds: &[DimensionSeed],
+        spec: &DrawingSpec,
+        options: &DrawingLayoutOptions,
+        extras: &DrawingExtras,
+    ) -> Result<DrawingExport, String> {
+        let drawing = ComposedDrawing::compose(solid, seeds, spec, options, extras)?;
         let text = drawing.to_svg();
-        export_of(drawing, text)
+        Ok(export_of(drawing, text))
     }
 }
 
@@ -5157,10 +7897,14 @@ fn export_of(drawing: ComposedDrawing, text: String) -> DrawingExport {
         text,
         scale_denominator: drawing.layout.scale_denominator,
         view_count: drawing.layout.views.len(),
+        bom_rows: drawing.bom.as_ref().map_or(0, |table| table.rows.len()),
+        annotation_count: drawing.annotations.len(),
+        dimension_text_overlaps: drawing.dimension_text_overlaps,
         dimension_report: drawing.report,
         section_present: drawing.section.is_some(),
         section_offset_mm: drawing.section.map(|s| s.offset_mm),
         projection: drawing.spec_projection,
+        sheet: drawing.sheet,
     }
 }
 

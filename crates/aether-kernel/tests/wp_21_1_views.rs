@@ -719,6 +719,7 @@ fn projection_angle_places_the_views_on_opposite_sides() {
     let options = aether_kernel::hlr_drafting::DrawingLayoutOptions {
         projection: ProjectionAngle::FirstAngle,
         include_iso: Some(false),
+        sheet: Default::default(),
     };
     let export = AnalyticalHlrEngine::export_drawing_dxf_with_options(&solid, &[], &spec, &options);
     assert_eq!(

@@ -1,0 +1,27 @@
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+warning: unused import: `BRepEdge`
+  --> crates\aether-kernel\src\hlr_drafting.rs:23:38
+   |
+23 | use crate::brep::{AnalyticalSurface, BRepEdge, BRepFace, BRepSolid};
+   |                                      ^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `PersistentId` and `SolidPersistentIds`
+  --> crates\aether-kernel\src\hlr_drafting.rs:27:28
+   |
+27 | use crate::persistent_id::{PersistentId, SolidPersistentIds};
+   |                            ^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^
+
+error[E0277]: `(char, char)` doesn't implement `std::fmt::Display`
+    --> crates\aether-kernel\src\hlr_drafting.rs:1690:35
+     |
+1690 |                 "tolerance class `{other}{}` is not tabulated by this writer (H/h/JS/js/G/g/F/f/K/k/N/n/\
+     |                                   ^^^^^^^ `(char, char)` cannot be formatted with the default formatter
+     |
+     = help: the trait `std::fmt::Display` is not implemented for `(char, char)`
+     = note: in format strings you may be able to use `{:?}` (or `{:#?}` for pretty-print) instead
+
+For more information about this error, try `rustc --explain E0277`.
+warning: `aether-kernel` (lib) generated 2 warnings
+error: could not compile `aether-kernel` (lib) due to 1 previous error; 2 warnings emitted

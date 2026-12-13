@@ -1,0 +1,46 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+error[E0603]: type alias `Point2` is private
+   --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:491:82
+    |
+491 | ...   for (min, max) in [(title_min, title_max), (aether_kernel::hlr_drafting::Point2::new(bom_box.0, bom_box.1), aether_kernel::hl...
+    |                                                                                ^^^^^^ private type alias
+    |
+note: the type alias `Point2` is defined here
+   --> crates\aether-kernel\src\hlr_drafting.rs:29:16
+    |
+ 29 | use nalgebra::{Point2, Point3, Vector2, Vector3};
+    |                ^^^^^^
+help: import `Point2` directly
+    |
+491 -         for (min, max) in [(title_min, title_max), (aether_kernel::hlr_drafting::Point2::new(bom_box.0, bom_box.1), aether_kernel::hlr_drafting::Point2::new(bom_box.2, bom_box.3))] {
+491 +         for (min, max) in [(title_min, title_max), (nalgebra::geometry::point_alias::Point2(bom_box.0, bom_box.1), aether_kernel::hlr_drafting::Point2::new(bom_box.2, bom_box.3))] {
+    |
+
+error[E0603]: type alias `Point2` is private
+   --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:491:146
+    |
+491 | ...om_box.0, bom_box.1), aether_kernel::hlr_drafting::Point2::new(bom_box.2, bom_box.3))] {
+    |                                                       ^^^^^^ private type alias
+    |
+note: the type alias `Point2` is defined here
+   --> crates\aether-kernel\src\hlr_drafting.rs:29:16
+    |
+ 29 | use nalgebra::{Point2, Point3, Vector2, Vector3};
+    |                ^^^^^^
+help: import `Point2` directly
+    |
+491 -         for (min, max) in [(title_min, title_max), (aether_kernel::hlr_drafting::Point2::new(bom_box.0, bom_box.1), aether_kernel::hlr_drafting::Point2::new(bom_box.2, bom_box.3))] {
+491 +         for (min, max) in [(title_min, title_max), (aether_kernel::hlr_drafting::Point2::new(bom_box.0, bom_box.1), nalgebra::geometry::point_alias::Point2(bom_box.2, bom_box.3))] {
+    |
+
+warning: unused variable: `k`
+   --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:618:18
+    |
+618 |             for (k, c) in weld_lines.iter().enumerate().skip(j + 1) {
+    |                  ^ help: if this is intentional, prefix it with an underscore: `_k`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+For more information about this error, try `rustc --explain E0603`.
+warning: `aether-kernel` (test "wp_21_2_drawing_symbols") generated 1 warning
+error: could not compile `aether-kernel` (test "wp_21_2_drawing_symbols") due to 2 previous errors; 1 warning emitted

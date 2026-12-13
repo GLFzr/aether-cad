@@ -1,0 +1,10 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.82s
+     Running tests\wp_21_2_value_collision.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_value_collision-7ef09ad48b800510.exe)
+
+running 2 tests
+test an_unambiguous_seed_still_binds_by_value ... ok
+test value_collision_between_a_bore_and_the_plate_thickness_is_refused ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
