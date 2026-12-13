@@ -67,12 +67,12 @@
 
 | # | 判据 | 实测值 | 命令 | 结论 |
 |---|---|---|---|---|
-| 1 | `occt_box_with_fillet_and_hole_rebinds_persistent_ids_across_param_edit` | 通过：顶面 `0x617a…379a` 序号 6→6；圆角 `0x8c46…c8c8` 序号 3→3；孔壁 `0xf236…0422` 序号 8→8；`rebind` **26 bound / 0 lost**（8 面名 + 18 边名）；反序建模同 id；去掉孔后该名字 **lost（`new_entity_id = None`）**；每面名字 ≠ 自身序号且两两不重 | `cargo test -j 1 -p aether-kernel --features occt --test wp_18_3_tnp` | **通过** |
+| 1 | `occt_box_with_fillet_and_hole_rebinds_persistent_ids_across_param_edit` | 通过（**三组证据分开记**）：① **参数编辑重绑**（OCCT 实测）：顶面 `0x617a…379a`、圆角 `0x8c46…c8c8`、孔壁 `0xf236…0422` 在 L 80→100 / 孔 r10→12 后 id 不变，`rebind` **26 bound / 0 lost**（8 面名 + 18 边名）。本次编辑前后**序号未变**（6→6 / 3→3 / 8→8），故这一条**只证明跨参数重绑，不证明序号无关**；② **序号无关性**来自契约单测（另源）：`face_ids_survive_a_bbox_resize` 把同一拓扑面在两次构建里放在**序号 1 与序号 2**，名字仍相等；`edge_ids_ignore_the_ordinal_and_the_length` 同样互换序号；③ **反序建模**（OCCT 实测，`build_reversed`：先钻孔后圆角）：顶面/孔壁 id 与正序构建相同（序号同样未变）。另：去掉孔后旧名字 **lost（`new_entity_id = None`）**；每面名字 ≠ 自身序号且两两不重 | `cargo test -j 1 -p aether-kernel --features occt --test wp_18_3_tnp` | **通过** |
 | 2 | `decompiler_aag_reads_real_step_face_areas_and_dihedrals` | 通过：100×80×50 盒（真 STEP 往返）六面 `[4000,4000,5000,5000,8000,8000] mm²`；12 边 `270°/Convex`；边长多集 `8×50, 8×80, 8×100`；顶面质心 `(50,40,50)`、bbox `0..100/0..80/50..50`；`r30→10, h40` 锥台两圈 `296.565051°` 与 `243.434949°`（**都不是 270°**）；锥台侧面积实测 `5898.267390 mm²` vs 闭式 `5619.851785 mm²`（+4.954%，见 §5） | `cargo test -j 1 -p aether-decompiler --test wp_18_3_aag` | **通过** |
 | 3 | TNP 名字不是序号 | `assert_names_are_not_ordinals`：每面/每边 `persistent_id != face_id as u64` 且全局唯一；契约单测 `face_ids_survive_a_bbox_resize` / `edge_ids_ignore_the_ordinal_and_the_length` 里两次构建**序号互换**后名字仍相等 | `cargo test -j 1 -p aether-contracts` | **通过** |
-| 4 | 空腔实算 | 带孔板孔壁 `is_inner_cavity == true`、凸圆角 `== false`（OCCT 射线穿透实测）；纯盒六面全 `false` | 同上 #1 | **通过** |
+| 4 | 空腔实算 | OCCT 射线穿透实测：带孔板孔壁 `true`、凸圆角 `false`、纯盒六面全 `false`；**两后端同零件对照实测**（`two_backends_inner_cavity_agree_on_a_drilled_plate`，80×80×50 + R10 通孔）：解析面 7 面积 `3138.363829` 与 OCCT 面 7 面积 `3141.592654` 的孔壁 **两侧均 `true`**；已知分歧另见 §5-4（开口壳腔底） | 同上 #1 | **通过** |
 | 5 | 契约只增不改 | `Face/EdgeMetadataContract` 尾部 +`Option<u64>`（`#[serde(default)]`）；`GeometryKernelTrait` +2 个带默认实现的方法；**既有签名/既有调用方零改动** | `git diff crates/aether-contracts` | **通过** |
-| 6 | 两构建门禁 | 见 §3 表：`fmt` / workspace clippy 两构建 / `aether-kernel` 两构建 / `aether-decompiler` / `aether-contracts` / `aether-kernel-occt` **全 EXIT=0、0 failed** | 见下 | **通过** |
+| 6 | 三构建门禁 | 见 §3 表：`fmt` / workspace clippy 两构建 / `aether-kernel` **三构建**（default 218 / `--no-default-features` 218 / `--features occt` **273**）/ `aether-decompiler` 9 / `aether-contracts` 26 / `aether-kernel-occt` 114 **全 EXIT=0、0 failed** | 见下 | **通过** |
 
 **计数**：`fixed = 3`（`aag.rs` 假常量、`metrics.rs` 假空腔、TNP 通道缺失）；
 `resolved = 9`（面面积 / 质心 / bbox / 二面角+凸性 / 边长+中点 / OCCT 空腔 / 名字发布 / 参数编辑重绑 / 拓扑变更诚实丢失）；
@@ -104,11 +104,11 @@
 6. 新增测试：`crates/aether-kernel/tests/wp_18_3_tnp.rs`（2 用例，构建各一条 + 一条共有不变量）、
    `crates/aether-decompiler/tests/wp_18_3_aag.rs`（1 用例）；`persistent_ids.rs` 内 4 条单测。
 
-**契约新增字段的强制连带（写域外，纯机械补 `persistent_id: None`，零语义改动，24 处）**
+**契约新增字段的强制连带（写域外，纯机械补 `persistent_id: None`，零语义改动，23 处）**
 `crates/aether-kernel/src/brep.rs`(2)、`crates/aether-decompiler/src/codegen.rs`(13)、
-`crates/aether-app/tests/golden_cad_benchmarks.rs`(3)、`crates/aether-assembly/src/dfm.rs`(2)、
+`crates/aether-app/tests/golden_cad_benchmarks.rs`(3)、`crates/aether-assembly/src/dfm.rs`(1)、
 `crates/aether-assembly/src/fea_lite.rs`(1)、`crates/aether-render/src/headless_vlm.rs`(1)、
-`crates/aether-contracts/src/lib.rs` 的 mock 快照(2)。
+`crates/aether-contracts/src/lib.rs` 的 mock 快照(2) = **23**。
 先例：`WP-D1`（`e51515c1`）给 `SolidMetricsContract` 加字段时同样连带改了 12 个文件（含 `aether-assembly`/`aether-render`）。
 **未改任何既有断言的期望值**；`aether-kernel-occt/tests/mesh_metadata.rs` 里 `!is_inner_cavity` 的断言对**纯盒**仍然成立（凸体每条外向射线都不再遇到体），故该文件未动。
 
@@ -121,7 +121,7 @@
 | `cargo clippy -j 2 --workspace --no-default-features --all-targets -- -D warnings` | EXIT 0 |
 | `cargo test -j 1 -p aether-kernel` | **218 passed / 0 failed** |
 | `cargo test -j 1 -p aether-kernel --no-default-features` | **218 passed / 0 failed** |
-| `cargo test -j 1 -p aether-kernel --features occt --test wp_18_3_tnp` | **2 passed / 0 failed** |
+| `cargo test -j 1 -p aether-kernel --features occt` | **273 passed / 0 failed**（含本 WP 4 条 TNP/空腔用例） |
 | `cargo test -j 1 -p aether-decompiler` | **9 passed / 0 failed** |
 | `cargo test -j 1 -p aether-contracts` | **26 passed / 0 failed** |
 | `cargo test -j 1 -p aether-kernel-occt` | **114 passed / 0 failed** |
@@ -133,28 +133,53 @@
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点
 
 1. **曲面面积是弦近似，不是精确值**（`not_covered`；台账号 **`OPEN-AAG-01`**，Lead 裁决**不排期**）
-   ——**平面面精确、曲面面 +4.95% 弦近似**：参数平面三角化对平面面**精确**（盒六面 `±1e-6`），
-   但对"带"形曲面（锥/柱壁）是扇形弦近似，实测锥台侧壁 **+4.954%**（`5898.267390` vs 闭式 `5619.851785` mm²，
-   已写进断言注释与测试日志）。测试按 **6%** 公开上界断言并同时打印闭式值，不把它说成精度承诺。
-   **若下游将来吃面积，必须先开包修 uv 三角化**（单调分解或专用参数域三角化）；当前 AAG 识别只吃
-   "种类/邻接/凸性"，面积只是伴随字段。
+   ——**平面面精确、曲面面 +4.95% 弦近似**：参数平面扇形三角化对平面面**精确**（盒六面 `±1e-6`），
+   对"带"形曲面（锥/柱壁）则是裸扇形弦值：锥台侧壁实测 `5898.267390 mm²` vs 闭式 `5619.851785 mm²`（**+4.954 %**）。
+   **若下游将来吃面积，必须先开包修 uv 三角化**；当前 AAG 识别只吃"种类/邻接/凸性"，面积是伴随字段。
+   **自适应细分当前是关闭的**（`aag.rs` 的 `AREA_REFINE_MAX_DEPTH = 0`），已从代码注释与文档里删掉原先"3^6 细分"的说法，
+   原因不是"代价高"而是**打开就错**：同一锥台侧壁在 depth=6 下测得 `369560.192925 mm²`（**+6476 %**）——扇形三角形跨
+   `u = 2π↔0` seam 时其参数质心落在**对侧参数片**上，偏差判据因此爆炸。真正的修法（参数域单调分解三角化）归 `OPEN-AAG-01`；
+   在那之前 `+4.95 %` 就是口径，测试按 **6 %** 公开上界断言并同时打印闭式值，不把它说成精度承诺。
 2. **TNP 是几何签名，不是历史命名**（`not_covered`）：`cadrum` 只转达 per-operation 的 `[post, src]` 历史，
    拿不到"哪个特征生了这张面"，所以名字由 `(种类, 方向类, 空腔, 半径有无)` + 碰撞组平局裁决构成。
    拓扑变更（面裂开/图案数变）→ 旧名字 **lost**，可能"丢名字"但绝不误绑。
 3. **同签名大组的平局裁决**（`not_covered`）：大量同种类同方向的面/边（例如 48 个同向孔壁）依赖 bbox 归一化位置排名，
    等比缩放不变，但**非等比缩放若跨过两实体的相对次序**会换名；契约单测 `nonproportional_resize_is_rejected_not_misbound`
    （解析后端）已声明该保守取舍。
-4. **两后端 `is_inner_cavity` 语义不一致——未统一，路由 `WP-18.5`**（`not_covered`；台账号 **`OPEN-CAVITY-01`**）：
-   解析后端孔壁多为 `false`，OCCT 侧射线奇偶为 `true`。本 WP 只按要求修 OCCT 通道（`metrics.rs`），
-   `crates/aether-kernel/src/brep.rs` 属 WP-18.5 写域，统一由 18.5 一处收口（同时影响 `auto_kernel` 路由与 DFM 的孔判定）。
-   **最小复现（同一孔壁零件，两条构建各取一次孔壁的 `is_inner_cavity`）**：
+4. **两后端 `is_inner_cavity` 语义不一致——未统一，路由 `WP-18.5`**（`not_covered`；台账号 **`OPEN-CAVITY-01`**）
+   ——**本条已按实测重写**。上一版写的"解析后端孔壁为 `false`、全仓唯一写 `true` 的是 `flip()`"**作废**：
+   那是从一次被截断的 grep 推出来的结论，不是测量（`brep.rs:2702` 的 `fp.is_inner_cavity = true`、
+   `healing.rs:780` 都在写 `true`）。两侧**实测**如下（同一公开入口，2026-12-13）：
 
-   | 构建 / 入口 | 零件与取样面 | 实测/判定 | 依据 |
-   |---|---|---|---|
-   | OCCT：`OcctKernel::new()` → `create_box(80,80,50)` → `apply_fillet`(顶边 R6) → `boolean_op(BooleanSubtract, create_cylinder(r=10,h=100))` → `face_metadata()` | 孔壁（`surface_kind == Cylinder`，`cylinder_radius_mm == 10`，面积 `3141.592654 mm²`） | **`is_inner_cavity == true`** | `crates/aether-kernel/tests/wp_18_3_tnp.rs` 内断言实测（`--features occt` 绿）；三束射线 `3/3` 命中 |
-   | 解析：`HybridGeometryKernel::new()` → `create_box(80,80,50)` → `create_cylinder(r=10)` → `boolean_op(BooleanSubtract)` → `face_metadata()` | 同上孔壁 | **`false`** | 代码路径判定（一次 grep 可复核）：`brep.rs` 的 `is_inner_cavity` 仅在 `make_*` 写 `false`、布尔路径按 `face.is_inner_cavity` 原样复制（`brep.rs:581/1069`），全仓唯一写 `true` 的地方是 `flip()`（`brep.rs:366`）。**本 WP 未为该值单独跑测量**（Wave 3 收口中不抢编译）；18.5 接手时先用一条断言把 `false` 固化，再改成与 OCCT 同口径。 |
+   ```bash
+   # 两侧孔壁：同一 80 x 80 x 50 板 + R10 通孔（box -> cylinder(r=10,h=100) -> BooleanSubtract -> face_metadata）
+   cargo test -j 1 -p aether-kernel --features occt --test wp_18_3_tnp \
+     two_backends_inner_cavity_agree_on_a_drilled_plate -- --nocapture
+   # 实测输出：
+   # WP-18.3 cavity cross-check: analytic face 7 area 3138.363829 cavity true | OCCT face 7 area 3141.592654 cavity true
+   ```
 
-   > 交接给 18.5 的判据建议：`two_backends_inner_cavity_agree` —— 同一孔壁零件两构建下 `is_inner_cavity` 相等，
-   > 且 OCCT 侧必须继续是实测（不得退回假 `false`）。
+   | 构建 | 孔壁 `is_inner_cavity` | 面积 |
+   |---|---|---|
+   | 解析 `HybridGeometryKernel` | **`true`** | `3138.363829 mm²` |
+   | OCCT `OcctKernel` | **`true`** | `3141.592654 mm²` |
+
+   ⇒ **通孔孔壁两侧一致（都 `true`），不构成分歧**（该一致性已用测试 `two_backends_inner_cavity_agree_on_a_drilled_plate` 钉住）。
+   真正会分歧的是**开口壳的腔底**：`100 x 80 x 50` 板、向内 2 mm 抽壳、只开 `+Z` 面——
+
+   | 构建 | 被标 `is_inner_cavity` 的面 | 面积（mm²） |
+   |---|---|---|
+   | 解析 | **5** 个 | `3648, 3648, 4608, 4608, 7296` |
+   | OCCT | **4** 个 | `3648, 3648, 4608, 4608` |
+
+   四个侧壁一致；差别正是 `7296 mm² = 96 x 76`、外法向 `+Z` 的**腔底面**：解析侧因为 `BooleanSubtract` 保留被减刀具面
+   （`brep.rs:2702`）而标 `true`，OCCT 侧射线奇偶判"该方向不再遇到实体"而标 `false`。
+   即两种语义——**来源口径**（刀具保留面）vs **几何口径**（沿法向的空隙是否被包住）——在本构造上分道。
+   （对照：顶/底两面都开时，两侧都是 4 个侧壁、**一致**。）
+   证据与陷阱用例：`crates/aether-kernel/tests/wp_18_3_tnp.rs::open_top_shell_recess_floor_cavity_is_a_measured_backend_divergence`
+   （**缺陷绊线**：WP-18.5 统一语义之日它必然变红，届时改写它即为完成信号）。
+
+   > 交接给 18.5 的判据建议：`two_backends_inner_cavity_agree` —— 通孔/闭腔/开口壳三类构造两侧取值相等；
+   > 统一方向建议采"几何口径"（OCCT 现状），并同步 `brep.rs:2702` 的刀具保留面语义与 DFM 的孔判定。
 5. **过期文档**（`not_covered`）：`crates/aether-kernel-occt/tests/mesh_metadata.rs` 模块头仍写
    "`is_inner_cavity` stays the documented false (D9.2)"。该文件不在本 WP 写域，断言本身对纯盒仍绿，文字待 docs 收口。

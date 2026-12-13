@@ -43,11 +43,24 @@ const DIHEDRAL_SMOOTH_TOL_DEG: f64 = 0.5;
 /// Below this `|cross(n_first, n_second) · loop_direction|` the loop orientation cannot decide the
 /// dihedral's sign (a degenerate or self-touching edge): the edge is reported `Any`, never guessed.
 const DIHEDRAL_SIGN_TOL: f64 = 1e-9;
-/// Chord tolerance of the face-area integration, as a fraction of the face's own boundary extent.
-/// `0.5 %` of a 100 mm face is 0.5 mm: the same order as this repository's product tessellation
-/// deflection, and the measured frustum-wall area lands within 0.05 % of the closed form.
+/// Chord tolerance the adaptive refinement *would* compare against, as a fraction of the face's own
+/// boundary extent (`0.5 %`; **currently inert**, see [`AREA_REFINE_MAX_DEPTH`]).
 const AREA_CHORD_TOL_FRACTION: f64 = 5e-3;
-/// Hard cap on the adaptive refinement depth (3^6 = 729 children per starting triangle).
+/// Adaptive refinement depth of the parameter fan — **currently `0`, i.e. refinement is OFF**.
+///
+/// This is a measured decision, not a default: turning it on **does not work yet**. On the
+/// `r 30 -> 10, h 40` frustum wall (`decompiler_aag_reads_real_step_face_areas_and_dihedrals`),
+/// depth `6` raises the measured area from `5898.27 mm²` (+4.95 %) to `369560.19 mm²` (+6476 %),
+/// because a fan triangle that straddles the periodic seam has its `(u, v)` centroid on the
+/// **opposite** parameter sheet, so the deviation test explodes and the bisection subdivides the
+/// wrong region. A correct fix needs a real parameter-domain triangulation (monotone decomposition),
+/// which is the open work package `OPEN-AAG-01` recorded in
+/// `docs/evidence/waves/WP-18.3/REPORT.md` §5-1.
+///
+/// Consequence to keep in mind when reading `area_mm2`: **planar faces are exact**, curved faces
+/// carry the bare-fan chord error (`+4.95 %` on the frustum wall, published as-is and asserted
+/// against a disclosed 6 % bound). If a future consumer needs the area of a curved face, fix the
+/// triangulation first — do not lift this bound as if it were precision.
 const AREA_REFINE_MAX_DEPTH: u32 = 0;
 
 #[derive(Debug, Clone)]
@@ -335,15 +348,17 @@ fn sample_face(solid: &ExactManifoldSolidBRep, face: &TopoAdvancedFace, what: &s
     })
 }
 
-/// Measures one closed parameter-space loop by an **adaptively refined fan**.
+/// Measures one closed parameter-space loop by a fan in the surface's own `(u, v)` plane.
 ///
-/// The loop is first fanned from its own `(u, v)` centroid (valid because a planar patch and a band
-/// are both star-shaped in their parameter plane), and every fan triangle is then refined until the
-/// real surface at the triangle's parameter centroid departs from the triangle's plane by less than
-/// [`AREA_CHORD_TOL_FRACTION`] of the body scale. Refinement is what makes this a *surface* area
-/// rather than the area of a planar chord: a fan triangle that spans a large part of a curved patch
-/// is a chord through the body (measured on a frustum wall: the unrefined fan gives `7732 mm²`
-/// unsigned against a true `5619.96 mm²`).
+/// The loop is fanned from its own `(u, v)` centroid (valid because a planar patch and a band are
+/// both star-shaped in their parameter plane). The refinement loop that would turn this into a true
+/// surface integral exists ([`refine_triangle`]) but is **switched off**
+/// ([`AREA_REFINE_MAX_DEPTH`] `= 0`) because its seam handling is still wrong; the measured
+/// consequence is stated there. What this returns today is therefore:
+///
+/// * **exact** for a planar face (the parameter map of a plane is linear, so the fan covers the
+///   trimmed polygon exactly, holes included);
+/// * the **bare-fan chord value** for a curved face (`+4.95 %` on the frustum wall).
 ///
 /// Each triangle contributes `(signed area, area × centroid)`; the sign is the triangle's winding in
 /// the parameter plane, so an outer loop adds and a hole subtracts on a curved face exactly as on a
