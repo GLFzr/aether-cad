@@ -582,11 +582,17 @@ impl AutoKernel {
         }
         let solid_a = self.drafting_solid(a)?;
         let solid_b = self.drafting_solid(b)?;
-        let (triangles_a, planar_a) = selected_face_triangles(&solid_a, faces_a)?;
-        let (triangles_b, planar_b) = selected_face_triangles(&solid_b, faces_b)?;
+        let (triangles_a, planar_a, linear_trim_a) = selected_face_triangles(&solid_a, faces_a)?;
+        let (triangles_b, planar_b, linear_trim_b) = selected_face_triangles(&solid_b, faces_b)?;
         let closest = closest_triangle_pair_distance(&triangles_a, &triangles_b)
             .ok_or_else(|| "min_distance_subshapes: the selected faces carry no triangle".to_string())?;
-        let exact = planar_a && planar_b;
+        // `exact` is only claimed when the mesh **is** the geometry: a planar face whose trim
+        // boundary is a line-only polyline tiles exactly, so a vertex/edge candidate is the true
+        // minimum. A planar face with a curved trim is chorded (its boundary sags by up to
+        // `EXACT_TESSELLATION_CHORD_TOL_MM`), and a curved face is chorded everywhere — in both
+        // cases the reported distance is an **upper bound** and the contract says so instead of
+        // stamping `exact` on a number that can be off by the chord tolerance.
+        let exact = planar_a && planar_b && linear_trim_a && linear_trim_b;
         Ok(aether_contracts::SubshapeDistanceContract {
             distance_mm: closest.0,
             point_a_mm: closest.1,
@@ -1968,11 +1974,18 @@ fn step_representation(brep: &aether_kernel_occt::analysis_bridge::BrepData) -> 
 /// id it was rebuilt from, so the dense id is resolved as the `n`-th face in ascending id order —
 /// the same order the owning backend enumerates its faces in (`verify_drafting_solid` proves the
 /// two orders agree by comparing the per-face surface classes).
-fn selected_face_triangles(solid: &BRepSolid, face_ids: &[u32]) -> Result<(Vec<[[f64; 3]; 3]>, bool), String> {
+fn selected_face_triangles(solid: &BRepSolid, face_ids: &[u32]) -> Result<(Vec<[[f64; 3]; 3]>, bool, bool), String> {
     let mut ordered: Vec<&crate::brep::BRepFace> = solid.faces.iter().collect();
     ordered.sort_by_key(|face| face.face_id);
+    let mut exact_faces: Vec<&crate::exact_brep::TopoAdvancedFace> = solid
+        .exact_brep
+        .as_ref()
+        .map(|exact| exact.faces.values().collect())
+        .unwrap_or_default();
+    exact_faces.sort_by_key(|face| face.id);
     let mut triangles = Vec::new();
     let mut all_planar = true;
+    let mut linear_trims = true;
     for face_id in face_ids {
         let Some(face) = ordered.get((*face_id as usize).saturating_sub(1)) else {
             return Err(format!(
@@ -1983,6 +1996,24 @@ fn selected_face_triangles(solid: &BRepSolid, face_ids: &[u32]) -> Result<(Vec<[
         if !matches!(face.surface, crate::brep::AnalyticalSurface::Plane { .. }) {
             all_planar = false;
         }
+        // A line-only trim keeps the planar tiling exact; any conic/B-spline boundary is chorded by
+        // the tessellator and the distance becomes an upper bound.
+        if let Some(exact_face) = exact_faces.get((*face_id as usize).saturating_sub(1)) {
+            let exact = solid.exact_brep.as_ref().expect("checked above");
+            for bound in &exact_face.bounds {
+                for coedge in &bound.coedges {
+                    let linear = exact
+                        .edges
+                        .get(&coedge.edge_id)
+                        .is_some_and(|edge| matches!(edge.curve_3d, crate::exact_brep::ExactCurve3D::Line { .. }));
+                    if !linear {
+                        linear_trims = false;
+                    }
+                }
+            }
+        } else {
+            linear_trims = false;
+        }
         for triangle in &face.triangles {
             let a = solid.vertices[triangle[0]];
             let b = solid.vertices[triangle[1]];
@@ -1990,7 +2021,7 @@ fn selected_face_triangles(solid: &BRepSolid, face_ids: &[u32]) -> Result<(Vec<[
             triangles.push([a, b, c]);
         }
     }
-    Ok((triangles, all_planar))
+    Ok((triangles, all_planar, linear_trims))
 }
 
 /// Minimum distance between two triangle sets, with the closest pair of points.
@@ -2587,6 +2618,111 @@ mod wp_18_2_m17_channel_tests {
                 "the arc start must sit on the ellipse: |p-c| = {distance}, semi-major = {semi_major}"
             );
         }
+    }
+
+    #[test]
+    fn an_oblique_plane_pair_is_measured_exactly_or_not_at_all() {
+        // WP-18.2 review finding: the planar fast path must not claim `exact` where it cannot back
+        // it up. This fixture puts the two measured faces **37 degrees** apart (neither parallel nor
+        // perpendicular) and the answer is derived independently, from the rotation algebra:
+        //
+        // A = box [0,20]^3; its +Z face is the plane z = 20, x, y in [0, 20] (a 20 x 20 square).
+        // B = the same box rotated 37 deg about +X, then translated +30 in Z. A point (y_b, z_b) of
+        // the body maps to z = 30 + y_b·sin37 + z_b·cos37, so over the box the minimum is z = 30
+        // (at y_b = z_b = 0, the body edge x in [0,20]). That edge maps to (x, 0, 30), i.e. its
+        // projection y = 0 lies on A's square (closed set) and 30 - 20 = **10 mm** is the true
+        // minimum between the two faces — an edge-to-plane distance, not a bounding box gap:
+        // a centroid/bbox heuristic would answer differently or drift with the angle.
+        let _serial = occt_lock();
+        let kernel = AutoKernel::new();
+        let a = kernel.create_box(20.0, 20.0, 20.0, "a").expect("box A");
+        let b0 = kernel.create_box(20.0, 20.0, 20.0, "b").expect("box B");
+        let b1 = kernel
+            .rotate_solid(b0, [1.0, 0.0, 0.0], 37.0, "rotate")
+            .expect("rotate about X");
+        let b = kernel
+            .translate_solid(b1, [0.0, 0.0, 30.0], "lift")
+            .expect("translate in Z");
+
+        let face_along = |handle: u64, normal: [f64; 3]| -> u32 {
+            let faces = kernel.face_metadata(handle).expect("face metadata");
+            faces
+                .iter()
+                .filter(|face| face.surface_kind == SurfaceTypeTag::Plane)
+                .max_by(|left, right| {
+                    let score = |face: &FaceMetadataContract| {
+                        face.normal[0] * normal[0] + face.normal[1] * normal[1] + face.normal[2] * normal[2]
+                    };
+                    score(left)
+                        .partial_cmp(&score(right))
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .map(|face| face.face_id)
+                .expect("a planar face along the requested normal")
+        };
+        let angle = 37.0_f64.to_radians();
+        let face_a = face_along(a, [0.0, 0.0, 1.0]);
+        let face_b = face_along(b, [0.0, angle.sin(), -angle.cos()]);
+        let faces_a = kernel.face_metadata(a).expect("face metadata");
+        let faces_b = kernel.face_metadata(b).expect("face metadata");
+        let normal_a = faces_a
+            .iter()
+            .find(|face| face.face_id == face_a)
+            .expect("face A")
+            .normal;
+        let normal_b = faces_b
+            .iter()
+            .find(|face| face.face_id == face_b)
+            .expect("face B")
+            .normal;
+        let dihedral = (normal_a[0] * normal_b[0] + normal_a[1] * normal_b[1] + normal_a[2] * normal_b[2])
+            .abs()
+            .clamp(-1.0, 1.0)
+            .acos()
+            .to_degrees();
+        assert!(
+            (dihedral - 37.0).abs() < 1e-6,
+            "control: the measured faces must be 37 deg apart, got {dihedral}"
+        );
+
+        let measured = kernel
+            .min_distance_subshapes(a, b, &[face_a], &[face_b])
+            .expect("the oblique pair must answer");
+        // Independent analytic value: B's lowest point is at z = 30 (body edge y_b = z_b = 0) and
+        // A's plane is z = 20, so the minimum is 10 mm.
+        let analytic = 10.0;
+        let relative = (measured.distance_mm - analytic).abs() / analytic;
+        assert!(
+            relative <= 1e-12,
+            "the 37 deg pair has the analytic distance {analytic}, measured {} (relative {relative:e})",
+            measured.distance_mm
+        );
+        // The closest pair must be the one the analytic derivation predicts: one point on z = 20,
+        // the other on the low edge at z = 30, both inside their faces' extents.
+        assert!(
+            (measured.point_a_mm[2] - 20.0).abs() < 1e-9,
+            "the closest point on A must lie on the z = 20 face, got {:?}",
+            measured.point_a_mm
+        );
+        assert!(
+            (measured.point_b_mm[2] - 30.0).abs() < 1e-9,
+            "the closest point on B must lie on its low edge z = 30, got {:?}",
+            measured.point_b_mm
+        );
+        for coordinate in [measured.point_a_mm[0], measured.point_b_mm[0]] {
+            assert!(
+                (-1e-9..=20.0 + 1e-9).contains(&coordinate),
+                "both closest points must sit inside the 0..20 footprint, got {coordinate}"
+            );
+        }
+        // Both trims are line-only rectangles, so the mesh *is* the geometry and `exact` may be
+        // claimed — with a zero bound. (A curved trim downgrades this to `exact = false` plus the
+        // chord bound; see `min_distance_between_faces`.)
+        assert!(
+            measured.exact,
+            "a line-trimmed planar pair is measured exactly: {measured:?}"
+        );
+        assert_eq!(measured.error_bound_mm, 0.0);
     }
 
     #[test]

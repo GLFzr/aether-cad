@@ -884,9 +884,31 @@ pub struct DraftingBrepContract {
     /// Volume of the rebuilt drafting mesh in mm³ (the divergence integral over its triangles).
     ///
     /// Published next to [`Self::backend_volume_mm3`] so a consumer can see the measured fidelity of
-    /// the reconstruction instead of trusting it: they are bit-identical for a plane/cylinder body,
-    /// and differ by the drafting tessellator's known mis-trim of a trimmed spherical corner blend
-    /// (up to 1.2 % on a fully filleted box).
+    /// the reconstruction instead of trusting it.
+    ///
+    /// # This pair exposes a **known defect**, not a tolerance that was chosen
+    ///
+    /// The exact geometry of the reconstruction is faithful — for a body whose surfaces are planes,
+    /// cylinders and cones the two numbers are bit-identical (measured: a single-edge R2 fillet,
+    /// `399931.327412` mm³ on both sides) — but the drafting tessellator mis-trims a **trimmed
+    /// spherical corner blend**, the patch a rolling-ball fillet leaves where three fillets meet.
+    /// Tracked as `OPEN-TESS-01` (own work package). Measured deficits on real OCCT output:
+    ///
+    /// | body                              | backend volume | rebuilt volume | relative |
+    /// |-----------------------------------|----------------|----------------|----------|
+    /// | 100 × 80 × 50, R1 on all 12 edges | 399803.905545  | 395004.335091  | 1.20 %   |
+    /// | 20 × 20 × 10, R2 on all 12 edges  | 3839.032405    | 3503.471298    | 8.74 %   |
+    ///
+    /// Consequences a consumer must respect:
+    ///
+    /// * the backend's volume in [`Self::backend_volume_mm3`] is the authoritative one; the rebuilt
+    ///   number exists so the difference is **measurable**, never to be quoted as the body's volume;
+    /// * the drawing / HLR / IGES / section channels read the **exact** B-Rep (surfaces, curves,
+    ///   topology) and do not read this volume at all;
+    /// * a backend that publishes this pair may only guard *gross* inconsistency (a dropped shell, a
+    ///   flipped face, a wrong body measure tens of percent). The 20 % bound an implementation
+    ///   currently uses is a **temporary gross-failure guard, not a precision promise**; when
+    ///   `OPEN-TESS-01` is fixed the guard must be tightened to `1e-6`.
     pub rebuilt_volume_mm3: f64,
     /// The owning backend's own volume measurement for the same handle, in mm³.
     pub backend_volume_mm3: f64,

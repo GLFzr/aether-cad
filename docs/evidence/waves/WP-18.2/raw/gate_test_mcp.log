@@ -1,9 +1,12 @@
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-math)
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-kernel)
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-lang)
    Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-assembly)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-render)
    Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-decompiler)
    Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-mcp)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 48.79s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 25.47s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-18-2\debug\deps\aether_mcp-1330f729e0909a27.exe)
 
 running 37 tests
@@ -45,7 +48,7 @@ test tools::tests::step_product_name_is_part_name ... ok
 test tools::tests::tool_count_and_names_are_stable ... ok
 test tools::tests::voxel_grid_follows_the_part_extents ... ok
 
-test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
 
      Running tests\wp_d5_import_step.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_d5_import_step-34e64df68f4c159a.exe)
 
@@ -102,7 +105,7 @@ running 2 tests
 test mcp_decompile_duplicate_params_is_refused ... ok
 test mcp_decompile_reports_lossy ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
 
      Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_s9_honesty-23535cb46754d74c.exe)
 

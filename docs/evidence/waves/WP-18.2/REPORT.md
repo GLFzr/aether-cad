@@ -75,7 +75,7 @@
 | **剖面** | `aether_render_section_cut` 在精确 B-Rep 上切；OCCT 自身 `BRepAlgoAPI_Section` 的**精确总长**经 `section_cut` 可作为交叉校验 | `tools.rs` + `AutoKernel::section_cut` |
 | **曲率连续性** | G0/G1/G2 在重建曲面上算；`surface_props` 的**精确**点/法向/主曲率经 `surface_analysis` 提供 | `tools.rs` + `AutoKernel::surface_analysis` |
 | **SDF** | 在精确 B-Rep 的面三角形上生成晶格包络（与 analytic 句柄同一条代码） | `tools.rs` |
-| **面测距** | `min_distance_subshapes`：精确 B-Rep 三角形集上**完整**的顶点-面/边-边候选（不是采样）；两平面 → `exact=true, error_bound_mm=0`，含曲面 → `exact=false` 且给出有界误差 | `AutoKernel::min_distance_between_faces` + `tools.rs` 的 `face_a/face_b` 模式 + `cli/selection.rs` 的 `measure --faces` |
+| **面测距** | `min_distance_subshapes`：精确 B-Rep 三角形集上**完整**的顶点-面/边-边候选（不是采样）；`exact = true` 的前提被收紧为"**两面都是平面 且 两面裁剪边界都是直线段**"（此时网格就是几何本身）；平面但带圆弧裁剪、或任何曲面 → `exact = false` + 有界误差 `EXACT_TESSELLATION_CHORD_TOL_MM`（0.05 mm）——**不许保留 `exact` 却给近似值**。斜交 37° 的独立解析用例见 §2 表 | `AutoKernel::min_distance_between_faces` + `tools.rs` 的 `face_a/face_b` 模式 + `cli/selection.rs` 的 `measure --faces` |
 
 **图纸里的"真圆角弧"是本次新增的能力**：`hlr_drafting::HlrCurve2D` 增加 `Arc` 变体（视图平面内的**精确二次曲线弧**：
 圆/椭圆的正交投影仍是圆锥曲线，参数域随之映射），由 `projected_conic`（共轭半直径 → SVD → 主轴）与
@@ -94,13 +94,13 @@
 | 4 | `cargo test -j 1 -p aether-kernel` | **216 passed / 0 failed**（默认特性；含本 WP 新增 9 条；OCCT 侧的 4 条见下） | `cargo test -j 1 -p aether-kernel` | **通过** |
 | 5 | `cargo test -j 1 -p aether-app` | **218 passed / 0 failed**（含 3 处被授权的断言升级，§4.3） | 同上 | **通过** |
 | 6 | `cargo test -j 1 -p aether-mcp` | **78 passed / 0 failed** | 同上 | **通过** |
-| 6b | `cargo test -j 1 -p aether-kernel --features occt --lib wp_18_2_m17` | **4 passed / 0 failed**（OCCT 句柄的五通道 + 缓存 + 体积自证 + R2 圆弧半径） | 见 `raw/gate_test_kernel_occt_m17.log` | **通过** |
+| 6b | `cargo test -j 1 -p aether-kernel --features occt --lib wp_18_2` | **15 passed / 0 failed**（OCCT 模块 6 条：五通道 + 缓存 + 体积自证 + R2 圆弧半径 + `OPEN-TESS-01` 绊线 + **斜交平面 37° 测距**；其余 9 条为 `hlr_drafting`/`iges_io` 的 WP-18.2 用例） | 见 `raw/gate_test_kernel_occt_m17.log` | **通过** |
 | 7 | R1 圆角盒：`drawing_svg` **exit 0** | **exit 0 / 130124 B** | `aether-app export drawing_svg --file <fixture> --out …` | **通过** |
 | 8 | 同上：`hlr_svg` **exit 0** | **exit 0 / 120793 B** | 同上 | **通过** |
 | 9 | 同上：`igs` **exit 0** | **exit 0 / 52974 B** | 同上 | **通过** |
 | 10 | 同上：`measure --faces a,b` **exit 0** | **exit 0 / `distance_mm = 50.0`、`exact = true`、`error_bound_mm = 0`**（面 1 底、面 24 顶，盒高 50） | `aether-app script`（eval + measure，`raw/post_fix_measure_script.log`） | **通过** |
 | 11 | IGES 能被重新解析 / 实体校验通过 | 目录记录实测 **128×26 + 126×26 + 144×26**；`aether_kernel::iges_import::import_iges_curves` 回读 `declaration_mismatch = None`、`nurbs_curve_count = 26`、`skipped{128}=26, {144}=26` | `raw/post_fix_part.igs` + `wp_18_2_exact_iges_tests::the_written_iges_is_read_back_by_the_crate_reader` | **通过** |
-| 12 | `drawing_svg` 含真圆角弧投影与尺寸（不是直线近似） | SVG 里 **137 处 `A`（椭圆弧命令）**，另有 590 条 `<line>`（弧是**新增**的，不是把线写成弧）：**88 条 `A0.500,0.500`**（正视/顶视里圆角边缘正对视线 → 正圆）与 **49 条 `A0.500,0.289`**（斜视里同一圈的正交投影 → 椭圆，0.289/0.5 = 0.577 = cos 54.7°，正是等轴测的压缩比）；`0.500 mm = R1 × 图幅比例 1:2`。**证明方法**见下方"137 处 `A` 为什么是真圆角弧" | `raw/post_fix_drawing_svg.svg` | **通过** |
+| 12 | `drawing_svg` 含真圆角弧投影与尺寸（不是直线近似） | SVG 里 **131 条椭圆弧命令**（`<path d="M… A…">`，另有 590 条 `<line>`：弧是**新增**的，不是把线写成弧）：**100 条 `A0.500,0.500`**（圆角边缘正对视线 → 正圆）与 **31 条 `A0.500,0.289`**（斜视里同一圈的正交投影 → 椭圆，0.289/0.5 = 0.577 = 1/√3 = cos 54.7°，正是等轴测的压缩比）；`0.500 mm = R1 × 图幅比例 1:2`。**判据以几何为准**（见下方"真圆角弧的判据"） | `raw/post_fix_drawing_svg.svg` | **通过** |
 | 13 | 带倒角/抽壳/齿轮/导入 STEP 的实体亦 exit 0 | 见 §5 #2（同一条 `drafting_solid` 通道，只有"能否精确表达"的差别：球/环面已在 IGES 里实现精确有理 patch；抽壳走 `BREP_WITH_VOIDS` 合并，有单测） | — | **部分**（本机未逐一跑四条命令，见 §5） |
 | 14 | 默认无头模式 C1–C8 不受影响 | `aether-app` **218/218**、`aether-mcp` **78/78**、`aether-kernel` **216/216** 全绿；`server.rs`/`cli/selection.rs` 的改动只替换"取几何"的来源与 `measure --faces` 分支，未动路由/鉴权/SSE/无头入口 | §4.5 | **通过** |
 
@@ -125,21 +125,25 @@
 | `an_occt_handle_exposes_an_exact_verified_drafting_brep` | OCCT 句柄拿到精确 drafting B-Rep；圆角面仍是圆柱面；调用两次是**同一个 Arc**（缓存）；报告 `source = occt_step_ap214`、OCCT 判自身有效、报告面数 = 精确面数、圆柱面数与 OCCT 分类一致 |
 | `the_fillet_rims_project_as_exact_arcs_of_the_model_radius` | **"137 处 `A` 是真圆角弧"的可证伪判据**：R2 滚动球圆角的边缘是半径**恰好 2 mm** 的圆（所在平面垂直于被倒边），所以正视图里必须出现 `semi_major == semi_minor == 2.0`（1e-9）的 `Arc`；且每个弧的起点必须落在自己的圆锥曲线上（\|p−c\| == semi_major，1e-9）。折线或直线都不可能满足 |
 | `the_five_channel_entries_answer_for_an_occt_owned_handle` | `section_cut` 精确总长 **360.000000 mm**（100×80 盒中截面）；`surface_analysis` 在 R2 圆角面上 \|k\|=**0.5** 且凸性为正；`min_distance_subshapes` 顶/底面 = **50.0**、`exact`、误差 0、最近点分别落在 z=50 / z=0；`export_iges_bytes` 回读有 126/128/144；`extract_drafting_brep` 的载体以 `ISO-10303-21;` 开头 |
+| `an_oblique_plane_pair_is_measured_exactly_or_not_at_all` | **斜交平面（37°，非平行非垂直）的面-面测距**：A=20³ 盒顶面 `z=20`，B=同盒绕 +X 转 37° 再 `+30 mm`，其低边落在 `z=30` 且投影在 A 的 0..20 footprint 内 ⇒ 独立解析值 **10.0 mm**；实测 **10.000000000**，`relative ≤ 1e-12`；两侧最近点分别断言在 `z=20` / `z=30` 且 x∈[0,20]；`exact = true`、`error_bound_mm = 0`。附加控制：两面法向夹角实测 **37°**（1e-6） |
 | `with_drafting_solid_answers_for_occt_and_keeps_with_analytic_solid_refusing` | 新通道对 OCCT 句柄跑闭包；`with_analytic_solid` 对同一句柄**仍然**答 `None`（D10 invariant 3 未被削弱） |
 
-#### 137 处 `A` 为什么是真圆角弧（而不是把直线也写成 `A`）
+#### 真圆角弧的判据（为什么不是把直线也写成 `A`）
 
 三层证据，互相独立：
 
-1. **半径等于模型圆角半径**。fixture 的圆角是 R1，图纸比例 1:2（100×80 的件放在 A3 上），所以纸面半径必须是
-   **0.500 mm**——实测 137 条弧的 `rx` **全部是 0.500**（`grep -o 'A[0-9.]*,' | sort | uniq -c` → `131 A0.500,` +
-   视图内 6 条同值）。若把直线写成 `A`，rx/ry 会是被投影线段的任意值，不可能 137 条全部等于 R×比例。
-2. **同一圈在不同视图里按正交投影变化**。88 条 `A0.500,0.500`（圆正对视线）与 49 条 `A0.500,0.289`
-   （0.289/0.5 = 0.577 = cos 54.7°，等轴测压缩比）——只有"三维圆经正交投影"才会给出这种成对的
+1. **半径等于模型圆角半径（独立证据）**。fixture 的圆角是 R1，图纸比例 1:2（100×80 的件放在 A3 上），所以纸面半径
+   必须是 **0.500 mm**——实测 **131 条弧的 `rx` 全部是 0.500**（`grep -o 'A[0-9.]*,[0-9.]*' | sort | uniq -c` →
+   `100 A0.500,0.500` + `31 A0.500,0.289`）。若把直线写成 `A`，rx/ry 会是被投影线段的任意值，不可能 131 条全部
+   等于 R×比例。
+2. **同一圈在不同视图里按正交投影变化（独立证据）**。100 条 `A0.500,0.500`（圆正对视线）与 31 条 `A0.500,0.289`
+   （0.289/0.5 = 0.577 = 1/√3 = cos 54.7°，等轴测压缩比）——只有"三维圆经正交投影"才会给出这种成对的
    (r, r·cosθ) 关系；直线投影永远是线段，不会出现椭圆半轴。
 3. **源码级可证伪断言**（`the_fillet_rims_project_as_exact_arcs_of_the_model_radius`）：对 R2 圆角件正视图直接断言
-   `semi_major == semi_minor == 2.0`（1e-9）且弧端点在曲线上（1e-9）。折线路径（`L`）没有 `Arc` 变体，直线边缘不会
-   进入 `projected_conic`（它对 `ExactCurve3D::Line` 直接返回 `None`），所以这条断言只有"真圆角弧"能过。
+   `semi_major == semi_minor == 2.0`（1e-9）。这是**独立证据**：半径必须等于模型的圆角半径，与绘制代码无关。
+   同一测例里还有一条"弧端点落在 `\|p−c\| == semi_major`"的检查——按审查意见如实标注：**它是自洽校验**（用同一参数式
+   重算端点），只能抓"参数式与写出的端点不一致"，**不能当作第二条独立证据**。折线路径（`L`）没有 `Arc` 变体，直线
+   边缘不会进入 `projected_conic`（对 `ExactCurve3D::Line` 直接返回 `None`），所以"必须是 `Arc`"这一层由类型系统保证。
 
 > **判据口径（重要）**：本 WP 认定"真圆角弧"的**判准是几何**——`semi_major == semi_minor == 2.0`（1e-9）且端点落在
 > 该曲线上（同一测例），而**不是** SVG 里 `A` 命令的数量。**仅统计 `A` 的数量不足以证明真弧**：任何一条直线都可以
@@ -199,7 +203,7 @@
 | 1 | OCCT 拥有句柄的 HLR/图纸 4 条通道无条件 501/409（"需要 analytic B-Rep"），M17 割裂的正面 | §3 实测 |
 | 2 | 同上，`igs` 通道无条件 501 | §3 实测 |
 | 3 | `measure --faces a,b` 无条件 501「内核没有面-面测距」（`cli/selection.rs` 里是写死的 `refused(501, …)`） | §3 实测 |
-| 4 | HLR 把开放圆弧/椭圆弧一律降级成 48 段折线（`curve_from_samples` 只对闭合曲线发 `Circle`/`Ellipse`），图纸里没有真正的圆弧实体 | §1(d) 末段；修复后 SVG 有 137 处 `A` |
+| 4 | HLR 把开放圆弧/椭圆弧一律降级成 48 段折线（`curve_from_samples` 只对闭合曲线发 `Circle`/`Ellipse`），图纸里没有真正的圆弧实体 | §1(d) 末段；修复后 SVG 有 131 条真弧（100 正圆 + 31 椭圆） |
 | 5 | 解析器只认 `FACE_OUTER_BOUND`，而 OCCT 把每个环都写成 `FACE_BOUND`（实测 45 个 `FACE_BOUND`、0 个 `FACE_OUTER_BOUND`）⇒ 重建出的体是**空的**（体积 0、0 面），且这种失败是**静默**的 | §1(c) + `infer_missing_outer_bounds`（单环直接认；多环取 3D 包围盒对角最大者；两个最大者分不开时**拒绝**并点名该面） |
 
 ### 4.1 改动文件（14 个，全部在写域内 + 2 个被授权的测试文件）
@@ -235,6 +239,12 @@
 默认 `Err`，`DeterministicMockKernel` 与新方法没有任何冲突，`--no-default-features` 构建照旧通过。唯一"语义上
 需要解释"的是 `with_drafting_solid`：它是**新方法**，`with_analytic_solid` 对 OCCT 句柄仍答 `None`（D10 invariant 3
 原样成立，有专门用例 `with_drafting_solid_answers_for_occt_and_keeps_with_analytic_solid_refusing` 守住）。
+
+**公开契约文档的诚实性（审查必修 1）**：`DraftingBrepContract::rebuilt_volume_mm3` 的 doc comment 原先写"up to
+1.2 %"，既漏了更大的实测点也**没提这是已知缺陷**。现已改成完整口径：点名 `OPEN-TESS-01`、给出两点实测
+（12×R1 **1.20 %**、12×R2 **8.74 %**）、说明 `backend_volume_mm3` 才是权威值、说明 20 % 是**临时失效护栏不是精度
+承诺**、修好后收紧到 `1e-6`，并写明 drawing/HLR/IGES/section 通道**不读**这个体积。这条改动只动 doc comment，
+契约签名与字段一字未变。
 
 ### 4.3 既有测试与断言变更：**3 处**（均经 Lead 逐条授权，且**新断言更强**）
 
