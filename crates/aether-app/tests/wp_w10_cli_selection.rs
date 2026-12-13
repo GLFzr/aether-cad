@@ -11,7 +11,10 @@
 //!    they actually return: `rollback 0` must report step 0's own 4000 mm^3 while the untruncated
 //!    fillet measures 3839.03 mm^3, and `interference` must return the assembly narrow phase's own
 //!    `pairs`/`interference_volume_mm3`/`min_distance_mm`/`distance_accuracy` fields. `measure --faces`
-//!    is the one command left that has to refuse.
+//!    is a **real** channel since WP-18.2/M17 (the kernel measures the pair on the handle's exact
+//!    B-Rep), so this file pins all three of its behaviours: no solid → exit 3 with an honest "there is
+//!    nothing to measure", a legal pair → exit 0 with the analytic distance, an invalid face id → an
+//!    explicit refusal that names the pair.
 //! 2. **The parity matrix matches the UI catalog exactly.** `docs/cli_parity.json` is parsed with
 //!    `serde_json` and its id set is compared against the ids extracted **from
 //!    `apps/workbench-ui/src/commands/catalog.ts` itself** — the counts are derived, not copied, so a

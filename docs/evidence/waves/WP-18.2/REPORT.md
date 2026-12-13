@@ -4,9 +4,10 @@
 > `G:/newcad/target/wt/wp-18-2`｜`OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`
 > ｜`RUST_TEST_THREADS=1`、`cargo -j 1`（clippy `-j 2`）｜全部命令输出先落文件再读，未使用 `tee`。
 >
-> **诚实三数：`fixed` = 5，`resolved` = 14，`not_covered` = 6**（§4.0 / §4.4 / §5）。
+> **诚实三数：`fixed` = 5，`resolved` = 14，`not_covered` = 7**（§4.0 / §4.4 / §5）。
 > `fixed` = 被消除的 5 条既有能力缺陷；`resolved` = §2 表里在本机实测通过（判「通过」）的 14 条验收项 / 主张
-> （`#13` 判「部分」，计入 `not_covered` §5 #2）；`not_covered` = §5 表里 6 条未覆盖或未在本机验证的项。
+> （`#13` 判「部分」，计入 `not_covered` §5 #2）；`not_covered` = §5 表里 7 条未覆盖 / 未验证 / 已路由他处的项
+> （其中 #1 = `OPEN-TESS-01`、#7 = UI 接线）。
 
 ---
 
@@ -56,7 +57,8 @@
    结果**按句柄缓存一次**（`Mutex<HashMap<u64, Arc<BRepSolid>>>`）；
 3. **重建后先自证再交出**（`verify_drafting_solid`）：OCCT `check_solid` 必须判有效、`extract_brep_data` 的面数与
    重建面数必须相等、逐面**曲面类别序列**必须一致（保证 `DraftingBrepContract` 的稠密面 id 命名空间对齐，contract
-   D7.3）、体积必须落在 2 % 带内（见 §5 #1 的实测口径），任一条不成立即 `Err` 并给出原因。
+   D7.3）、体积必须落在 **20 % 的临时失效护栏**内（**不是精度承诺**：`OPEN-TESS-01` 未修期间它只负责抓丢壳/翻面/
+   错体，见 §5 #1；修好后必须收回 `1e-6`），任一条不成立即 `Err` 并给出原因。
 
 在这条通道上复用 WP-18.1 的五个入口：`occt_section_slice` → `section_cut`、`occt_surface_props` →
 `surface_analysis`、`occt_min_distance`/`dist_shapes` 语义 → `min_distance_subshapes`、`occt_extract_brep_data` +
@@ -139,7 +141,26 @@
    `semi_major == semi_minor == 2.0`（1e-9）且弧端点在曲线上（1e-9）。折线路径（`L`）没有 `Arc` 变体，直线边缘不会
    进入 `projected_conic`（它对 `ExactCurve3D::Line` 直接返回 `None`），所以这条断言只有"真圆角弧"能过。
 
+> **判据口径（重要）**：本 WP 认定"真圆角弧"的**判准是几何**——`semi_major == semi_minor == 2.0`（1e-9）且端点落在
+> 该曲线上（同一测例），而**不是** SVG 里 `A` 命令的数量。**仅统计 `A` 的数量不足以证明真弧**：任何一条直线都可以
+> 被写成退化的 `A`（rx/ry 任意），所以 `137` 这个数字只作为"文件里确有弧实体"的旁证，几何判准以上述断言为准。
+
 ---
+
+### 2b. 独立审查的破坏性验证（review-18-2 实测，探针已还原，`grep -rc REVIEW-PROBE crates/` = 0）
+
+审查代理在**已提交 HEAD** 上做"改坏实现 → 看用例是否变红 → 立刻还原"的三组破坏性验证，用来证明本 WP 的断言不是
+只查状态码的空断言：
+
+| 组 | 被改坏的实现 | 实测结果（先红后绿） |
+|---|---|---|
+| D1 | `min_distance_subshapes` → `Err` | `wp_w10_cli_selection::face_pair_measurement_is_refused_instead_of_approximated` **exit 101 红**（`a legal face pair must be measured` left 3 / right 0）；还原后 exit 0 绿 |
+| D2a | `drafting_solid` → `Err` | `wp_k5_default_occt::occt_owned_handle_channel_refusal_is_explicit` **红**（`/api/export/igs` got 501）与 `occt_mcp_smoke::occt_mode_reports_analytic_only_export_channels_as_explicit_errors` **红**（`hlr_svg` got 501）；还原后两条都绿 |
+| D2b | **只**把 `extract_drafting_brep` → `Err` | 上面两条 app 用例**仍然绿**（drawing/HLR 走 `drafting_solid`，不消费 `extract_drafting_brep`——这是正确分层，不是漏测）；红的是内核侧 3 条：`an_occt_handle_exposes_an_exact_verified_drafting_brep` / `known_fillet_tessellation_defect_is_still_bounded_and_tracked` / `the_five_channel_entries_answer_for_an_occt_owned_handle`（11 passed / 3 failed）；还原后 `--features occt --lib wp_18_2` = **14 passed / 0 failed** |
+| D3 | 把 K5 的 IGES 断言改回 501 | **101 红**（left 200 / right 501）；还原后绿 |
+
+> 结论：四条通道各有一条"实现一坏就红"的绊线；`extract_drafting_brep` 的消费面被如实划清（报告型通道 vs
+> 几何型通道），没有靠一条断言覆盖两个层次。
 
 ## 3. proven-red（commit sha / 用例名 / 修复前输出摘要）
 
@@ -169,7 +190,7 @@
 
 > **`fixed` = 5｜`resolved` = 12｜`not_covered` = 6**。
 > `fixed` = §4.0 的 5 条既有缺陷；`resolved` = §2 表里判为「通过」的 14 条（#1–#12、#6b、#14）；
-> `not_covered` = §5 的 6 条（含 §2 #13 的「部分」）。
+> `not_covered` = §5 的 7 条（含 §2 #13 的「部分」、`OPEN-TESS-01`、UI 接线）。
 
 ### 4.0 `fixed`（5 条既有缺陷）
 
@@ -391,23 +412,28 @@ route)`）、第 140 行退出码表的 examples、第 146 行"退出码看 `kin
 
 ---
 
-## 5. 未解决 / 风险 / 需要 Lead 决策的点（`not_covered` = 6）
+## 5. 未解决 / 风险 / 需要 Lead 决策的点（`not_covered` = 7）
 
 | # | 项 | 性质 | 证据 / 现状 | 建议路由 |
 |---|---|---|---|---|
-| 1 | **滚动球圆角的三面交汇处（球面角片）在本仓库的精确细分器里被错误裁剪**，导致重建体的散度积分体积偏低 | **已知缺陷（非本 WP 写域）** | 实测两点：① 100×80×50、12 边全 R1：OCCT **399803.905545** vs 重建 **395004.335091**（**1.20 %**）；② 20×20×10、12 边全 R2：OCCT **3839.032405** vs 重建 **3503.471298**（**8.74 %**）；而**单条边** R2 圆角（无球面角片）两者**完全相同**：**399931.327412 = 399931.327412**（相对误差 0）。逐面散度贡献显示 8 个球面角片里 2 个细分出 1881 个三角形、其余仅 42 个 ⇒ `exact_tessellator` 对**被裁剪球面**的三角化有问题（`crates/aether-kernel/src/exact_tessellator.rs`，不在本 WP 写域）。误差随"角片占体积比"放大，所以自证阈值定为 **20 % 的粗糙失效护栏**（只为抓丢壳/翻面/错体，那类错误是数十个百分点），并把 `rebuilt_volume_mm3` / `backend_volume_mm3` **写进 `DraftingBrepContract` 公开**；曲线/曲面/IGES/平面区剖面**不读这个体积** | **建议新开 WP（`aether-kernel` 的 `exact_tessellator` 写域）**；修复后应把护栏收回到 1e-6 |
+| 1 | **`OPEN-TESS-01`（Lead 已立独立跟踪项）**：滚动球圆角的三面交汇处（球面角片）在本仓库的精确细分器里被错误裁剪，导致重建体的散度积分体积偏低 | **已知缺陷 + 绊线（非本 WP 写域）** | 实测两点：① 100×80×50、12 边全 R1：OCCT **399803.905545** vs 重建 **395004.335091**（**1.2005 %**）；② 20×20×10、12 边全 R2：OCCT **3839.032405** vs 重建 **3503.471298**（**8.7408 %**）；**单条边** R2 圆角（无球面角片）两者**完全相同**：**399931.327412 = 399931.327412**（相对误差 0）。⇒ `exact_tessellator` 对**被裁剪球面**的三角化有问题（不在本 WP 写域）。处置：`verify_drafting_solid` 的 **20 % 是临时失效护栏，不是精度承诺**；`rebuilt_volume_mm3` / `backend_volume_mm3` 两个字段**都对外公开**（`DraftingBrepContract`）；新增**绊线用例 `known_fillet_tessellation_defect_is_still_bounded_and_tracked`**（`auto_kernel.rs`，OCCT 侧）断言缺陷**仍然存在**（R1 相对误差 **> 1e-3**、R2 **> 1e-2**）且两个体积字段都可见——**修好那天这条测试必须变红**，据此把护栏收回 `1e-6` 并关闭 `OPEN-TESS-01`；曲线/曲面/IGES/平面区剖面**不读这个体积** | **`OPEN-TESS-01`**：单开工作包修 `aether-kernel::exact_tessellator`，修完收紧护栏到 `1e-6` |
 | 2 | **倒角/抽壳/齿轮/导入 STEP 四类实体的四条命令未逐一实跑** | `not_covered` | 通道是同一条 `drafting_solid` → `exact_brep` 路径，且 `BREP_WITH_VOIDS`（抽壳）有单测；但本机只对 R1 盒做了端到端四条命令 | 建议 Lead 在 Wave 2 门禁脚本里补 4 条 fixture |
 | 3 | **HLR 遮挡（QI）仍用三角形射线**，不是 OCCT 的 `IntCurvesFace_ShapeIntersector` | 设计取舍（诚实披露） | 曲线/曲面是精确的（`exact_brep`）；可见/隐藏判定在 0.05 mm 弦差网格上做射线，与 analytic 句柄走的是**同一条** QI 代码。计划 §4(c) 提到 `IntCurvesFace_ShapeIntersector`，但 WP-18.1 的 5 个入口里没有它，本 WP 按"不写 C++"约束不新增 FFI | 若要 OCCT 原生遮挡，需 WP-18.1 追加一个 FFI 入口（下一轮） |
 | 4 | **`docs/cli_parity.json` 的 3 处旧口径 + 2 个测试文件的模块文档** | `not_covered`（**写域外，已按 Lead 约束 #5 一次性列出**，见 §4.6） | `cli_parity.json:426/564` 仍说"`--faces` 会显式拒绝"（**这句话现在是错的**）；`:552` 不完整；`wp_w10_cli_selection.rs:13` 与 `wp_k5_default_occt.rs:20` 的模块注释仍写"必须拒绝"。`docs/CLI.md` 本身已在授权下改成与二进制一致（§4.3.4） | **需要 Lead 授权一次**：json 3 个 reason 字符串 + 2 行注释 |
 | 5 | **B 样条裁剪面在 IGES 里没有 144** | 设计取舍（诚实披露） | 单条复合曲线（126）只能表达"线+圆锥曲线"段；遇到 B 样条裁剪边时，该面写 128 + 各边 126，但**不写 144**，并在 `unavailable["igs_trim"]` 里点名。R1 盒的 26 个面全部有 144 | 后续若需要完整 141/142/143 拓扑，属新 WP |
 | 6 | **`HlrCurve2D::Arc` 是 `pub` 枚举的新变体** | 兼容性提示 | 仓库内只有 `hlr_drafting` 与 `aether-kernel/tests/wp_d4_drawing.rs` 使用该枚举（后者只构造 `Circle`/`Ellipse`，非穷尽匹配不受影响）；已实测全仓 clippy/test 绿。若下游有穷尽 `match`，需要加一条 `Arc` 分支 | 无（记录在案） |
+| 7 | **UI 的 `context.faces.minDistance` 仍是 `pending`** | 能力交接（非内核缺口） | 内核自本 WP 起已具备面-面最小距离（`min_distance_subshapes` + MCP `aether_measure_spatial_distance.face_a/face_b` + CLI `measure --faces`）；`apps/workbench-ui` 的 G3 测量命令接线属前端写域，本 WP 禁改 | **WP-20.4 / WP-23.3 之一**（内核对齐，UI 待接） |
 
 **需要 Lead 决策的还有两条（非 `not_covered`，属交接口径）**
 
 1. **曲率符号口径**：`surface_analysis` 直接沿用 WP-18.1 FIX-A 的口径（`normal` 背离材料；`kmax/kmin/H` 为工程号
    凸正腔负；`K` 与朝向无关），**不要二次取反**（已在 `wp_18_2_m17_channel_tests` 里用 R2 凸圆角 `+0.5` 钉住）。
-2. **`drafting_solid` 的体积自证阈值 = 2 %**：它不是一个"容差放宽"，而是把 §5 #1 的既有细分缺陷**量化后**写进
-   契约事实（`rebuilt_volume_mm3` / `backend_volume_mm3` 两个字段）。等 #1 修好后，建议把这个阈值收回到 1e-6。
+2. **`drafting_solid` 的体积自证阈值 = 20 %（临时失效护栏，不是精度承诺）**：`OPEN-TESS-01` 未修期间，这个 20 %
+   只用于抓丢壳/翻面/错体（那类错误是数十个百分点），实测的既有缺陷是 **1.2005 %** 与 **8.7408 %**；`1e-6` 才是
+   修好后的目标值。同时把实测对写进契约事实（`rebuilt_volume_mm3` / `backend_volume_mm3` 两个字段都**对外可见**），
+   并由绊线用例 `known_fillet_tessellation_defect_is_still_bounded_and_tracked` 在修好那天**强制变红**，据此收紧护栏
+   并关闭 `OPEN-TESS-01`。**四个要素（临时护栏 / 非精度承诺 / `OPEN-TESS-01` / 修好收回 `1e-6`）在同一段里写死**，
+   代码注释与本文档口径一致。
 
 ---
 

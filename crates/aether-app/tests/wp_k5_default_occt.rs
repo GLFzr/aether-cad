@@ -15,9 +15,13 @@
 //! * [`six_channels_available_in_occt_mode`] — IGES / HLR (SVG, DXF, top-view DXF) / planar
 //!   section / G0–G2 continuity / curvature / SDF lattice all return real results on an
 //!   analytic-owned handle in the OCCT-mode build instead of 501;
-//! * [`occt_owned_handle_channel_refusal_is_explicit`] — the honest other half (contract v3.4
-//!   D10 wiring): an OCCT-owned handle has **no** analytic representation, so those channels must
-//!   refuse explicitly (HTTP 501 / `supported: false` with the reason), never return empty bytes.
+//! * [`occt_owned_handle_channel_refusal_is_explicit`] — the delegate half of the same wiring
+//!   (contract v3.4 D10 + WP-18.2/M17): an OCCT-owned handle has **no** *analytic* representation, and
+//!   `with_analytic_solid` still answers `None` for it — but the handle now owns an exact **drafting**
+//!   B-Rep rebuilt from its own STEP payload, so the IGES and section channels must answer with real
+//!   geometry (Type 126/128/144 records; an 8000 mm^2 / 360 mm mid-height section) instead of
+//!   returning empty bytes. The function name is kept from the refusal era; the assertions are the
+//!   post-WP-18.2 ones.
 
 #![cfg_attr(not(feature = "occt"), allow(dead_code))]
 
