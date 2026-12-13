@@ -1,0 +1,26 @@
+MUT[arc] test=wp_21_1_drawing::dxf_has_native_arc_ellipse_spline exit=101
+test dxf_has_native_arc_ellipse_spline ... FAILED
+thread 'dxf_has_native_arc_ellipse_spline' (14468) panicked at crates\aether-kernel\tests\wp_21_1_drawing.rs:340:5:
+an open circular edge must be written as a native ARC, not chords: the drawing has 170 LINE records and no ARC
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+restored
+MUT[stepped_first_plane] test=wp_21_1_views::stepped_section_and_detail_view_valid exit=101
+test stepped_section_and_detail_view_valid ... FAILED
+thread 'stepped_section_and_detail_view_valid' (39168) panicked at crates\aether-kernel\tests\wp_21_1_views.rs:245:5:
+each step must cut its own strip: region areas [900.0, 0.0]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+restored
+MUT[stepped_second_plane] test=wp_21_1_views::stepped_section_and_detail_view_valid exit=0
+test stepped_section_and_detail_view_valid ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+restored
+MUT[detail_noclip] test=wp_21_1_views::stepped_section_and_detail_view_valid exit=101
+test stepped_section_and_detail_view_valid ... FAILED
+thread 'stepped_section_and_detail_view_valid' (35208) panicked at crates\aether-kernel\tests\wp_21_1_views.rs:339:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+restored
+MUT[hatch_same] test=wp_21_1_views::assembly_section_alternates_hatch_angles exit=101
+test assembly_section_alternates_hatch_angles ... FAILED
+thread 'assembly_section_alternates_hatch_angles' (41172) panicked at crates\aether-kernel\tests\wp_21_1_views.rs:487:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+restored

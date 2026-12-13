@@ -66,25 +66,96 @@ fn merge_meshes(name: &str, base: &BRepSolid, extra: &BRepSolid) -> BRepSolid {
 /// A stepped part: a tall block `30 x 30 x 20` at X 0..30 and a short block `30 x 30 x 10` at X
 /// 30..60. A Z section at 15 cuts only the tall block; at 5 it cuts both.
 fn stepped_part() -> BRepSolid {
-    let tall = extrude_polygon_brep(
-        &[[0.0, 0.0], [30.0, 0.0], [30.0, 30.0], [0.0, 30.0]],
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-        20.0,
-        0.0,
-        "TALL",
-    )
-    .expect("tall block");
-    let short = extrude_polygon_brep(
-        &[[30.0, 0.0], [60.0, 0.0], [60.0, 30.0], [30.0, 30.0]],
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-        10.0,
-        0.0,
-        "SHORT",
-    )
-    .expect("short block");
-    merge_meshes("STEPPED", &tall, &short)
+    // Three blocks of 30 mm depth (Y) with 2 mm gaps in X, so every cut loop is a separate body:
+    //
+    //   TALL    X  0..20, Z 0..20  -> the only block a Z = 15 plane reaches
+    //   MIDDLE  X 22..28, Z 0..10
+    //   RIGHT   X 30..60, Z 0..10
+    //
+    // The fixture is built this way on purpose: within the first strip (X 0..30) the Z = 5 cut is
+    // 26 x 30 = 780 mm^2 while the Z = 15 cut is 20 x 30 = 600 mm^2, so a "stepped" section that
+    // quietly cuts every strip with the same plane cannot reproduce the asserted areas.
+    let block = |x0: f64, x1: f64, height: f64, name: &str| -> BRepSolid {
+        extrude_polygon_brep(
+            &[[x0, 0.0], [x1, 0.0], [x1, 30.0], [x0, 30.0]],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            height,
+            0.0,
+            name,
+        )
+        .expect("block")
+    };
+    let tall = block(0.0, 20.0, 20.0, "TALL");
+    let middle = block(22.0, 28.0, 10.0, "MIDDLE");
+    let right = block(30.0, 60.0, 10.0, "RIGHT");
+    let merged = merge_meshes("STEPPED", &tall, &middle);
+    merge_meshes("STEPPED", &merged, &right)
+}
+
+/// An **independent** Sutherland–Hodgman clip of a closed loop to a strip on the `u` axis.
+///
+/// The test uses this to build the reference geometry a stepped-section region must equal; it is
+/// deliberately its own implementation, not a call into the module under test.
+fn clip_strip(loop_points: &[Point2<f64>], from: f64, to: f64) -> Vec<Point2<f64>> {
+    let clip = |polygon: &[Point2<f64>], level: f64, keep_above: bool| -> Vec<Point2<f64>> {
+        let mut out: Vec<Point2<f64>> = Vec::new();
+        if polygon.is_empty() {
+            return out;
+        }
+        let inside = |p: &Point2<f64>| if keep_above { p.x >= level } else { p.x <= level };
+        for index in 0..polygon.len() {
+            let current = polygon[index];
+            let previous = polygon[(index + polygon.len() - 1) % polygon.len()];
+            if inside(&current) != inside(&previous) {
+                let delta = current.x - previous.x;
+                let t = if delta.abs() > 1e-300 {
+                    (level - previous.x) / delta
+                } else {
+                    0.0
+                };
+                out.push(Point2::from(previous.coords * (1.0 - t) + current.coords * t));
+            }
+            if inside(&current) {
+                out.push(current);
+            }
+        }
+        out
+    };
+    let lower = clip(loop_points, from, true);
+    if lower.is_empty() {
+        return lower;
+    }
+    clip(&lower, to, false)
+}
+
+/// Every point of every loop of a cut, clipped to the strip, sorted so two implementations that
+/// only disagree on vertex order still compare equal.
+fn reference_points(solid: &BRepSolid, plane_z: f64, from: f64, to: f64) -> Vec<(i64, i64)> {
+    let slice = AnalyticalHlrEngine::section_view_2d(solid, 2, plane_z);
+    let mut points: Vec<(i64, i64)> = Vec::new();
+    for lp in &slice.loops {
+        let clipped = clip_strip(lp, from, to);
+        if clipped.len() >= 3 {
+            for p in clipped {
+                points.push(((p.x * 1e6).round() as i64, (p.y * 1e6).round() as i64));
+            }
+        }
+    }
+    points.sort_unstable();
+    points
+}
+
+fn region_points(loops: &[Vec<Point2<f64>>]) -> Vec<(i64, i64)> {
+    let mut points: Vec<(i64, i64)> = loops
+        .iter()
+        .flat_map(|lp| {
+            lp.iter()
+                .map(|p| ((p.x * 1e6).round() as i64, (p.y * 1e6).round() as i64))
+        })
+        .collect();
+    points.sort_unstable();
+    points
 }
 
 /// Two separate plates in one solid: `A` at Y 0..10 and `B` at Y 10..20, both cut by a Z plane.
@@ -213,14 +284,14 @@ fn stepped_section_and_detail_view_valid() {
     let single = AnalyticalHlrEngine::section_view_2d(&solid, 2, 15.0);
     let single_area = region_area(&single.loops);
     assert!(
-        (single_area - 900.0).abs() < 1e-9,
-        "control: a Z = 15 section of the stepped part is the 30 x 30 square = 900 mm^2, got {single_area}"
+        (single_area - 600.0).abs() < 1e-9,
+        "control: a Z = 15 section reaches only the tall block = 20 x 30 = 600 mm^2, got {single_area}"
     );
     let full = AnalyticalHlrEngine::section_view_2d(&solid, 2, 5.0);
     let full_area = region_area(&full.loops);
     assert!(
-        (full_area - 1800.0).abs() < 1e-9,
-        "control: a Z = 5 section cuts both blocks = 1800 mm^2, got {full_area}"
+        (full_area - 1680.0).abs() < 1e-9,
+        "control: a Z = 5 section cuts all three blocks = 56 x 30 = 1680 mm^2, got {full_area}"
     );
 
     let spec = SteppedSectionSpec {
@@ -242,9 +313,36 @@ fn stepped_section_and_detail_view_valid() {
     let stepped = AnalyticalHlrEngine::stepped_section_view(&solid, &spec).expect("the stepped section must build");
     assert_eq!(stepped.regions.len(), 2, "one region per cut plane");
     let areas: Vec<f64> = stepped.regions.iter().map(|r| region_area(&r.loops)).collect();
+    // B4: the two strips must be cut by **two different planes**. `600 != 900` is the assertion a
+    // "one plane used twice" implementation cannot satisfy: cutting both strips at Z = 15 gives
+    // 600 / 0, and cutting both at Z = 5 gives 780 / 900. The historical 900 + 900 pair happened to
+    // be reproducible by "Z = 5 twice", which is exactly what review B4 caught.
     assert!(
-        areas.len() == 2 && areas.iter().all(|area| (area - 900.0).abs() < 1e-9),
-        "each step must cut its own strip: region areas {areas:?}"
+        (areas[0] - 600.0).abs() < 1e-9,
+        "step 1 (Z = 15, strip X 0..30) must cut only the tall block = 600 mm^2, got {areas:?}"
+    );
+    assert!(
+        (areas[1] - 900.0).abs() < 1e-9,
+        "step 2 (Z = 5, strip X 30..60) must cut the right block = 900 mm^2, got {areas:?}"
+    );
+    assert!(
+        (areas[0] - areas[1]).abs() > 1.0,
+        "the two steps must cut *different* areas ({areas:?}); equal areas would be satisfiable by \
+         one plane used twice"
+    );
+    // B4 (point-wise): each region must equal the reference slice of **its own** plane clipped to
+    // its own strip, vertex by vertex — not merely the same area.
+    let expected_first = reference_points(&solid, 15.0, 0.0, 30.0);
+    let expected_second = reference_points(&solid, 5.0, 30.0, 60.0);
+    assert_eq!(
+        region_points(&stepped.regions[0].loops),
+        expected_first,
+        "step 1 must equal the Z = 15 cut clipped to X 0..30, point by point"
+    );
+    assert_eq!(
+        region_points(&stepped.regions[1].loops),
+        expected_second,
+        "step 2 must equal the Z = 5 cut clipped to X 30..60, point by point"
     );
     // Every region's geometry must stay inside its own strip — otherwise the strips overlap and the
     // "stepped" section is silently one plane smeared over the sheet.
@@ -262,6 +360,30 @@ fn stepped_section_and_detail_view_valid() {
             }
         }
     }
+    // The first step is the tall block (X 0..20) and the second the right block (X 30..60): a
+    // region that silently used the other plane would fail this bbox as well.
+    let region_bbox = |loops: &[Vec<Point2<f64>>]| -> (f64, f64) {
+        let mut lo = f64::INFINITY;
+        let mut hi = f64::NEG_INFINITY;
+        for lp in loops {
+            for p in lp {
+                lo = lo.min(p.x);
+                hi = hi.max(p.x);
+            }
+        }
+        (lo, hi)
+    };
+    assert_eq!(
+        region_bbox(&stepped.regions[0].loops),
+        (0.0, 20.0),
+        "step 1 cuts the tall block, X 0..20"
+    );
+    assert_eq!(
+        region_bbox(&stepped.regions[1].loops),
+        (30.0, 60.0),
+        "step 2 cuts the right block, X 30..60"
+    );
+
     // The stepped cutting trace alternates the two offsets and jumps exactly at the step boundary.
     let trace: Vec<(f64, f64)> = stepped.cut_polyline.iter().map(|p| (p.x, p.y)).collect();
     assert_eq!(
@@ -613,18 +735,18 @@ fn half_section_shows_the_cut_on_one_side_only() {
     let plane = SectionPlane::z(5.0);
     let full = AnalyticalHlrEngine::section_view_2d_plane(&solid, plane);
     let full_area = region_area(&full.loops);
-    assert!((full_area - 1800.0).abs() < 1e-9, "control: full cut is 1800 mm^2");
+    assert!((full_area - 1680.0).abs() < 1e-9, "control: full cut is 1680 mm^2");
     let positive = AnalyticalHlrEngine::half_section_view(&solid, plane, HalfSectionSide::PositiveU);
     let negative = AnalyticalHlrEngine::half_section_view(&solid, plane, HalfSectionSide::NegativeU);
     let positive_area = region_area(&positive.loops);
     let negative_area = region_area(&negative.loops);
     assert!(
         (positive_area - 900.0).abs() < 1e-9,
-        "the half section keeps the U >= 30 half = 900 mm^2, got {positive_area}"
+        "the half section keeps the U >= 30 half (the 30 x 30 right block) = 900 mm^2, got {positive_area}"
     );
     assert!(
-        (negative_area - 900.0).abs() < 1e-9,
-        "the other half section is 900 mm^2, got {negative_area}"
+        (negative_area - 780.0).abs() < 1e-9,
+        "the other half is the 20 + 6 wide left part = 780 mm^2, got {negative_area}"
     );
     assert!(
         (positive_area + negative_area - full_area).abs() < 1e-9,
@@ -750,4 +872,126 @@ fn center_marks_and_simplified_threads_are_geometric() {
         .expect("the annotation DXF must build");
     assert!(dxf.contains("CENTER_AXIS"), "center marks go on the center-axis layer");
     assert!(dxf.contains("FRAME"), "thread lines are thin lines");
+}
+
+/// Persist an exported DXF next to the other evidence so an independent, spec-compliant reader can
+/// be pointed at the exact bytes the writer produced (review B1/B2 were found that way).
+fn write_evidence(name: &str, text: &str) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/evidence/waves/WP-21.1/raw");
+    std::fs::create_dir_all(&dir).expect("evidence directory");
+    std::fs::write(dir.join(name), text).expect("evidence file");
+}
+
+// ---------------------------------------------------------------------------
+// Review B2: the detail view must be checked **through the exported file**, in one coordinate
+// system. The first revision anchored the clipped geometry on the bounding-box corner while the
+// boundary circle was drawn at the detail centre, so every arc sat `radius * scale` away from the
+// circle it was clipped against (the review measured endpoints 5.85 / 9.55 mm from a 4.0 mm circle).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn detail_view_dxf_keeps_every_curve_inside_its_boundary_circle() {
+    let solid = detail_part();
+    let front = AnalyticalHlrEngine::project_view(&solid, OrthoProjectionView::Front);
+    let spec = DetailViewSpec {
+        parent: OrthoProjectionView::Front,
+        center: Point2::new(11.5, 5.0),
+        radius_mm: 2.0,
+        scale: 2.0,
+        label: "DETAIL B".to_string(),
+    };
+    let dxf = export_detail_view_dxf(&front, &spec).expect("the detail DXF must build");
+    write_evidence("wp_21_1_detail.dxf", &dxf);
+
+    // Parse the file exactly the way an external reader would.
+    type Entity = (String, Vec<(i32, String)>);
+    let lines: Vec<&str> = dxf.split('\n').collect();
+    let mut entities: Vec<Entity> = Vec::new();
+    let mut current: Option<Entity> = None;
+    let mut index = 0usize;
+    while index + 1 < lines.len() {
+        let code = lines[index].trim().parse::<i32>().ok();
+        let value = lines[index + 1].trim().to_string();
+        index += 2;
+        let Some(code) = code else { continue };
+        if code == 0 {
+            if let Some(entity) = current.take() {
+                entities.push(entity);
+            }
+            current = Some((value, Vec::new()));
+        } else if let Some((_, groups)) = current.as_mut() {
+            groups.push((code, value));
+        }
+    }
+    if let Some(entity) = current.take() {
+        entities.push(entity);
+    }
+    let number = |groups: &[(i32, String)], code: i32| -> Option<f64> {
+        groups
+            .iter()
+            .find(|(c, _)| *c == code)
+            .and_then(|(_, v)| v.parse::<f64>().ok())
+    };
+
+    // The boundary circle: the CIRCLE on the frame layer.
+    let boundary = entities
+        .iter()
+        .filter(|(name, _)| name == "CIRCLE")
+        .find(|(_, groups)| groups.iter().any(|(c, v)| *c == 8 && v == "FRAME"))
+        .map(|(_, groups)| {
+            (
+                number(groups, 10).unwrap(),
+                number(groups, 20).unwrap(),
+                number(groups, 40).unwrap(),
+            )
+        })
+        .expect("the detail DXF must carry its boundary circle on the FRAME layer");
+    let (cx, cy, radius) = boundary;
+    assert!(
+        (radius - 4.0).abs() < 1e-6,
+        "the boundary circle must be radius (2 mm x 2) = 4.000000, got {radius}"
+    );
+
+    // Every arc endpoint must lie inside the boundary circle, in the same frame.
+    let arcs: Vec<&Vec<(i32, String)>> = entities
+        .iter()
+        .filter(|(name, _)| name == "ARC")
+        .map(|(_, groups)| groups)
+        .collect();
+    assert!(!arcs.is_empty(), "the clipped detail must carry at least one ARC");
+    let mut worst = 0.0_f64;
+    for groups in &arcs {
+        let acx = number(groups, 10).unwrap();
+        let acy = number(groups, 20).unwrap();
+        let ar = number(groups, 40).unwrap();
+        let start = number(groups, 50).unwrap().to_radians();
+        let end = number(groups, 51).unwrap().to_radians();
+        for angle in [start, end] {
+            let px = acx + ar * angle.cos();
+            let py = acy + ar * angle.sin();
+            let distance = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt();
+            worst = worst.max(distance);
+            assert!(
+                distance <= radius + 1e-6,
+                "an arc end point sits {distance:.6} mm from the boundary centre ({cx}, {cy}), \
+                 i.e. outside the {radius} mm detail circle"
+            );
+        }
+    }
+    // Any other circle (a full circle fully inside the detail) must be inside as well.
+    for (name, groups) in entities.iter().filter(|(name, _)| name == "CIRCLE") {
+        let _ = name;
+        if groups.iter().any(|(c, v)| *c == 8 && v == "FRAME") {
+            continue;
+        }
+        let ox = number(groups, 10).unwrap();
+        let oy = number(groups, 20).unwrap();
+        let or = number(groups, 40).unwrap();
+        let outer = ((ox - cx).powi(2) + (oy - cy).powi(2)).sqrt() + or;
+        assert!(
+            outer <= radius + 1e-6,
+            "a circle of radius {or} at ({ox}, {oy}) leaves the detail circle ({outer} > {radius})"
+        );
+    }
+    assert!(worst > 0.0, "control: the arcs must have been measured");
 }

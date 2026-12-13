@@ -1,0 +1,697 @@
+### review run: 1d60fb2  independent probe (temporary, deleted before commit)
+//! TEMPORARY independent-review probe. Not part of the WP; deleted before the review commit.
+
+use aether_kernel::brep::{extrude_polygon_brep, BRepSolid};
+use aether_kernel::exact_brep::{
+    Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, TopoEdge, TopoShell, TopoVertex,
+};
+use aether_kernel::hlr_drafting::*;
+use nalgebra::Point2;
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::Path;
+
+const SPLINE_POLES: [[f64; 3]; 5] = [
+    [2.0, 0.0, 8.0],
+    [6.0, 0.0, 12.0],
+    [12.0, 0.0, 4.0],
+    [18.0, 0.0, 12.0],
+    [22.0, 0.0, 8.0],
+];
+const QUARTER_ARC_CENTER: [f64; 3] = [20.0, 0.0, 5.0];
+
+fn make_edge(id: u32, vertex: u32, curve: ExactCurve3D, t_start: f64, t_end: f64) -> (TopoEdge, TopoVertex) {
+    let start = curve.evaluate_d1(t_start).0;
+    (
+        TopoEdge {
+            id,
+            start_vertex_id: vertex,
+            end_vertex_id: vertex + 1000,
+            curve_3d: curve,
+            t_start,
+            t_end,
+            same_sense: true,
+            tolerance: 1e-6,
+            provenance_feature: format!("probe_edge_{id}"),
+        },
+        TopoVertex {
+            id: vertex,
+            point: start,
+            tolerance: 1e-6,
+        },
+    )
+}
+
+fn fixture_plate() -> BRepSolid {
+    let outline = vec![[0.0, 0.0], [40.0, 0.0], [40.0, 20.0], [0.0, 20.0]];
+    let mut solid = extrude_polygon_brep(&outline, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0], 10.0, 0.0, "PROBE")
+        .expect("plate");
+    let xz = |center: [f64; 3]| Axis2Placement3D::new(center.into(), [0.0, 1.0, 0.0].into(), [1.0, 0.0, 0.0].into());
+    let xy = |center: [f64; 3]| Axis2Placement3D::new(center.into(), [0.0, 0.0, 1.0].into(), [1.0, 0.0, 0.0].into());
+    let mut edges: BTreeMap<u32, TopoEdge> = BTreeMap::new();
+    let mut vertices: BTreeMap<u32, TopoVertex> = BTreeMap::new();
+    let mut next_vertex = 1u32;
+    let mut push = |id: u32, curve: ExactCurve3D, t_end: f64| {
+        let (e, v) = make_edge(id, next_vertex, curve, 0.0, t_end);
+        next_vertex += 1;
+        vertices.insert(v.id, v);
+        edges.insert(id, e);
+    };
+    let coincident = ExactCurve3D::Circle {
+        placement: xz([10.0, 0.0, 5.0]),
+        radius: 3.0,
+    };
+    push(101, coincident.clone(), std::f64::consts::TAU);
+    push(102, coincident, std::f64::consts::TAU);
+    push(
+        103,
+        ExactCurve3D::Circle {
+            placement: xz(QUARTER_ARC_CENTER),
+            radius: 5.0,
+        },
+        std::f64::consts::FRAC_PI_2,
+    );
+    push(
+        104,
+        ExactCurve3D::Circle {
+            placement: xz([30.0, 0.0, 5.0]),
+            radius: 4.0,
+        },
+        std::f64::consts::TAU,
+    );
+    push(
+        105,
+        ExactCurve3D::Ellipse {
+            placement: xy([20.0, 10.0, 10.0]),
+            semi_axis_1: 6.0,
+            semi_axis_2: 3.0,
+        },
+        std::f64::consts::TAU,
+    );
+    push(
+        106,
+        ExactCurve3D::BSplineWithKnots {
+            degree: 3,
+            control_points: SPLINE_POLES.iter().map(|p| (*p).into()).collect(),
+            weights: None,
+            unique_knots: vec![0.0, 0.5, 1.0],
+            knot_multiplicities: vec![4, 1, 4],
+            is_closed: false,
+        },
+        1.0,
+    );
+    solid.exact_brep = Some(ExactManifoldSolidBRep {
+        name: "PROBE".to_string(),
+        outer_shell: TopoShell {
+            id: 1,
+            is_closed: true,
+            face_ids: Vec::new(),
+        },
+        void_shells: Vec::new(),
+        vertices,
+        edges,
+        faces: BTreeMap::new(),
+        pmi_annotations: Vec::new(),
+    });
+    solid
+}
+
+fn merge_meshes(name: &str, base: &BRepSolid, extra: &BRepSolid) -> BRepSolid {
+    use aether_kernel::brep::BRepFace;
+    let mut solid = base.clone();
+    let offset = solid.vertices.len();
+    solid.vertices.extend(extra.vertices.iter().copied());
+    let first_face = solid.faces.iter().map(|f| f.face_id).max().unwrap_or(0) + 1;
+    let mut next_edge = solid.edges.iter().map(|e| e.edge_id).max().unwrap_or(0) + 1;
+    for (face_index, face) in extra.faces.iter().enumerate() {
+        let mut cloned: BRepFace = face.clone();
+        cloned.face_id = first_face + face_index as u32;
+        cloned.triangles = cloned
+            .triangles
+            .iter()
+            .map(|tri| [tri[0] + offset, tri[1] + offset, tri[2] + offset])
+            .collect();
+        solid.faces.push(cloned);
+    }
+    for edge in &extra.edges {
+        let mut cloned = edge.clone();
+        cloned.edge_id = next_edge;
+        next_edge += 1;
+        solid.edges.push(cloned);
+    }
+    solid.name = name.to_string();
+    solid.bbox_max = [
+        solid.bbox_max[0].max(extra.bbox_max[0]),
+        solid.bbox_max[1].max(extra.bbox_max[1]),
+        solid.bbox_max[2].max(extra.bbox_max[2]),
+    ];
+    solid
+}
+
+fn block(x0: f64, x1: f64, height: f64, name: &str) -> BRepSolid {
+    extrude_polygon_brep(
+        &[[x0, 0.0], [x1, 0.0], [x1, 30.0], [x0, 30.0]],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        height,
+        0.0,
+        name,
+    )
+    .expect("block")
+}
+
+fn stepped_part() -> BRepSolid {
+    merge_meshes("STEPPED", &block(0.0, 30.0, 20.0, "TALL"), &block(30.0, 60.0, 10.0, "SHORT"))
+}
+
+/// Discriminating fixture: the tall block stops at x = 20, so a Z = 15 cut of strip 0..30 is
+/// 20x30 = 600 mm^2 whereas a Z = 5 cut of the same strip is 30x30 = 900 mm^2.
+fn discriminating_part() -> BRepSolid {
+    merge_meshes("DISC", &block(0.0, 20.0, 20.0, "TALL20"), &block(20.0, 60.0, 10.0, "SHORT40"))
+}
+
+fn detail_part() -> BRepSolid {
+    let mut solid = extrude_polygon_brep(
+        &[[0.0, 0.0], [60.0, 0.0], [60.0, 20.0], [0.0, 20.0]],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        10.0,
+        0.0,
+        "DETAIL_PART",
+    )
+    .expect("detail plate");
+    let xz = |center: [f64; 3]| Axis2Placement3D::new(center.into(), [0.0, 1.0, 0.0].into(), [1.0, 0.0, 0.0].into());
+    let mut edges: BTreeMap<u32, TopoEdge> = BTreeMap::new();
+    let mut vertices: BTreeMap<u32, TopoVertex> = BTreeMap::new();
+    let circle = ExactCurve3D::Circle {
+        placement: xz([10.0, 0.0, 5.0]),
+        radius: 3.0,
+    };
+    let spline = ExactCurve3D::BSplineWithKnots {
+        degree: 3,
+        control_points: SPLINE_POLES.iter().map(|p| (*p).into()).collect(),
+        weights: None,
+        unique_knots: vec![0.0, 0.5, 1.0],
+        knot_multiplicities: vec![4, 1, 4],
+        is_closed: false,
+    };
+    for (id, curve, t_end) in [(201u32, circle, std::f64::consts::TAU), (202u32, spline, 1.0)] {
+        let (e, v) = make_edge(id, id, curve, 0.0, t_end);
+        vertices.insert(v.id, v);
+        edges.insert(id, e);
+    }
+    solid.exact_brep = Some(ExactManifoldSolidBRep {
+        name: "DETAIL_PART".to_string(),
+        outer_shell: TopoShell {
+            id: 1,
+            is_closed: true,
+            face_ids: Vec::new(),
+        },
+        void_shells: Vec::new(),
+        vertices,
+        edges,
+        faces: BTreeMap::new(),
+        pmi_annotations: Vec::new(),
+    });
+    solid
+}
+
+fn curve_line(c: &HlrCurve2D) -> String {
+    match c {
+        HlrCurve2D::Circle { center, radius, .. } => {
+            format!("CIRCLE {} {} {}", center.x, center.y, radius)
+        }
+        HlrCurve2D::Ellipse {
+            center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            ..
+        } => format!(
+            "ELLIPSE {} {} {} {} {}",
+            center.x, center.y, semi_major, semi_minor, rotation_rad
+        ),
+        HlrCurve2D::Arc {
+            center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            start_angle_rad,
+            end_angle_rad,
+            ccw,
+            ..
+        } => format!(
+            "ARC {} {} {} {} {} {} {} {}",
+            center.x, center.y, semi_major, semi_minor, rotation_rad, start_angle_rad, end_angle_rad, ccw
+        ),
+        HlrCurve2D::Polyline { points, .. } => format!(
+            "POLYLINE n={} {:?}",
+            points.len(),
+            points.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
+        ),
+        HlrCurve2D::Spline {
+            degree,
+            poles,
+            knots,
+            weights,
+            ..
+        } => format!(
+            "SPLINE degree={} npoles={} nknots={} nweights={} poles={:?}",
+            degree,
+            poles.len(),
+            knots.len(),
+            weights.len(),
+            poles.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
+        ),
+    }
+}
+
+fn out_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from("G:/newcad/target/wt/wp-21-1/review/probe")
+}
+
+#[test]
+fn probe_all() {
+    let dir = out_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, body: &str| {
+        std::fs::write(Path::new(&dir).join(name), body).unwrap();
+    };
+
+    // ---------------- 1. full drawing DXF ----------------
+    let solid = fixture_plate();
+    let spec = DrawingSpec {
+        part_name: "PROBE".to_string(),
+        ..Default::default()
+    };
+    let export = AnalyticalHlrEngine::export_drawing_dxf(&solid, &[], &spec);
+    write("drawing_default.dxf", &export.text);
+    let mut summary = String::new();
+    writeln!(
+        summary,
+        "scale_denominator={} view_count={} section_present={} len={}",
+        export.scale_denominator, export.view_count, export.section_present, export.text.len()
+    )
+    .unwrap();
+    // model-side reference: projected control points, circle/arc centres, in front view coords
+    let front = ViewBasis::for_view(OrthoProjectionView::Front);
+    for p in SPLINE_POLES {
+        let q = front.project(p.into());
+        writeln!(summary, "model_pole {} {} {} -> view {} {}", p[0], p[1], p[2], q.x, q.y).unwrap();
+    }
+    let q = front.project(QUARTER_ARC_CENTER.into());
+    writeln!(summary, "model_arc_center -> view {} {}", q.x, q.y).unwrap();
+    let q = front.project([10.0, 0.0, 5.0].into());
+    writeln!(summary, "model_circle_center -> view {} {}", q.x, q.y).unwrap();
+    writeln!(
+        summary,
+        "iso_expected_ratio {:.17} oblique45_expected_ratio {:.17}",
+        1.0 / 3.0_f64.sqrt(),
+        1.0 / 2.0_f64.sqrt()
+    )
+    .unwrap();
+    write("drawing_summary.txt", &summary);
+
+    // ---------------- 2. oblique / iso annotation DXFs (same model, different view direction) ---
+    let iso_basis = ViewBasis::for_view(OrthoProjectionView::Iso);
+    let iso_proj = AnalyticalHlrEngine::project_with_basis(&solid, OrthoProjectionView::Iso, iso_basis);
+    write(
+        "ann_iso.dxf",
+        &export_annotation_dxf(&iso_proj, &[]).expect("iso annotation dxf"),
+    );
+    let s2 = 1.0 / 2.0_f64.sqrt();
+    let oblique = ViewBasis {
+        view_dir: [0.0, s2, s2],
+        right: [1.0, 0.0, 0.0],
+        up: [0.0, -s2, s2],
+    };
+    let oblique_proj = AnalyticalHlrEngine::project_with_basis(&solid, OrthoProjectionView::Front, oblique);
+    let mut ob = String::new();
+    for c in &oblique_proj.curves {
+        writeln!(ob, "{}", curve_line(c)).unwrap();
+    }
+    write(
+        "ann_oblique45.dxf",
+        &export_annotation_dxf(&oblique_proj, &[]).expect("oblique annotation dxf"),
+    );
+    write("ann_oblique45_curves.txt", &ob);
+    let front_proj = AnalyticalHlrEngine::project_view(&solid, OrthoProjectionView::Front);
+    write(
+        "ann_front.dxf",
+        &export_annotation_dxf(&front_proj, &[]).expect("front annotation dxf"),
+    );
+
+    // ---------------- 3. stepped section ----------------
+    let stepped = stepped_part();
+    let sspec = SteppedSectionSpec {
+        axis: 2,
+        along: SteppedDirection::U,
+        steps: vec![
+            SteppedSectionStep {
+                from_mm: 0.0,
+                to_mm: 30.0,
+                offset_mm: 15.0,
+            },
+            SteppedSectionStep {
+                from_mm: 30.0,
+                to_mm: 60.0,
+                offset_mm: 5.0,
+            },
+        ],
+    };
+    let ss = AnalyticalHlrEngine::stepped_section_view(&stepped, &sspec).expect("stepped");
+    let mut st = String::new();
+    for r in &ss.regions {
+        writeln!(
+            st,
+            "REGION part={} offset={} from={} to={} loops={:?} open={:?}",
+            r.offset_mm,
+            r.offset_mm,
+            r.from_mm,
+            r.to_mm,
+            r.loops
+                .iter()
+                .map(|lp| lp.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>())
+                .collect::<Vec<_>>(),
+            r.open_segments
+        )
+        .unwrap();
+    }
+    writeln!(
+        st,
+        "TRACE {:?}",
+        ss.cut_polyline.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()
+    )
+    .unwrap();
+    let single15 = AnalyticalHlrEngine::section_view_2d(&stepped, 2, 15.0);
+    let single5 = AnalyticalHlrEngine::section_view_2d(&stepped, 2, 5.0);
+    writeln!(st, "SINGLE_Z15 loops={:?}", single15.loops).unwrap();
+    writeln!(st, "SINGLE_Z5 loops={:?}", single5.loops).unwrap();
+    write("stepped.txt", &st);
+    write(
+        "stepped_section.dxf",
+        &export_stepped_section_dxf(&stepped, &sspec, 4.0).expect("stepped dxf"),
+    );
+
+    // discriminating fixture: Z15 strip0 = 600, Z5 strip0 = 900
+    let disc = discriminating_part();
+    let ds = AnalyticalHlrEngine::stepped_section_view(&disc, &sspec).expect("disc stepped");
+    let mut dt = String::new();
+    for r in &ds.regions {
+        writeln!(
+            dt,
+            "REGION offset={} from={} to={} loops={:?}",
+            r.offset_mm,
+            r.from_mm,
+            r.to_mm,
+            r.loops
+                .iter()
+                .map(|lp| lp.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>())
+                .collect::<Vec<_>>()
+        )
+        .unwrap();
+    }
+    let d15 = AnalyticalHlrEngine::section_view_2d(&disc, 2, 15.0);
+    let d5 = AnalyticalHlrEngine::section_view_2d(&disc, 2, 5.0);
+    writeln!(dt, "SINGLE_Z15 loops={:?}", d15.loops).unwrap();
+    writeln!(dt, "SINGLE_Z5 loops={:?}", d5.loops).unwrap();
+    write("stepped_discriminating.txt", &dt);
+
+    // ---------------- 4. detail view ----------------
+    let part = detail_part();
+    let front_view = AnalyticalHlrEngine::project_view(&part, OrthoProjectionView::Front);
+    let mut dv = String::new();
+    writeln!(
+        dv,
+        "PARENT curves={} segments={} kinds={:?}",
+        front_view.curves.len(),
+        front_view.segments.len(),
+        front_view.curves.iter().map(curve_line).collect::<Vec<_>>()
+    )
+    .unwrap();
+    for (radius, scale) in [(2.0_f64, 2.0_f64), (2.5, 2.0), (2.0, 3.0), (1.5, 4.0)] {
+        let dspec = DetailViewSpec {
+            parent: OrthoProjectionView::Front,
+            center: Point2::new(11.5, 5.0),
+            radius_mm: radius,
+            scale,
+            label: "DETAIL B".to_string(),
+        };
+        match AnalyticalHlrEngine::detail_view(&front_view, &dspec) {
+            Ok(d) => {
+                let mut swept = 0.0;
+                for c in &d.curves {
+                    if let HlrCurve2D::Arc {
+                        start_angle_rad,
+                        end_angle_rad,
+                        ..
+                    } = c
+                    {
+                        swept += (end_angle_rad - start_angle_rad).abs();
+                    }
+                }
+                writeln!(
+                    dv,
+                    "DETAIL r={} s={} boundary={} curves={:?} segs={} swept={:.12}",
+                    radius,
+                    scale,
+                    d.boundary_radius_mm,
+                    d.curves.iter().map(curve_line).collect::<Vec<_>>(),
+                    d.segments.len(),
+                    swept
+                )
+                .unwrap();
+                if (radius - 2.0).abs() < 1e-12 && (scale - 2.0).abs() < 1e-12 {
+                    writeln!(dv, "SEGMENTS {:?}", d.segments.iter().map(|s| ((s.p1.x, s.p1.y), (s.p2.x, s.p2.y))).collect::<Vec<_>>()).unwrap();
+                    write(
+                        "detail_view.dxf",
+                        &export_detail_view_dxf(&front_view, &dspec).expect("detail dxf"),
+                    );
+                }
+            }
+            Err(error) => writeln!(dv, "DETAIL r={} s={} ERR {}", radius, scale, error).unwrap(),
+        }
+    }
+    write("detail.txt", &dv);
+
+    // ---------------- 5. assembly hatch ----------------
+    let a = block(0.0, 40.0, 20.0, "A");
+    let b = extrude_polygon_brep(
+        &[[0.0, 10.0], [40.0, 10.0], [40.0, 20.0], [0.0, 20.0]],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        20.0,
+        0.0,
+        "B",
+    )
+    .expect("plate B");
+    let parts = [AssemblySectionPart::new("A", &a), AssemblySectionPart::new("B", &b)];
+    let plane = SectionPlane::z(10.0);
+    let regions = assembly_section_hatch(&parts, plane, 3.0, std::f64::consts::FRAC_PI_4).expect("assembly");
+    let mut at = String::new();
+    for r in &regions {
+        writeln!(
+            at,
+            "PART {} angle_rad={} area={} loops={:?} hatch={:?}",
+            r.part,
+            r.angle_rad,
+            r.area_mm2,
+            r.loops
+                .iter()
+                .map(|lp| lp.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>())
+                .collect::<Vec<_>>(),
+            r.hatch.iter().map(|(p, q)| ((p.x, p.y), (q.x, q.y))).collect::<Vec<_>>()
+        )
+        .unwrap();
+    }
+    write("assembly.txt", &at);
+    write(
+        "assembly_section.dxf",
+        &export_assembly_section_dxf(&parts, plane, 3.0).expect("assembly dxf"),
+    );
+
+    println!("probe written to {}", dir.display());
+}
+
+### independent DXF parser (python)
+import math, sys, os
+
+BASE = r"G:/newcad/target/wt/wp-21-1/review/probe"
+
+def parse(path):
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        lines = f.read().split("\n")
+    ents = []
+    cur = None
+    i = 0
+    while i + 1 < len(lines):
+        try:
+            code = int(lines[i].strip())
+        except ValueError:
+            i += 1
+            continue
+        val = lines[i + 1].strip()
+        i += 2
+        if code == 0:
+            if cur is not None:
+                ents.append(cur)
+            cur = [val, []]
+        elif cur is not None:
+            cur[1].append((code, val))
+    if cur is not None:
+        ents.append(cur)
+    return ents
+
+def groups(ent, code):
+    code = int(code)
+    return [v for c, v in ent[1] if c == code]
+
+def one(ent, code, default=None):
+    g = groups(ent, code)
+    return g[0] if g else default
+
+def f(x):
+    return float(x)
+
+def by_kind(ents, kind):
+    return [e for e in ents if e[0] == kind]
+
+out = []
+def p(*a):
+    out.append(" ".join(str(x) for x in a))
+
+# ---------------- 1. main drawing ----------------
+ents = parse(os.path.join(BASE, "drawing_default.dxf"))
+kinds = {}
+for e in ents:
+    kinds[e[0]] = kinds.get(e[0], 0) + 1
+p("== drawing_default.dxf ==")
+p("entity counts:", {k: kinds[k] for k in sorted(kinds) if k in
+                     ("CIRCLE", "ARC", "ELLIPSE", "SPLINE", "LINE", "POLYLINE", "TEXT", "DIMENSION")})
+
+# derive sheet placement (scale s, translation T) from the R3 circle at view coords (10,5)
+circles = by_kind(ents, "CIRCLE")
+p("CIRCLE entities:")
+for c in circles:
+    p("   cx={} cy={} r={}".format(one(c, '10'), one(c, '20'), one(c, '40')))
+
+def line_of(e):
+    return dict(kind=e[0], layer=one(e, '8'),
+                x0=one(e, '10'), y0=one(e, '20'), x1=one(e, '11'), y1=one(e, '21'))
+
+s = None
+T = None
+c3 = [c for c in circles if abs(f(one(c, '40')) - 3.0) < 1e-6]
+if c3:
+    s = f(one(c3[0], '40')) / 3.0
+    cx, cy = f(one(c3[0], '10')), f(one(c3[0], '20'))
+    T = (cx - s * 10.0, cy - s * 5.0)
+p("derived scale s = {:.12f}, translation T = ({:.9f}, {:.9f})".format(s, T[0], T[1]))
+
+# ARC
+arcs = by_kind(ents, "ARC")
+p("ARC entities:")
+for a in arcs:
+    r = f(one(a, '40')); ax = f(one(a, '10')); ay = f(one(a, '20'))
+    st = f(one(a, '50')); en = f(one(a, '51'))
+    sweep = (en - st) % 360.0
+    p("   r={:.9f} c=({:.9f},{:.9f}) 50={:.9f} 51={:.9f} sweep={:.9f} layer={}".format(r, ax, ay, st, en, sweep, one(a, '8')))
+    p("   -> expected centre from model (20,0,5): ({:.9f},{:.9f})".format(T[0] + s * 20.0, T[1] + s * 5.0))
+    p("   -> expected radius model 5: {:.9f}".format(5.0 * s))
+
+# ELLIPSE
+ells = by_kind(ents, "ELLIPSE")
+p("ELLIPSE entities:")
+for e in ells:
+    cx, cy = f(one(e, '10')), f(one(e, '20'))
+    mx, my = f(one(e, '11')), f(one(e, '21'))
+    ratio = f(one(e, '40'))
+    major = math.hypot(mx, my)
+    p("   c=({:.9f},{:.9f}) major_vec=({:.9f},{:.9f}) major={:.9f} ratio={:.15f} minor={:.9f} p41={} p42={}".format(
+        cx, cy, mx, my, major, ratio, major * ratio, one(e, '41'), one(e, '42')))
+p("target 1/sqrt(3) = {:.17f}".format(1.0 / math.sqrt(3.0)))
+p("target 1/sqrt(2) = {:.17f}".format(1.0 / math.sqrt(2.0)))
+
+# SPLINE
+spl = by_kind(ents, "SPLINE")
+p("SPLINE entities:")
+model_poles = [(2.0, 8.0), (6.0, 12.0), (12.0, 4.0), (18.0, 12.0), (22.0, 8.0)]
+for e in spl:
+    g70, g71, g72, g73 = one(e, '70'), one(e, '71'), one(e, '72'), one(e, '73')
+    knots = [f(v) for v in groups(e, '40')]
+    weights = [f(v) for v in groups(e, '41')]
+    px = [f(v) for v in groups(e, '10')]
+    py = [f(v) for v in groups(e, '20')]
+    p("   70={} 71={} 72={} 73={} knots(n={})={} weights(n={})={}".format(g70, g71, g72, g73, len(knots), knots, len(weights), weights))
+    p("   poles n={} u={} v={}".format(len(px), px, py))
+    for i, (mx, my) in enumerate(zip(px, py)):
+        ex = T[0] + s * model_poles[i][0]
+        ey = T[1] + s * model_poles[i][1]
+        p("      pole{}: dxf=({:.9f},{:.9f}) expected=({:.9f},{:.9f}) d=({:.3e},{:.3e})".format(
+            i, mx, my, ex, ey, mx - ex, my - ey))
+
+# ---------------- 2. view-direction dependence ----------------
+for name in ("ann_front.dxf", "ann_iso.dxf", "ann_oblique45.dxf"):
+    ents2 = parse(os.path.join(BASE, name))
+    e2 = by_kind(ents2, "ELLIPSE")
+    p("== {} ==".format(name))
+    if not e2:
+        p("   no ELLIPSE (circles stay CIRCLE / arcs stay ARC)")
+    for e in e2:
+        mx, my = f(one(e, '11')), f(one(e, '21'))
+        major = math.hypot(mx, my)
+        p("   major={:.9f} ratio={:.15f} minor={:.9f}".format(major, f(one(e, '40')), major * f(one(e, '40'))))
+
+# ---------------- 3. stepped section dxf ----------------
+ents3 = parse(os.path.join(BASE, "stepped_section.dxf"))
+k3 = {}
+for e in ents3:
+    k3[e[0]] = k3.get(e[0], 0) + 1
+texts = []
+for e in by_kind(ents3, "TEXT"):
+    texts.append(one(e, '1'))
+p("== stepped_section.dxf ==")
+p("   counts:", {k: k3[k] for k in sorted(k3) if k in ("LINE", "TEXT", "CIRCLE", "ARC", "ELLIPSE")})
+p("   TEXT contents:", texts)
+layers = {}
+for e in by_kind(ents3, "LINE"):
+    layers[one(e, '8')] = layers.get(one(e, '8'), 0) + 1
+p("   LINE per layer:", layers)
+
+# ---------------- 4. assembly section dxf ----------------
+ents4 = parse(os.path.join(BASE, "assembly_section.dxf"))
+texts4 = [one(e, '1') for e in by_kind(ents4, "TEXT")]
+p("== assembly_section.dxf ==")
+p("   TEXT contents:", texts4)
+angles = {}
+for e in by_kind(ents4, "LINE"):
+    if one(e, '8') != "SECTION_HATCH":
+        continue
+    dx = f(one(e, '11')) - f(one(e, '10'))
+    dy = f(one(e, '21')) - f(one(e, '20'))
+    a = math.degrees(math.atan2(dy, dx)) % 180.0
+    key = round(a, 6)
+    angles[key] = angles.get(key, 0) + 1
+p("   SECTION_HATCH segment angles (deg, mod 180) histogram:", dict(sorted(angles.items())))
+
+# ---------------- 5. detail view dxf ----------------
+ents5 = parse(os.path.join(BASE, "detail_view.dxf"))
+texts5 = [one(e, '1') for e in by_kind(ents5, "TEXT")]
+p("== detail_view.dxf ==")
+p("   TEXT contents:", texts5)
+for kind in ("CIRCLE", "ARC", "ELLIPSE", "LINE"):
+    e5 = by_kind(ents5, kind)
+    if e5:
+        p("   {} n={}".format(kind, len(e5)))
+        for e in e5[:6]:
+            if kind == "CIRCLE":
+                p("      circle c=({},{}) r={}".format(one(e, '10'), one(e, '20'), one(e, '40')))
+            elif kind == "ARC":
+                p("      arc c=({},{}) r={} 50={} 51={}".format(one(e, '10'), one(e, '20'), one(e, '40'), one(e, '50'), one(e, '51')))
+            elif kind == "ELLIPSE":
+                p("      ellipse c=({},{}) ratio={} 41={} 42={}".format(one(e, '10'), one(e, '20'), one(e, '40'), one(e, '41'), one(e, '42')))
+            else:
+                p("      line ({},{})-({},{}) layer={}".format(one(e, '10'), one(e, '20'), one(e, '11'), one(e, '21'), one(e, '8')))
+
+open(os.path.join(BASE, "parse_report.txt"), "w", encoding="utf-8").write("\n".join(out))
+print("\n".join(out))

@@ -1,0 +1,80 @@
+== wp_21_1_drawing.dxf: 235 entities
+    APPID        1
+    ARC          1
+    CIRCLE       2
+    DIMSTYLE     1
+    ELLIPSE      5
+    ENDSEC       4
+    ENDTAB       5
+    EOF          1
+    LAYER        12
+    LINE         170
+    LTYPE        3
+    SECTION      4
+    SPLINE       4
+    STYLE        1
+    TABLE        5
+    TEXT         16
+  CIRCLE     radius 3.000000  centre (153.786797, 66.000000)
+  ARC        radius 5.000000  270..0 deg  centre (163.786797, 66.000000)
+  CIRCLE     radius 4.000000  centre (173.786797, 66.000000)
+  ELLIPSE    major 3.000000  minor/major 0.577350  (1/sqrt3 = 0.577350, delta 2.69e-07)
+  ELLIPSE    major 5.000000  minor/major 0.577350  (1/sqrt3 = 0.577350, delta 2.69e-07)
+  ELLIPSE    major 4.000000  minor/major 0.577350  (1/sqrt3 = 0.577350, delta 2.69e-07)
+  ELLIPSE    major 5.081009  minor/major 0.402543  (1/sqrt3 = 0.577350, delta 1.75e-01)
+  ELLIPSE    major 6.000000  minor/major 0.500000  (1/sqrt3 = 0.577350, delta 7.74e-02)
+== wp_21_1_drawing.dxf: 235 entities, 4 SPLINE records
+  SPLINE 0: SPEC-CONSISTENT
+    70 flags                     0        polynomial
+    71 degree                    3        -
+    72 knots (declared)          9        -
+    73 control points (declared) 5        -
+    74 fit points                0        -
+    len(40 knots)                9        -
+    len(41 weights)              0        -
+    len(10 control x)            5        -
+    len(20 control y)            5        -
+    40 knot values            0,0,0,0,0.5,1,1,1,1
+    control points            (145.786797, 69.000000), (149.786797, 73.000000), (155.786797, 65.000000), (161.786797, 73.000000), (165.786797, 69.000000)
+  SPLINE 1: SPEC-CONSISTENT
+    70 flags                     0        polynomial
+    71 degree                    3        -
+    72 knots (declared)          9        -
+    73 control points (declared) 5        -
+    74 fit points                0        -
+    len(40 knots)                9        -
+    len(41 weights)              0        -
+    len(10 control x)            5        -
+    len(20 control y)            5        -
+    40 knot values            0,0,0,0,0.5,1,1,1,1
+    control points            (198.786797, 69.000000), (198.786797, 73.000000), (198.786797, 65.000000), (198.786797, 73.000000), (198.786797, 69.000000)
+  SPLINE 2: SPEC-CONSISTENT
+    70 flags                     0        polynomial
+    71 degree                    3        -
+    72 knots (declared)          9        -
+    73 control points (declared) 5        -
+    74 fit points                0        -
+    len(40 knots)                9        -
+    len(41 weights)              0        -
+    len(10 control x)            5        -
+    len(20 control y)            5        -
+    40 knot values            0,0,0,0,0.5,1,1,1,1
+    control points            (235.201010, 83.045408), (238.029437, 84.678401), (242.272078, 75.696938), (246.514719, 79.779421), (249.343146, 74.880442)
+  SPLINE 3: SPEC-CONSISTENT
+    70 flags                     0        polynomial
+    71 degree                    3        -
+    72 knots (declared)          9        -
+    73 control points (declared) 5        -
+    74 fit points                0        -
+    len(40 knots)                9        -
+    len(41 weights)              0        -
+    len(10 control x)            5        -
+    len(20 control y)            5        -
+    40 knot values            0,0,0,0,0.5,1,1,1,1
+    control points            (145.786797, 108.659863), (149.786797, 108.659863), (155.786797, 108.659863), (161.786797, 108.659863), (165.786797, 108.659863)
+== wp_21_1_detail.dxf: 1 CIRCLE, 2 ARC
+  boundary circle            centre (120.000000, 120.000000) radius 4.000000
+  ARC 0: centre (117.000000, 120.000000) r 6.000000  0..36.3361 deg  end distances 3.000000 / 4.000000  inside
+  ARC 1: centre (117.000000, 120.000000) r 6.000000  323.664..0 deg  end distances 4.000000 / 3.000000  inside
+  max end-point distance      4.000000 mm  (boundary radius 4.000000 mm, limit 4.000001)
+== verdict: SPLINE OK / detail OK

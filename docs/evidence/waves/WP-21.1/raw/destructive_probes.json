@@ -40,7 +40,7 @@
       "test": "stepped_section_and_detail_view_valid",
       "went_red": true,
       "exit_code": 101,
-      "output": "panicked at crates\\aether-kernel\\tests\\wp_21_1_views.rs:245: each step must cut its own strip"
+      "output": "panicked at crates\u0007ether-kernel\tests\\wp_21_1_views.rs:313: step 1 (Z = 15, strip X 0..30) must cut only the tall block = 600 mm^2, got [780.0, 900.0]"
     },
     {
       "probe": "D6: skip the detail-circle clipping (keep the whole parent view)",
@@ -52,9 +52,38 @@
     }
   ],
   "covered_by": {
-    "dxf_has_native_arc_ellipse_spline": ["D1", "D2"],
-    "stepped_section_and_detail_view_valid": ["D5", "D6"],
-    "assembly_section_alternates_hatch_angles": ["D4"],
-    "dedupe_merges_coincident_curves_of_every_kind": ["D3"]
+    "dxf_has_native_arc_ellipse_spline": [
+      "D1",
+      "D2"
+    ],
+    "stepped_section_and_detail_view_valid": [
+      "D5",
+      "D6"
+    ],
+    "assembly_section_alternates_hatch_angles": [
+      "D4"
+    ],
+    "dedupe_merges_coincident_curves_of_every_kind": [
+      "D3"
+    ]
+  },
+  "b4_recheck_after_fix": {
+    "note": "Review B4 found the old assertion green for the mutation 'both strips cut at Z = 5'. The fixture was changed to three blocks (X 0..20 / 22..28 / 30..60, heights 20 / 10 / 10) so the two planes cut different areas (600 vs 900) inside their own strips, and each region is additionally compared point-by-point with the reference slice of its own plane.",
+    "mutations": [
+      {
+        "mutation": "every strip cut at the FIRST plane (Z = 15)",
+        "result": "red",
+        "exit_code": 101,
+        "message": "step 2 (Z = 5, strip X 30..60) must cut the right block = 900 mm^2, got [600.0, -0.0]",
+        "log": "raw/mutation_stepped_all_first_plane.log"
+      },
+      {
+        "mutation": "every strip cut at the LAST plane (Z = 5)  [the review's D5]",
+        "result": "red",
+        "exit_code": 101,
+        "message": "step 1 (Z = 15, strip X 0..30) must cut only the tall block = 600 mm^2, got [780.0, 900.0]",
+        "log": "raw/mutation_stepped_all_last_plane.log"
+      }
+    ]
   }
 }

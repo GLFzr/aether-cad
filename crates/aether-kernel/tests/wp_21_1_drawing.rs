@@ -262,16 +262,18 @@ fn dxf_has_native_arc_ellipse_spline() {
     );
     let spline = *splines
         .iter()
-        .find(|g| group(g, 70).map(|d| (d - 3.0).abs() < 1e-9).unwrap_or(false))
+        // Group 71 is the **degree** in the DXF specification (group 70 is the bit-coded flag
+        // word); reading 70 here would repeat the writer's old off-by-one convention (review B1).
+        .find(|g| group(g, 71).map(|d| (d - 3.0).abs() < 1e-9).unwrap_or(false))
         .expect("a degree-3 SPLINE must be present");
     let poles_u = groups(spline, 10);
     let poles_v = groups(spline, 20);
     assert_eq!(poles_u.len(), SPLINE_POLES.len(), "one pole per model control point");
     assert_eq!(poles_u.len(), poles_v.len());
     assert_eq!(
-        group(spline, 72).map(|n| n as usize),
+        group(spline, 73).map(|n| n as usize),
         Some(SPLINE_POLES.len()),
-        "the SPLINE header must declare the control-point count"
+        "the SPLINE header must declare the control-point count (group 73, per the DXF spec)"
     );
     let view_poles: Vec<(f64, f64)> = SPLINE_POLES
         .iter()
@@ -465,4 +467,124 @@ fn dedupe_merges_coincident_curves_of_every_kind() {
         "two coincident circles seen edge-on must yield exactly one polyline, got {} ({edge_on:?})",
         edge_on.len()
     );
+}
+
+/// Persist an exported DXF next to the other evidence so an independent, spec-compliant reader can
+/// be pointed at the exact bytes the writer produced (review B1/B2 were found that way).
+fn write_evidence(name: &str, text: &str) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/evidence/waves/WP-21.1/raw");
+    std::fs::create_dir_all(&dir).expect("evidence directory");
+    std::fs::write(dir.join(name), text).expect("evidence file");
+}
+
+// ---------------------------------------------------------------------------
+// Review B1: the SPLINE group codes must be the **DXF specification's**, not the writer's own
+// convention. Every number below is read the way a spec-compliant reader reads it:
+//
+//   Autodesk DXF reference, SPLINE entity:  70 = spline flag (bit coded: 1 closed, 2 periodic,
+//   4 rational, 8 planar, 16 linear), 71 = degree, 72 = number of knots, 73 = number of control
+//   points, 74 = number of fit points, 40 = one knot value per knot, 41 = one weight per control
+//   point (rational only), 42/43/44 = knot / control-point / fit tolerance.
+//   A clamped B-spline with `c` control points of degree `p` carries `c + p + 1` knots
+//   (ezdxf: `required_knot_values(count, order) = count + order`, order = degree + 1).
+//
+// The previous revision wrote 70 = degree and shifted the rest by one group code, so a compliant
+// reader saw "degree = 5, control points = 0" — and the old assertion `group(72) == 5` agreed with
+// the writer's own off-by-one convention instead of catching it.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn spline_group_codes_follow_the_dxf_spec() {
+    let solid = fixture_plate();
+    let spec = DrawingSpec {
+        part_name: "WP21_1".to_string(),
+        ..Default::default()
+    };
+    let export = AnalyticalHlrEngine::export_drawing_dxf(&solid, &[], &spec);
+    write_evidence("wp_21_1_drawing.dxf", &export.text);
+    let entities = dxf_entities(&export.text);
+    let splines = of_kind(&entities, "SPLINE");
+    assert!(!splines.is_empty(), "the drawing must carry a native SPLINE");
+    let spline = *splines
+        .iter()
+        .find(|g| group(g, 71).map(|degree| (degree - 3.0).abs() < 1e-9).unwrap_or(false))
+        .expect("group 71 must be the degree, and a degree-3 spline must be present");
+
+    let flags = group(spline, 70).expect("group 70 must be the spline flag");
+    assert!(
+        flags == 0.0 || flags == 4.0,
+        "group 70 is the bit-coded flag word (0, or 4 = rational); got {flags}"
+    );
+    let degree = group(spline, 71).expect("group 71") as usize;
+    let knot_count = group(spline, 72).expect("group 72") as usize;
+    let control_count = group(spline, 73).expect("group 73") as usize;
+    let fit_count = group(spline, 74).expect("group 74");
+    assert_eq!(degree, 3, "the fixture B-spline is cubic");
+    assert_eq!(
+        control_count,
+        SPLINE_POLES.len(),
+        "group 73 is the number of control points"
+    );
+    assert_eq!(fit_count, 0.0, "group 74 counts fit points; this spline has none");
+    // The knots-count relation of a clamped B-spline (spec + ezdxf `required_knot_values`).
+    assert_eq!(
+        knot_count,
+        control_count + degree + 1,
+        "group 72 is the number of knots = control points + degree + 1 = {control_count} + {degree} + 1"
+    );
+    assert_eq!(
+        groups(spline, 40).len(),
+        knot_count,
+        "there must be exactly one group-40 value per declared knot"
+    );
+
+    // The knots are shape parameters, not projected geometry: they must equal the model's own
+    // flattened knot vector to file precision (they are written with 9 decimals).
+    let model_knots = vec![0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0];
+    let file_knots = groups(spline, 40);
+    assert_eq!(file_knots.len(), model_knots.len());
+    for (index, (file, model)) in file_knots.iter().zip(model_knots.iter()).enumerate() {
+        assert!(
+            (file - model).abs() < 1e-9,
+            "knot {index} must be the model's {model}, got {file}"
+        );
+    }
+
+    // A non-rational spline must not carry group-41 weights, and its rational flag must be clear.
+    let weight_groups = groups(spline, 41);
+    assert!(
+        weight_groups.is_empty(),
+        "a non-rational spline must not write weights, got {weight_groups:?}"
+    );
+    assert_eq!(flags, 0.0, "the rational bit must stay clear for a polynomial B-spline");
+
+    // Control points, read from groups 10/20 with spec semantics: their **shape** must be the
+    // projected model poles (pairwise distances, so nothing depends on where the view was placed).
+    let poles_u = groups(spline, 10);
+    let poles_v = groups(spline, 20);
+    assert_eq!(poles_u.len(), SPLINE_POLES.len());
+    assert_eq!(poles_u.len(), poles_v.len());
+    let sheet_scale = 1.0 / export.scale_denominator as f64;
+    let front = ViewBasis::for_view(OrthoProjectionView::Front);
+    let view_poles: Vec<(f64, f64)> = SPLINE_POLES
+        .iter()
+        .map(|p| {
+            let q = front.project((*p).into());
+            (q.x, q.y)
+        })
+        .collect();
+    for a in 0..view_poles.len() {
+        for b in (a + 1)..view_poles.len() {
+            let dx_view = view_poles[a].0 - view_poles[b].0;
+            let dy_view = view_poles[a].1 - view_poles[b].1;
+            let dx_file = poles_u[a] - poles_u[b];
+            let dy_file = poles_v[a] - poles_v[b];
+            let expected = sheet_scale * (dx_view * dx_view + dy_view * dy_view).sqrt();
+            let measured = (dx_file * dx_file + dy_file * dy_file).sqrt();
+            assert!(
+                (measured - expected).abs() < 1e-5,
+                "control-point distance {a}-{b} must be {expected:.6} (model x scale), got {measured:.6}"
+            );
+        }
+    }
 }
