@@ -1,0 +1,18 @@
+
+running 1 test
+test legit_polygon_extrusion_fillet_not_flagged ... FAILED
+
+failures:
+
+---- legit_polygon_extrusion_fillet_not_flagged stdout ----
+
+thread 'legit_polygon_extrusion_fillet_not_flagged' (41076) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:241:5:
+the legal triangle fillet removes ~3.04% (got 0.03624); if this changed the regression no longer covers P1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    legit_polygon_extrusion_fillet_not_flagged
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+

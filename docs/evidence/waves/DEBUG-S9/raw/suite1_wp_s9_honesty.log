@@ -1,0 +1,16 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/debug-s9\debug\deps\wp_s9_honesty-23535cb46754d74c.exe)
+
+running 9 tests
+test counterbore_volume_fields_agree ... ok
+test dfm_no_false_positive_on_groove_tool ... ok
+test empty_timeline_audit_is_explicitly_unsupported ... ok
+test fillet_radius_reduction_is_flagged ... ok
+test health_audit_flags_52pct_shrink ... ok
+test legit_polygon_extrusion_fillet_not_flagged ... ok
+test pattern_volume_fields_cover_every_hole ... ok
+test slanted_face_fillet_not_flagged ... ok
+test unverifiable_fillet_is_reported_as_unknown ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+

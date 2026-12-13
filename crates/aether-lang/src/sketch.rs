@@ -683,6 +683,25 @@ impl EntityNames {
     }
 }
 
+/// The solver ids of one entity table, in ascending order.
+///
+/// `EntityNames` is keyed by *name* in a `HashMap`, and `RandomState` reseeds every map instance, so
+/// `names.lines.values()` yields a different order in (almost) every process and even between two
+/// evaluations in one run. That order used to decide the seed segment of the contour walk below and
+/// therefore the **first vertex of the emitted polygon**: the same sketch produced the same triangle
+/// rotated by 0, 1 or 2 corners. The rotation is geometrically invisible but shifts every downstream
+/// vertex index, which changes the BSP cut order and the ear-clip anchors inside the kernel, and that
+/// is enough to make a fillet accept or reject its last bevel — a 3.0 % vs 3.6 % volume removal from
+/// one run to the next (DEBUG-S9).
+///
+/// Ascending id is the declaration order of the sketch (the solver hands ids out in source order), so
+/// this both removes the degree of freedom and keeps the contour anchored where the user wrote it.
+fn sorted_ids(table: &HashMap<String, usize>) -> Vec<usize> {
+    let mut ids: Vec<usize> = table.values().copied().collect();
+    ids.sort_unstable();
+    ids
+}
+
 fn insert_unique(map: &mut HashMap<String, usize>, name: &str, id: usize, what: &str) -> Result<(), String> {
     if map.insert(name.to_string(), id).is_some() {
         return Err(format!("duplicate {what} name '{name}' inside one sketch"));
@@ -925,8 +944,8 @@ fn extract_profile(name: &str, solver: &PlanarSketchSolver, names: &EntityNames)
     let mut open_chain_count = 0usize;
 
     // ---- circles: standalone exact loops ------------------------------------------------
-    for id in names.circles.values() {
-        let circle = &solver.circles[*id];
+    for id in sorted_ids(&names.circles) {
+        let circle = &solver.circles[id];
         if circle.construction {
             continue;
         }
@@ -939,8 +958,8 @@ fn extract_profile(name: &str, solver: &PlanarSketchSolver, names: &EntityNames)
 
     // ---- arcs: a full turn is an exact circle, anything else joins the chaining pool -----
     let mut segments: Vec<Segment> = Vec::new();
-    for id in names.arcs.values() {
-        let arc = &solver.arcs[*id];
+    for id in sorted_ids(&names.arcs) {
+        let arc = &solver.arcs[id];
         if arc.construction {
             continue;
         }
@@ -968,8 +987,8 @@ fn extract_profile(name: &str, solver: &PlanarSketchSolver, names: &EntityNames)
     }
 
     // ---- lines --------------------------------------------------------------------------
-    for id in names.lines.values() {
-        let line = &solver.lines[*id];
+    for id in sorted_ids(&names.lines) {
+        let line = &solver.lines[id];
         if line.construction {
             continue;
         }

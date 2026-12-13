@@ -1,0 +1,101 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\debug-s9\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\debug-s9\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\debug-s9\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\debug-s9\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\debug-s9\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.59s
+     Running tests\tmp_probe_s9.rs (G:/newcad/target/wt/debug-s9\debug\deps\tmp_probe_s9-1dea4d5b499b66c8.exe)
+
+running 1 test
+PROBE order=[1, 9, 2, 4, 7, 8, 3, 5, 6] base_vol=12000.000000
+PROBE after_edge=1 cur_vol=11953.962802 cutter_vol=240.645768
+PROBE after_edge=9 cur_vol=11907.925605 cutter_vol=240.645768
+PROBE after_edge=2 cur_vol=11867.843423 cutter_vol=217.493959
+PROBE after_edge=4 cur_vol=11829.103032 cutter_vol=217.493959
+PROBE after_edge=7 cur_vol=11789.020850 cutter_vol=217.493959
+PROBE after_edge=8 cur_vol=11750.280459 cutter_vol=217.493959
+PROBE after_edge=3 cur_vol=11680.903072 cutter_vol=208.945931
+PROBE after_edge=5 cur_vol=11611.525684 cutter_vol=208.945931
+PROBE after_edge=6 cur_vol=11565.074348 cutter_vol=172.639800
+iter=0 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+PROBE order=[2, 8, 1, 4, 7, 9, 3, 5, 6] base_vol=12000.000000
+PROBE after_edge=2 cur_vol=11953.962802 cutter_vol=240.645768
+PROBE after_edge=8 cur_vol=11907.925605 cutter_vol=240.645768
+PROBE after_edge=1 cur_vol=11867.843423 cutter_vol=217.493959
+PROBE after_edge=4 cur_vol=11829.103032 cutter_vol=217.493959
+PROBE after_edge=7 cur_vol=11789.020850 cutter_vol=217.493959
+PROBE after_edge=9 cur_vol=11750.280459 cutter_vol=217.493959
+PROBE after_edge=3 cur_vol=11680.903072 cutter_vol=208.945931
+PROBE after_edge=5 cur_vol=11634.451736 cutter_vol=172.639800
+PROBE after_edge=6 cur_vol=11565.074348 cutter_vol=208.945931
+iter=1 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+PROBE order=[1, 9, 2, 4, 7, 8, 3, 5, 6] base_vol=12000.000000
+PROBE after_edge=1 cur_vol=11953.962802 cutter_vol=240.645768
+PROBE after_edge=9 cur_vol=11907.925605 cutter_vol=240.645768
+PROBE after_edge=2 cur_vol=11867.843423 cutter_vol=217.493959
+PROBE after_edge=4 cur_vol=11829.103032 cutter_vol=217.493959
+PROBE after_edge=7 cur_vol=11789.020850 cutter_vol=217.493959
+PROBE after_edge=8 cur_vol=11750.280459 cutter_vol=217.493959
+PROBE after_edge=3 cur_vol=11680.903072 cutter_vol=208.945931
+PROBE after_edge=5 cur_vol=11611.525684 cutter_vol=208.945931
+PROBE after_edge=6 cur_vol=11565.074348 cutter_vol=172.639800
+iter=2 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+PROBE order=[1, 9, 2, 4, 7, 8, 3, 5, 6] base_vol=12000.000000
+PROBE after_edge=1 cur_vol=11953.962802 cutter_vol=240.645768
+PROBE after_edge=9 cur_vol=11907.925605 cutter_vol=240.645768
+PROBE after_edge=2 cur_vol=11867.843423 cutter_vol=217.493959
+PROBE after_edge=4 cur_vol=11829.103032 cutter_vol=217.493959
+PROBE after_edge=7 cur_vol=11789.020850 cutter_vol=217.493959
+PROBE after_edge=8 cur_vol=11750.280459 cutter_vol=217.493959
+PROBE after_edge=3 cur_vol=11680.903072 cutter_vol=208.945931
+PROBE after_edge=5 cur_vol=11611.525684 cutter_vol=208.945931
+PROBE after_edge=6 cur_vol=11565.074348 cutter_vol=172.639800
+iter=3 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+PROBE order=[2, 8, 1, 4, 7, 9, 3, 5, 6] base_vol=12000.000000
+PROBE after_edge=2 cur_vol=11953.962802 cutter_vol=240.645768
+PROBE after_edge=8 cur_vol=11907.925605 cutter_vol=240.645768
+PROBE after_edge=1 cur_vol=11867.843423 cutter_vol=217.493959
+PROBE after_edge=4 cur_vol=11829.103032 cutter_vol=217.493959
+PROBE after_edge=7 cur_vol=11789.020850 cutter_vol=217.493959
+PROBE after_edge=9 cur_vol=11750.280459 cutter_vol=217.493959
+PROBE after_edge=3 cur_vol=11680.903072 cutter_vol=208.945931
+PROBE after_edge=5 cur_vol=11634.451736 cutter_vol=172.639800
+PROBE after_edge=6 cur_vol=11565.074348 cutter_vol=208.945931
+iter=4 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+PROBE order=[1, 9, 2, 4, 7, 8, 3, 5, 6] base_vol=12000.000000
+PROBE after_edge=1 cur_vol=11953.962802 cutter_vol=240.645768
+PROBE after_edge=9 cur_vol=11907.925605 cutter_vol=240.645768
+PROBE after_edge=2 cur_vol=11867.843423 cutter_vol=217.493959
+PROBE after_edge=4 cur_vol=11829.103032 cutter_vol=217.493959
+PROBE after_edge=7 cur_vol=11789.020850 cutter_vol=217.493959
+PROBE after_edge=8 cur_vol=11750.280459 cutter_vol=217.493959
+PROBE after_edge=3 cur_vol=11680.903072 cutter_vol=208.945931
+PROBE after_edge=5 cur_vol=11611.525684 cutter_vol=208.945931
+PROBE after_edge=6 cur_vol=11565.074348 cutter_vol=172.639800
+iter=5 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+PROBE order=[2, 8, 1, 4, 7, 9, 3, 5, 6] base_vol=12000.000000
+PROBE after_edge=2 cur_vol=11953.962802 cutter_vol=240.645768
+PROBE after_edge=8 cur_vol=11907.925605 cutter_vol=240.645768
+PROBE after_edge=1 cur_vol=11867.843423 cutter_vol=217.493959
+PROBE after_edge=4 cur_vol=11829.103032 cutter_vol=217.493959
+PROBE after_edge=7 cur_vol=11789.020850 cutter_vol=217.493959
+PROBE after_edge=9 cur_vol=11750.280459 cutter_vol=217.493959
+PROBE after_edge=3 cur_vol=11680.903072 cutter_vol=208.945931
+PROBE after_edge=5 cur_vol=11634.451736 cutter_vol=172.639800
+PROBE after_edge=6 cur_vol=11565.074348 cutter_vol=208.945931
+iter=6 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+PROBE order=[2, 8, 1, 4, 7, 9, 3, 5, 6] base_vol=12000.000000
+PROBE after_edge=2 cur_vol=11953.962802 cutter_vol=240.645768
+PROBE after_edge=8 cur_vol=11907.925605 cutter_vol=240.645768
+PROBE after_edge=1 cur_vol=11867.843423 cutter_vol=217.493959
+PROBE after_edge=4 cur_vol=11829.103032 cutter_vol=217.493959
+PROBE after_edge=7 cur_vol=11789.020850 cutter_vol=217.493959
+PROBE after_edge=9 cur_vol=11750.280459 cutter_vol=217.493959
+PROBE after_edge=3 cur_vol=11680.903072 cutter_vol=208.945931
+PROBE after_edge=5 cur_vol=11634.451736 cutter_vol=172.639800
+PROBE after_edge=6 cur_vol=11565.074348 cutter_vol=208.945931
+iter=7 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+test probe_repeat ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+

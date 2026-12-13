@@ -1,0 +1,19 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\debug-s9\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.92s
+     Running tests\tmp_probe_s9.rs (G:/newcad/target/wt/debug-s9\debug\deps\tmp_probe_s9-1dea4d5b499b66c8.exe)
+
+running 1 test
+iter=0 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+iter=1 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=11634.45, 13 faces, 223 verts
+iter=2 supported=true base_vol=12000.000000 before=12000.000000 after=11634.451736 frac=0.03046236
+iter=3 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+iter=4 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+iter=5 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=11634.45, 13 faces, 223 verts
+iter=6 supported=true base_vol=12000.000000 before=12000.000000 after=11634.451736 frac=0.03046236
+iter=7 supported=true base_vol=12000.000000 before=12000.000000 after=11565.074348 frac=0.03624380
+test probe_repeat ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+

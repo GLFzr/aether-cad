@@ -1,0 +1,86 @@
+{
+  "case": "DEBUG-S9",
+  "branch": "task/debug-s9",
+  "base_commit": "ff786b2",
+  "failing_case": "aether-mcp::wp_s9_honesty::legit_polygon_extrusion_fillet_not_flagged",
+  "expectation": {
+    "removed_fraction_center": 0.03046,
+    "tolerance": 0.005
+  },
+  "red": {
+    "how": "the real case, run 12 times against the untouched base, no code change",
+    "runs": 12,
+    "pass": 6,
+    "fail": 6,
+    "observed_values": {
+      "expected": {"volume_after_mm3": 11634.451736, "removed_fraction": 0.03046236, "ninth_bevel": "rejected"},
+      "failure": {"volume_after_mm3": 11565.074348, "removed_fraction": 0.03624380, "ninth_bevel": "accepted"}
+    },
+    "in_process_repeat_before_fix": {
+      "iterations": 16,
+      "distinct_frac": ["0.03046236", "0.03624380"],
+      "counts": {"0.03046236": 8, "0.03624380": 8}
+    },
+    "evidence": ["raw/red_baseline_runs.log", "raw/probe_order16.log", "raw/probe_repeat.log", "raw/probe_steps.log"]
+  },
+  "root_cause": {
+    "file": "crates/aether-lang/src/sketch.rs",
+    "line_at_base": 971,
+    "text_at_base": "for id in names.lines.values()",
+    "also": [
+      {"line_at_base": 928, "text": "for id in names.circles.values()"},
+      {"line_at_base": 942, "text": "for id in names.arcs.values()"}
+    ],
+    "mechanism": [
+      "EntityNames keys its entity tables by name in a HashMap<String, usize>; RandomState reseeds every map instance",
+      "the segment pool order therefore differs per evaluation, including twice inside one process",
+      "the segment pool order picks the seed segment of the contour walk (sketch.rs:1005)",
+      "the seed picks chain[0].start(), i.e. the first vertex of the emitted SketchLoop::Polygon",
+      "a 3-line sketch therefore emits the same triangle rotated by 0, 1 or 2 corners",
+      "the rotation renumbers every downstream vertex (ordered_vertex_hash changes, vertex_hash/face_hash do not)",
+      "edge ids, the classify_bevel_edges order and the BSP intermediates all follow that numbering",
+      "with one numbering the 9th bevel of the edges(convex) fillet survives is_watertight (11565.074348), with another it does not (11634.451736)"
+    ],
+    "measured_base_solid_orders": [
+      {"ordered_vertex_hash": "c45ae79449deb2c1", "start": "20.000/30.000/0.000", "bevel_order": [4, 7, 1, 2, 8, 9, 3, 5, 6], "removed_fraction": 0.03046236},
+      {"ordered_vertex_hash": "5d2824e42aaa5735", "start": "0.000/0.000/0.000", "bevel_order": [2, 8, 1, 4, 7, 9, 3, 5, 6], "removed_fraction": 0.03624380},
+      {"ordered_vertex_hash": "c9265df948e8df11", "start": "40.000/0.000/0.000", "bevel_order": [1, 9, 2, 4, 7, 8, 3, 5, 6], "removed_fraction": 0.03624380}
+    ],
+    "ruled_out": [
+      "healing.rs build_bevel_for_edge_ids / is_watertight iterating a HashSet: brep.rs:1082 already sorts its edge keys and classify_bevel_edges only probes its HashSet",
+      "the bevel order itself: the order moves as a consequence of the vertex renumbering, not as a cause"
+    ]
+  },
+  "fix": {
+    "files": ["crates/aether-lang/src/sketch.rs"],
+    "public_api_changed": false,
+    "change": [
+      "added fn sorted_ids(table: &HashMap<String, usize>) -> Vec<usize> (ascending solver id == declaration order)",
+      "extract_profile iterates sorted_ids(&names.circles), sorted_ids(&names.arcs), sorted_ids(&names.lines)"
+    ],
+    "rejected_shortcuts": ["retry until green", "fixed hash seed", "loosened is_watertight", "skip the offending bevel"]
+  },
+  "green": {
+    "in_process_repeat_after_fix": {"iterations": 16, "distinct_frac": ["0.03046236"], "counts": {"0.03046236": 16}},
+    "two_processes": {
+      "procA": "before=12000.000000 after=11634.451736 frac=0.03046236",
+      "procB": "before=12000.000000 after=11634.451736 frac=0.03046236"
+    },
+    "real_case_twelve_runs": {"runs": 12, "pass": 12, "fail": 0},
+    "evidence": ["raw/probe_fix16.log", "raw/two_process_frac.log", "raw/green_fixed_runs.log"]
+  },
+  "suites": {
+    "1_wp_s9_honesty": {"command": "cargo test -j 1 -p aether-mcp --no-default-features --test wp_s9_honesty", "binaries": 1, "passed": 9, "failed": 0},
+    "2_mcp_crate": {"command": "cargo test -j 1 -p aether-mcp --no-default-features", "binaries": 11, "passed": 79, "failed": 0},
+    "3_workspace_nodefault": {"command": "cargo test -j 1 --workspace --no-default-features", "binaries": 163, "passed": 842, "failed": 0},
+    "4_workspace_default": {"command": "cargo test -j 1 --workspace", "binaries": 163, "passed": 1066, "failed": 0},
+    "verbatim_lines": "raw/all_test_result_lines.log"
+  },
+  "regression_test_added": "crates/aether-mcp/tests/wp_s9_determinism.rs",
+  "attribution": {
+    "introduced_by": {"commit": "20e84ca", "subject": "fix(wp-20.2): sketch language honesty, full AST spans and pure-Rust solve_sketch_json", "wave": "Wave 2 (WP-20.2)"},
+    "failing_test_added_by": {"commit": "4aad691", "subject": "fix(mcp): geometric fillet request verification replaces bbox-only audit error (WP-S9 P1 review)"},
+    "wave_3_commits_adding_map_instances": ["22fcb5b feat(wp-20.3): lossless rewriter v2 and .aether DSL v2", "656898f fix(WP-18.3b): cavity flag from shell ownership; STEP import no longer refuses valid bodies"],
+    "conclusion": "the determinism defect existed from Wave 2 on; Wave 3 only moved the condition under which it shows — at the stock base the case is a coin flip (6 pass / 6 fail), which no Wave-3 change can be blamed for"
+  }
+}
