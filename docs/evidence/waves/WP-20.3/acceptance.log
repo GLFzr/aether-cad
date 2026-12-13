@@ -1,0 +1,39 @@
+warning: value assigned to `taken` is never read
+   --> crates\aether-lang\src\parser.rs:792:17
+    |
+792 |                 taken = true;
+    |                 ^^^^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `macro_decl_by_name` is never used
+    --> crates\aether-lang\src\parser.rs:1005:8
+     |
+ 145 | impl<'a> Parser<'a> {
+     | ------------------- method in this implementation
+...
+1005 |     fn macro_decl_by_name(&self, name: &str) -> Result<FeatureMacroDecl, CompilerDiagnostic> {
+     |        ^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-lang` (lib) generated 2 warnings
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.78s
+     Running tests\wp203_acceptance.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp203_acceptance-3e08bc7fe2340b39.exe)
+
+running 10 tests
+test ast_rewriter_delete_suppress_reorder_roundtrip ... ok
+test control_flow_on_a_param_is_refused_instead_of_folded ... ok
+test deleting_a_referenced_pipeline_lists_its_referencers ... ok
+test deleting_the_base_step_lists_the_downstream_consumers ... ok
+test dsl_v2_fn_for_if_import_and_cache_hits ... ok
+test macro_expanded_steps_are_not_structurally_editable ... ok
+test suppressing_the_base_step_is_refused ... ok
+test unknown_math_function_is_refused_with_the_supported_list ... ok
+test upsert_feature_args_replaces_adds_and_keeps_every_other_byte ... ok
+test upsert_sketch_block_replaces_and_appends_losslessly ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+

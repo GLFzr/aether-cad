@@ -1,0 +1,251 @@
+    Checking aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-lang)
+error[E0432]: unresolved import `aether_lang::parser::parse_aether_module_in_file`
+  --> crates\aether-lang\tests\wp203_acceptance.rs:21:48
+   |
+21 | use aether_lang::parser::{parse_aether_module, parse_aether_module_in_file};
+   |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^ no `parse_aether_module_in_file` in `parser`
+   |
+help: a similar name exists in the module
+   |
+21 - use aether_lang::parser::{parse_aether_module, parse_aether_module_in_file};
+21 + use aether_lang::parser::{parse_aether_module, parse_aether_module};
+   |
+
+error[E0599]: no associated function or constant named `delete_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:104:23
+    |
+104 |     let deleted = Rw::delete_feature_step(source, &module, 2).expect("deleting a leaf step must succeed");
+    |                       ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `suppress_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:148:38
+    |
+148 |     let deleted_by_suppression = Rw::suppress_feature_step(source, &module, 2).expect("suppress the same step");
+    |                                      ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+    |
+help: there is an associated function `append_feature_pipe` with a similar name
+   --> crates\aether-lang\src\rewriter.rs:103:5
+    |
+103 | /     pub fn append_feature_pipe(
+104 | |         src: &str,
+105 | |         module: &ModuleAst,
+106 | |         feature_var_name: &str,
+107 | |         pipe_snippet: &str,
+108 | |     ) -> Result<String, String> {
+    | |_______________________________^
+
+error[E0599]: no associated function or constant named `suppress_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:160:26
+    |
+160 |     let suppressed = Rw::suppress_feature_step(source, &module, 3).expect("suppressing a non-base step must succeed");
+    |                          ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+    |
+help: there is an associated function `append_feature_pipe` with a similar name
+   --> crates\aether-lang\src\rewriter.rs:103:5
+    |
+103 | /     pub fn append_feature_pipe(
+104 | |         src: &str,
+105 | |         module: &ModuleAst,
+106 | |         feature_var_name: &str,
+107 | |         pipe_snippet: &str,
+108 | |     ) -> Result<String, String> {
+    | |_______________________________^
+
+error[E0609]: no field `suppressed` on type `PipelineCall`
+   --> crates\aether-lang\tests\wp203_acceptance.rs:169:45
+    |
+169 |     assert!(steps(&suppressed_module, 0)[3].suppressed);
+    |                                             ^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `op_name`, `args`, `span`
+
+error[E0599]: no associated function or constant named `unsuppress_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:188:24
+    |
+188 |     let restored = Rw::unsuppress_feature_step(&suppressed, &suppressed_module, 3).expect("unsuppress must succeed");
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `reorder_feature_steps` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:197:25
+    |
+197 |     let reordered = Rw::reorder_feature_steps(source, &module, "plate", &[0, 2, 1, 3]).expect("reorder must succeed");
+    |                         ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `delete_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:269:19
+    |
+269 |     let one = Rw::delete_feature_step(source, &module, 2).expect("delete");
+    |                   ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `suppress_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:271:19
+    |
+271 |     let two = Rw::suppress_feature_step(&one, &one_module, 2).expect("suppress the fillet");
+    |                   ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+    |
+help: there is an associated function `append_feature_pipe` with a similar name
+   --> crates\aether-lang\src\rewriter.rs:103:5
+    |
+103 | /     pub fn append_feature_pipe(
+104 | |         src: &str,
+105 | |         module: &ModuleAst,
+106 | |         feature_var_name: &str,
+107 | |         pipe_snippet: &str,
+108 | |     ) -> Result<String, String> {
+    | |_______________________________^
+
+error[E0599]: no associated function or constant named `unsuppress_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:273:21
+    |
+273 |     let three = Rw::unsuppress_feature_step(&two, &two_module, 2).expect("unsuppress it again");
+    |                     ^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `upsert_feature_args` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:281:20
+    |
+281 |     let four = Rw::upsert_feature_args(&one, &one_module, 2, &[("radius", radius.as_str())]).expect("upsert");
+    |                    ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0609]: no field `imports` on type `ModuleAst`
+   --> crates\aether-lang\tests\wp203_acceptance.rs:330:23
+    |
+330 |     assert_eq!(module.imports.len(), 1, "the import must be recorded");
+    |                       ^^^^^^^ unknown field
+    |
+    = note: available fields are: `params`, `sketches`, `surfaces`, `features`, `pmi_tags` ... and 2 others
+
+error[E0609]: no field `macros` on type `ModuleAst`
+   --> crates\aether-lang\tests\wp203_acceptance.rs:332:16
+    |
+332 |         module.macros.iter().any(|m| m.name == "pad"),
+    |                ^^^^^^ unknown field
+    |
+    = note: available fields are: `params`, `sketches`, `surfaces`, `features`, `pmi_tags` ... and 2 others
+
+error[E0609]: no field `macros` on type `ModuleAst`
+   --> crates\aether-lang\tests\wp203_acceptance.rs:334:16
+    |
+334 |         module.macros.iter().map(|m| m.name.clone()).collect::<Vec<_>>()
+    |                ^^^^^^ unknown field
+    |
+    = note: available fields are: `params`, `sketches`, `surfaces`, `features`, `pmi_tags` ... and 2 others
+
+error[E0609]: no field `scalars` on type `ModuleAst`
+   --> crates\aether-lang\tests\wp203_acceptance.rs:341:23
+    |
+341 |     assert_eq!(module.scalars.len(), 3, "half, root and flag are scalar bindings");
+    |                       ^^^^^^^ unknown field
+    |
+    = note: available fields are: `params`, `sketches`, `surfaces`, `features`, `pmi_tags` ... and 2 others
+
+error[E0609]: no field `macro_origin` on type `PipelineCall`
+   --> crates\aether-lang\tests\wp203_acceptance.rs:343:37
+    |
+343 |         module.features[0].steps[0].macro_origin.is_some(),
+    |                                     ^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `op_name`, `args`, `span`
+
+error[E0599]: no associated function or constant named `delete_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:415:21
+    |
+415 |     let error = Rw::delete_feature_step(WORKSHOP, &module, 0).expect_err("the base step of a chain cannot be deleted");
+    |                     ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `delete_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:435:21
+    |
+435 |     let error = Rw::delete_feature_step(source, &module, 0)
+    |                     ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `delete_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:444:23
+    |
+444 |     let deleted = Rw::delete_feature_step(source, &module, 1).expect("deleting a leaf step must succeed");
+    |                       ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `suppress_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:466:21
+    |
+466 |     let error = Rw::suppress_feature_step(ok, &module, 0).expect_err("suppressing the base must fail");
+    |                     ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+    |
+help: there is an associated function `append_feature_pipe` with a similar name
+   --> crates\aether-lang\src\rewriter.rs:103:5
+    |
+103 | /     pub fn append_feature_pipe(
+104 | |         src: &str,
+105 | |         module: &ModuleAst,
+106 | |         feature_var_name: &str,
+107 | |         pipe_snippet: &str,
+108 | |     ) -> Result<String, String> {
+    | |_______________________________^
+
+error[E0599]: no associated function or constant named `suppress_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:482:21
+    |
+482 |     let error = Rw::suppress_feature_step(source, &module, 0).expect_err("an expanded step cannot be edited");
+    |                     ^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+    |
+help: there is an associated function `append_feature_pipe` with a similar name
+   --> crates\aether-lang\src\rewriter.rs:103:5
+    |
+103 | /     pub fn append_feature_pipe(
+104 | |         src: &str,
+105 | |         module: &ModuleAst,
+106 | |         feature_var_name: &str,
+107 | |         pipe_snippet: &str,
+108 | |     ) -> Result<String, String> {
+    | |_______________________________^
+
+error[E0599]: no associated function or constant named `delete_feature_step` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:491:13
+    |
+491 |         Rw::delete_feature_step(forked, &forked_module, 0).expect_err("a `for`-generated pipeline cannot be deleted");
+    |             ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `upsert_feature_args` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:506:24
+    |
+506 |     let replaced = Rw::upsert_feature_args(source, &module, 1, &[("diameter", "6.5mm")])
+    |                        ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `upsert_feature_args` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:522:21
+    |
+522 |     let added = Rw::upsert_feature_args(&replaced, &parse(&replaced), 1, &[("through", "1.0")])
+    |                     ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `upsert_feature_args` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:530:23
+    |
+530 |     let created = Rw::upsert_feature_args(source, &module, 0, &[("draft", "2.0deg")])
+    |                       ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `upsert_feature_args` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:540:25
+    |
+540 |     let with_args = Rw::upsert_feature_args(bare, &bare_module, 0, &[("width", "20.0mm")])
+    |                         ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `upsert_sketch_block` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:572:24
+    |
+572 |     let replaced = Rw::upsert_sketch_block(source, &module, "plate", new_block).expect("replacing a sketch");
+    |                        ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `upsert_sketch_block` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:587:24
+    |
+587 |     let appended = Rw::upsert_sketch_block(
+    |                        ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+error[E0599]: no associated function or constant named `upsert_sketch_block` found for struct `BidirectionalAstRewriter` in the current scope
+   --> crates\aether-lang\tests\wp203_acceptance.rs:601:21
+    |
+601 |     let wrong = Rw::upsert_sketch_block(source, &module, "plate", "sketch other { }");
+    |                     ^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `BidirectionalAstRewriter`
+
+Some errors have detailed explanations: E0432, E0599, E0609.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-lang` (test "wp203_acceptance") due to 29 previous errors

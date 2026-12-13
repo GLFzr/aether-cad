@@ -7,17 +7,25 @@ pub enum TokenKind {
     Number { value: f64, unit: PhysicalUnit },
     Tolerance { value: f64, unit: PhysicalUnit },
     At,
-    Pipe,     // |>
-    Arrow,    // ->
-    Plus,     // +
-    Minus,    // -
-    Star,     // *
-    Slash,    // /
-    Eq,       // =
-    Tilde,    // ~
-    AndAnd,   // &&
-    OrOr,     // ||
-    Bang,     // !
+    Pipe,   // |>
+    Arrow,  // ->
+    Plus,   // +
+    Minus,  // -
+    Star,   // *
+    Slash,  // /
+    Eq,     // =
+    Tilde,  // ~
+    AndAnd, // &&
+    OrOr,   // ||
+    Bang,   // !
+    // WP-20.3: comparison operators for the `if` condition. They are new tokens, so no existing
+    // `.aether` source is affected: `<`, `>`, `==` and `!=` were lexical errors before.
+    Lt,       // <
+    Gt,       // >
+    Le,       // <=
+    Ge,       // >=
+    EqEq,     // ==
+    Ne,       // !=
     Comma,    // ,
     Semi,     // ;
     Colon,    // :
@@ -206,6 +214,10 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             Some(b"->") => Some(TokenKind::Arrow),
             Some(b"&&") => Some(TokenKind::AndAnd),
             Some(b"||") => Some(TokenKind::OrOr),
+            Some(b"<=") => Some(TokenKind::Le),
+            Some(b">=") => Some(TokenKind::Ge),
+            Some(b"==") => Some(TokenKind::EqEq),
+            Some(b"!=") => Some(TokenKind::Ne),
             _ => None,
         };
         if let Some(kind) = two_kind {
@@ -235,6 +247,8 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             b'=' => TokenKind::Eq,
             b'~' => TokenKind::Tilde,
             b'!' => TokenKind::Bang,
+            b'<' => TokenKind::Lt,
+            b'>' => TokenKind::Gt,
             b',' => TokenKind::Comma,
             b';' => TokenKind::Semi,
             b':' => TokenKind::Colon,

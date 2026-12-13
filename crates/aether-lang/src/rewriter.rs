@@ -1,15 +1,28 @@
 use aether_contracts::{ParamMutabilityKind, PhysicalUnit};
+use aether_math::units::Quantity;
 use std::collections::HashMap;
 
-use crate::ast::{Expr, ModuleAst};
+use crate::ast::{Expr, FeaturePipeline, ModuleAst, ParamDecl, PartSourceDecl, PipelineCall};
 use crate::evaluator::eval_expr_scalar;
+use crate::parser::parse_aether_module;
 
 /// Three-level lossless bidirectional AST rewriter preserving all comments and parametric formulas.
+///
+/// Every operation in this type is a **byte-splice**: it replaces exactly one source range and
+/// copies every other byte through untouched. That is the whole losslessness contract — comments,
+/// blank lines, indentation, trailing whitespace and line endings outside the spliced range are
+/// byte-identical afterwards, and each operation re-parses its own output before returning it so a
+/// rewrite can never hand back source that does not compile.
 pub struct BidirectionalAstRewriter;
 
 impl BidirectionalAstRewriter {
     /// Rewrite a named argument of a specific feature step (`step_index`) to `new_value_mm_or_deg`
     /// using the 3-level mutability strategy (`DirectLiteral`, `SingleParamRef`, `CompoundExpression`).
+    ///
+    /// `new_value_mm_or_deg` is in **millimetres for lengths and degrees for angles** (the unit the
+    /// GUI / CLI / `POST /api/edit` surface speaks). It is converted into whatever unit the
+    /// argument is actually written in before it is formatted, so editing a `2.0in` argument to
+    /// `25.4` writes `1.000in` and not `25.400in`.
     pub fn rewrite_step_argument(
         src: &str,
         module: &ModuleAst,
@@ -17,16 +30,9 @@ impl BidirectionalAstRewriter {
         arg_name: &str,
         new_value: f64,
     ) -> Result<String, String> {
-        let mut flat_steps = Vec::new();
-        for f in &module.features {
-            for s in &f.steps {
-                flat_steps.push(s);
-            }
-        }
-        let call = flat_steps
-            .get(step_index)
-            .ok_or_else(|| format!("Step index {} out of range", step_index))?;
-        let arg = call
+        let located = locate_step(module, step_index)?;
+        let arg = located
+            .call
             .args
             .iter()
             .find(|a| a.name == arg_name)
@@ -34,18 +40,21 @@ impl BidirectionalAstRewriter {
 
         let mut env = HashMap::new();
         for p in &module.params {
-            env.insert(p.name.clone(), p.default_value);
+            // The environment carries **base units** (mm / radians), exactly like the evaluator's
+            // `parameter_env`, so `from_base_units` converts a CompoundExpression's result back into
+            // the unit the argument is written in before the delta is formatted.
+            env.insert(
+                p.name.clone(),
+                Quantity::from_contract_unit(p.default_value, p.unit).value,
+            );
         }
 
         match arg.value.mutability_kind() {
             ParamMutabilityKind::DirectLiteral => {
                 let sp = arg.value.span();
-                let unit_suffix = match &arg.value {
-                    Expr::Number { unit, .. } => unit_suffix_str(*unit),
-                    _ => "mm",
-                };
-                let replacement = format!("{:.3}{}", new_value, unit_suffix);
-                Ok(replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
+                let unit = literal_unit(&arg.value);
+                let replacement = format_literal(to_declared_unit(new_value, unit), unit);
+                finish(src, replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
             }
             ParamMutabilityKind::SingleParamRef => {
                 let ident_name = match &arg.value {
@@ -57,27 +66,35 @@ impl BidirectionalAstRewriter {
                     .iter()
                     .find(|p| &p.name == ident_name)
                     .ok_or_else(|| format!("Parameter '{}' not declared", ident_name))?;
-                let sp = param.literal_span;
-                let clamped = new_value.clamp(param.min, param.max);
-                let replacement = format!("{:.3}{}", clamped, unit_suffix_str(param.unit));
-                Ok(replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
+                rewrite_param_literal(src, param, new_value)
             }
             ParamMutabilityKind::CompoundExpression => {
-                let current_val = eval_expr_scalar(&arg.value, &env)?;
-                let delta = new_value - current_val;
+                let unit = literal_unit(&arg.value);
+                let current_base = eval_expr_scalar(&arg.value, &env)?;
+                // `eval_expr_scalar` answers in base units (mm, radians); the delta is written in the
+                // argument's own unit so `angle = a + b` gets a `deg` delta, not a `rad` one.
+                let current = from_base_units(current_base, unit);
+                let delta = new_value - current;
                 let sp = arg.value.span();
                 let orig_slice = &src[sp.start_byte..sp.end_byte];
+                let magnitude = format_literal(delta.abs(), unit);
                 let replacement = if delta >= 0.0 {
-                    format!("{} + {:.3}mm /* @gui_delta */", orig_slice, delta)
+                    format!("{orig_slice} + {magnitude} /* @gui_delta */")
                 } else {
-                    format!("{} - {:.3}mm /* @gui_delta */", orig_slice, delta.abs())
+                    format!("{orig_slice} - {magnitude} /* @gui_delta */")
                 };
-                Ok(replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
+                finish(src, replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
             }
         }
     }
 
     /// Directly rewrite a top-level `@param` declaration value (for GUI slider dragging).
+    ///
+    /// `new_value` follows the same convention as [`Self::rewrite_step_argument`] (mm / degrees) and
+    /// is converted into the parameter's declared unit. Clamping only happens against a bound the
+    /// model **declared**: a bare `param x = 40mm;` has synthetic `min` / `max` values that `ast.rs`
+    /// documents as UI hints, so an edit to 500 mm is written as 500 mm instead of being silently
+    /// clamped to the synthetic 170 mm.
     pub fn rewrite_param_value(
         src: &str,
         module: &ModuleAst,
@@ -89,14 +106,7 @@ impl BidirectionalAstRewriter {
             .iter()
             .find(|p| p.name == param_name)
             .ok_or_else(|| format!("Parameter '{}' not found", param_name))?;
-        let clamped = new_value.clamp(param.min, param.max);
-        let replacement = format!("{:.3}{}", clamped, unit_suffix_str(param.unit));
-        Ok(replace_byte_span(
-            src,
-            param.literal_span.start_byte,
-            param.literal_span.end_byte,
-            &replacement,
-        ))
+        rewrite_param_literal(src, param, new_value)
     }
 
     /// Append a new pipe stage (e.g. `|> fillet(...)`) right before the terminating `;` of a feature.
@@ -111,13 +121,463 @@ impl BidirectionalAstRewriter {
             .iter()
             .find(|f| f.var_name == feature_var_name)
             .ok_or_else(|| format!("Feature '{}' not found", feature_var_name))?;
+        if feat.derived.is_some() {
+            return Err(derived_refusal(&feat.var_name, feat.derived.as_deref().unwrap_or("")));
+        }
         let pos = feat.semi_span.start_byte;
         let mut out = String::with_capacity(src.len() + pipe_snippet.len() + 8);
         out.push_str(&src[..pos]);
         out.push_str("\n    ");
         out.push_str(pipe_snippet.trim());
         out.push_str(&src[pos..]);
+        finish(src, out)
+    }
+
+    // =======================================================================
+    // WP-20.3: lossless structural editing
+    // =======================================================================
+
+    /// Delete one pipeline step (`step_index` is a flat index over every pipeline's steps, the same
+    /// convention [`Self::rewrite_step_argument`] uses).
+    ///
+    /// **Dependency audit.** A step is never deleted when something still depends on it:
+    ///
+    /// * the first step of a multi-step pipeline is the base solid, and every following step of
+    ///   that pipeline consumes it — the error lists them;
+    /// * deleting the only step of a pipeline removes the pipeline, so every statement that
+    ///   references the emitted solid (`base = valve`, `part("H", solid = valve)`) is listed and the
+    ///   edit is refused.
+    ///
+    /// With no dependants the step is spliced out together with the `|>` separator in front of it,
+    /// and the terminating `;` / rest of the statement is copied through byte-for-byte.
+    pub fn delete_feature_step(src: &str, module: &ModuleAst, step_index: usize) -> Result<String, String> {
+        let located = locate_step(module, step_index)?;
+        ensure_editable_step(&located)?;
+        let steps = &located.pipeline.steps;
+        if located.local_index == 0 {
+            if steps.len() > 1 {
+                let dependants: Vec<String> = steps
+                    .iter()
+                    .enumerate()
+                    .skip(1)
+                    .map(|(index, step)| format!("step {index} '{}'", step.op_name))
+                    .collect();
+                return Err(format!(
+                    "cannot delete step {step_index} of pipeline '{}': it is the base solid of the chain \
+                     and {} downstream step(s) consume it — {}. Delete the pipeline instead, or reorder \
+                     the chain so another step starts it",
+                    located.pipeline.var_name,
+                    dependants.len(),
+                    dependants.join(", ")
+                ));
+            }
+            let referrers = collect_referrers(module, located.feature_index, &located.pipeline.var_name);
+            if !referrers.is_empty() {
+                return Err(format!(
+                    "cannot delete pipeline '{}': deleting its only step would remove the solid that {} \
+                     statement(s) still reference — {}",
+                    located.pipeline.var_name,
+                    referrers.len(),
+                    referrers.join("; ")
+                ));
+            }
+            let (start, end) = full_line_span(src, located.pipeline.span.start_byte, located.pipeline.span.end_byte);
+            return finish(src, replace_byte_span(src, start, end, ""));
+        }
+        // Splice from the end of the previous step (which also removes its `|>` separator) to the
+        // end of this step. The `;` that terminates the statement stays exactly where it was.
+        //
+        // Comments win over cosmetics: if the bytes between the previous step and this one carry a
+        // trailing comment (`|> drill(…)   // bore`), the deletion starts at the beginning of this
+        // step's own line instead, so the comment keeps its line and survives byte-for-byte.
+        let after_previous = steps[located.local_index - 1].span.end_byte;
+        let step_start = located.call.span.start_byte;
+        let gap = &src[after_previous..step_start];
+        let line_start = line_start_of(src, step_start);
+        let separator = &src[line_start..step_start];
+        let separator_is_bare = separator.trim() == "|>";
+        let start = if separator_is_bare && (gap.contains("//") || gap.contains("/*")) {
+            line_start
+        } else {
+            after_previous
+        };
+        let end = located.call.span.end_byte;
+        finish(src, replace_byte_span(src, start, end, ""))
+    }
+
+    /// Keep a step in the source but skip it at evaluation time — `|> ~fillet(…)`.
+    ///
+    /// The `~` is inserted immediately before the operator name, so the step's text, indentation,
+    /// comments and the `|>` separator are all untouched and [`Self::unsuppress_feature_step`]
+    /// restores the original bytes exactly.
+    pub fn suppress_feature_step(src: &str, module: &ModuleAst, step_index: usize) -> Result<String, String> {
+        let located = locate_step(module, step_index)?;
+        ensure_editable_step(&located)?;
+        if located.local_index == 0 {
+            return Err(format!(
+                "cannot suppress step {step_index} of pipeline '{}': it is the base solid of the chain, \
+                 so the following steps would have nothing to operate on",
+                located.pipeline.var_name
+            ));
+        }
+        if located.call.suppressed {
+            return Err(format!(
+                "step {step_index} ('{}') is already suppressed",
+                located.call.op_name
+            ));
+        }
+        finish(
+            src,
+            replace_byte_span(src, located.call.span.start_byte, located.call.span.start_byte, "~"),
+        )
+    }
+
+    /// Remove the `~` written by [`Self::suppress_feature_step`], restoring the step byte-for-byte.
+    pub fn unsuppress_feature_step(src: &str, module: &ModuleAst, step_index: usize) -> Result<String, String> {
+        let located = locate_step(module, step_index)?;
+        ensure_editable_step(&located)?;
+        if !located.call.suppressed {
+            return Err(format!(
+                "step {step_index} ('{}') is not suppressed",
+                located.call.op_name
+            ));
+        }
+        let floor = if located.local_index == 0 {
+            located.pipeline.span.start_byte
+        } else {
+            located.pipeline.steps[located.local_index - 1].span.end_byte
+        };
+        let gap = &src[floor..located.call.span.start_byte];
+        let Some(offset) = gap.rfind('~') else {
+            return Err(format!(
+                "step {step_index} ('{}') is marked suppressed but no `~` precedes it in the source",
+                located.call.op_name
+            ));
+        };
+        let position = floor + offset;
+        finish(src, replace_byte_span(src, position, position + 1, ""))
+    }
+
+    /// Reorder the steps of one pipeline.
+    ///
+    /// `order[k]` is the original index of the step that must end up in slot `k`; it must be a
+    /// permutation of `0..steps.len()` and `order[0]` must be `0`, because the first step is the
+    /// source solid of the chain. Steps move, **separators stay**: the `|>` and the indentation in
+    /// front of slot `k` are the bytes that were there before, so reordering never reflows the file.
+    /// Each moved step's text is copied verbatim, so after a re-parse every step's `span` addresses
+    /// exactly its own text again.
+    pub fn reorder_feature_steps(
+        src: &str,
+        module: &ModuleAst,
+        var_name: &str,
+        order: &[usize],
+    ) -> Result<String, String> {
+        let feature_index = module
+            .features
+            .iter()
+            .position(|f| f.var_name == var_name)
+            .ok_or_else(|| format!("Feature '{}' not found", var_name))?;
+        let pipeline = &module.features[feature_index];
+        if let Some(origin) = &pipeline.derived {
+            return Err(derived_refusal(var_name, origin));
+        }
+        let count = pipeline.steps.len();
+        if order.len() != count {
+            return Err(format!(
+                "pipeline '{}' has {count} step(s); the reorder order must list all of them, got {}",
+                var_name,
+                order.len()
+            ));
+        }
+        let mut seen = vec![false; count];
+        for &index in order {
+            if index >= count {
+                return Err(format!("step index {index} is out of range for pipeline '{var_name}'"));
+            }
+            if seen[index] {
+                return Err(format!("step index {index} appears twice in the reorder order"));
+            }
+            seen[index] = true;
+        }
+        if count > 1 && order[0] != 0 {
+            return Err(format!(
+                "the order for pipeline '{var_name}' must keep step 0 ('{}') first: it is the base solid",
+                pipeline.steps[0].op_name
+            ));
+        }
+        for (index, step) in pipeline.steps.iter().enumerate() {
+            if step.macro_origin.is_some() {
+                return Err(format!(
+                    "step {index} of pipeline '{var_name}' was produced by {}, so it has no source text of \
+                     its own to move; edit the macro definition or the call site instead",
+                    step.macro_origin.as_deref().unwrap_or("a macro")
+                ));
+            }
+        }
+
+        let texts: Vec<&str> = pipeline
+            .steps
+            .iter()
+            .map(|step| &src[step.span.start_byte..step.span.end_byte])
+            .collect();
+        let mut out = String::with_capacity(src.len());
+        out.push_str(&src[..pipeline.steps[0].span.start_byte]);
+        for (slot, &source_index) in order.iter().enumerate() {
+            if slot > 0 {
+                // The separator in front of this slot is the one that was already there.
+                out.push_str(&src[pipeline.steps[slot - 1].span.end_byte..pipeline.steps[slot].span.start_byte]);
+            }
+            out.push_str(texts[source_index]);
+        }
+        out.push_str(&src[pipeline.steps[count - 1].span.end_byte..]);
+        finish(src, out)
+    }
+
+    /// Insert or replace named arguments on one feature step.
+    ///
+    /// `args` carries raw `.aether` value text (`"42.5mm"`, `"fillet_r * 2"`), so the caller decides
+    /// the expression. An existing argument keeps its position and only its value span is replaced;
+    /// a new argument is appended after the last one (or into a freshly written argument list when
+    /// the step had none). The result is re-parsed and refused if it does not compile.
+    pub fn upsert_feature_args(
+        src: &str,
+        module: &ModuleAst,
+        step_index: usize,
+        args: &[(&str, &str)],
+    ) -> Result<String, String> {
+        let located = locate_step(module, step_index)?;
+        ensure_editable_step(&located)?;
+        if args.is_empty() {
+            return Ok(src.to_string());
+        }
+        let mut edits: Vec<(usize, usize, String)> = Vec::new();
+        let mut appended: Vec<String> = Vec::new();
+        for (name, value_text) in args {
+            if name.trim().is_empty() || value_text.trim().is_empty() {
+                return Err("upsert_feature_args: an argument name and its value text are both required".into());
+            }
+            match located.call.args.iter().find(|a| a.name == *name) {
+                Some(existing) => {
+                    let span = existing.value.span();
+                    edits.push((span.start_byte, span.end_byte, value_text.trim().to_string()));
+                }
+                None => appended.push(format!("{} = {}", name, value_text.trim())),
+            }
+        }
+        if !appended.is_empty() {
+            let joined = appended.join(", ");
+            match located.call.args.last() {
+                Some(last) => edits.push((last.span.end_byte, last.span.end_byte, format!(", {joined}"))),
+                None => edits.push((
+                    located.call.span.start_byte + located.call.op_name.len(),
+                    located.call.span.start_byte + located.call.op_name.len(),
+                    format!("({joined})"),
+                )),
+            }
+        }
+        edits.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+        for pair in edits.windows(2) {
+            // Descending start order: the later edit must start at or after the earlier one ends.
+            if pair[1].1 > pair[0].0 && pair[1].1 != pair[1].0 {
+                return Err("upsert_feature_args: the requested argument edits overlap".into());
+            }
+        }
+        let mut out = src.to_string();
+        for (start, end, text) in edits {
+            out = replace_byte_span(&out, start, end, &text);
+        }
+        finish(src, out)
+    }
+
+    /// Replace (or append) one `sketch <name> { … }` block.
+    ///
+    /// This is the write-back endpoint of the interactive 2D canvas: the canvas owns the whole
+    /// block text and the rewriter only decides *where* it goes. Replacing splices exactly the
+    /// block's span (plus its own whole lines when the declaration sits alone on them), so every
+    /// other line of the file keeps its bytes. Appending a new block only adds bytes at the end of
+    /// the file.
+    pub fn upsert_sketch_block(src: &str, module: &ModuleAst, name: &str, block: &str) -> Result<String, String> {
+        let block = block.trim();
+        let block_decl = parse_aether_module(block)
+            .map_err(|error| format!("upsert_sketch_block: the block text does not compile: {error}"))?;
+        let provided = block_decl.sketches.iter().find(|s| s.name == name).ok_or_else(|| {
+            format!(
+                "upsert_sketch_block: the block text declares no sketch named '{name}' (it declares: {})",
+                if block_decl.sketches.is_empty() {
+                    "(no sketch)".to_string()
+                } else {
+                    block_decl
+                        .sketches
+                        .iter()
+                        .map(|s| s.name.clone())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                }
+            )
+        })?;
+        let expected_items = provided.items.len();
+
+        let out = match module.sketches.iter().find(|s| s.name == name) {
+            Some(existing) => {
+                let (start, end) = span_with_own_lines(src, existing.span.start_byte, existing.span.end_byte);
+                replace_byte_span(src, start, end, &format!("{block}\n"))
+            }
+            None => {
+                let mut out = src.to_string();
+                if !out.ends_with('\n') {
+                    out.push('\n');
+                }
+                out.push('\n');
+                out.push_str(block);
+                out.push('\n');
+                out
+            }
+        };
+        let reparsed = parse_aether_module(&out)
+            .map_err(|error| format!("upsert_sketch_block produced source that does not compile: {error}"))?;
+        let written = reparsed
+            .sketches
+            .iter()
+            .find(|s| s.name == name)
+            .ok_or_else(|| "upsert_sketch_block: the sketch is missing after the rewrite".to_string())?;
+        if written.items.len() != expected_items {
+            return Err(format!(
+                "upsert_sketch_block: the sketch '{}' has {} item(s) after the rewrite but {} were written",
+                name,
+                written.items.len(),
+                expected_items
+            ));
+        }
         Ok(out)
+    }
+}
+
+// ===========================================================================
+// WP-20.3 helpers
+// ===========================================================================
+
+/// One located pipeline step.
+struct LocatedStep<'a> {
+    feature_index: usize,
+    local_index: usize,
+    pipeline: &'a FeaturePipeline,
+    call: &'a PipelineCall,
+}
+
+fn locate_step<'a>(module: &'a ModuleAst, step_index: usize) -> Result<LocatedStep<'a>, String> {
+    let mut flat = 0usize;
+    for (feature_index, pipeline) in module.features.iter().enumerate() {
+        for (local_index, call) in pipeline.steps.iter().enumerate() {
+            if flat == step_index {
+                return Ok(LocatedStep {
+                    feature_index,
+                    local_index,
+                    pipeline,
+                    call,
+                });
+            }
+            flat += 1;
+        }
+    }
+    Err(format!("Step index {} out of range", step_index))
+}
+
+fn derived_refusal(var_name: &str, origin: &str) -> String {
+    format!(
+        "pipeline '{var_name}' was produced by {origin} and has no source text of its own, so it cannot be \
+         edited structurally; edit the macro definition or the `for` body instead"
+    )
+}
+
+fn ensure_editable_step(located: &LocatedStep<'_>) -> Result<(), String> {
+    if let Some(origin) = &located.pipeline.derived {
+        return Err(derived_refusal(&located.pipeline.var_name, origin));
+    }
+    if let Some(origin) = &located.call.macro_origin {
+        return Err(format!(
+            "step '{}' of pipeline '{}' was produced by {origin} and has no source text of its own, so it \
+             cannot be edited structurally; edit the fn definition or the call site instead",
+            located.call.op_name, located.pipeline.var_name
+        ));
+    }
+    Ok(())
+}
+
+/// Every statement that still refers to the solid `name` emits, outside `skip_feature`.
+fn collect_referrers(module: &ModuleAst, skip_feature: usize, name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (feature_index, pipeline) in module.features.iter().enumerate() {
+        if feature_index == skip_feature {
+            continue;
+        }
+        for (step_index, step) in pipeline.steps.iter().enumerate() {
+            for arg in &step.args {
+                if expr_references(&arg.value, name) {
+                    out.push(format!(
+                        "let {} step {} ({}): argument '{}'",
+                        pipeline.var_name, step_index, step.op_name, arg.name
+                    ));
+                }
+            }
+        }
+    }
+    for part in &module.parts {
+        if let PartSourceDecl::Inline { solid } = &part.source {
+            if solid == name {
+                out.push(format!("part({}, solid = {})", part.name, name));
+            }
+        }
+    }
+    out
+}
+
+fn expr_references(expr: &Expr, name: &str) -> bool {
+    match expr {
+        Expr::Ident(ident, _) => ident == name,
+        Expr::Number { .. } | Expr::String(..) | Expr::Selector(..) => false,
+        Expr::VecLit(items, _) => items.iter().any(|item| expr_references(item, name)),
+        Expr::UnaryNeg(inner, _) => expr_references(inner, name),
+        Expr::Binary { left, right, .. } => expr_references(left, name) || expr_references(right, name),
+        Expr::Call { args, .. } => args.iter().any(|arg| expr_references(arg, name)),
+    }
+}
+
+/// Re-parse the rewritten source before handing it back: a rewriter that returns source which does
+/// not compile is worse than one that fails.
+fn finish(_before: &str, after: String) -> Result<String, String> {
+    parse_aether_module(&after)
+        .map_err(|error| format!("the rewrite produced source that does not compile: {error}"))?;
+    Ok(after)
+}
+
+/// Extend `[start, end)` to whole lines when the statement sits alone on them.
+fn full_line_span(src: &str, start: usize, end: usize) -> (usize, usize) {
+    span_with_own_lines(src, start, end)
+}
+
+/// Extend a span to include its own whole lines when nothing else is written on them.
+///
+/// The rewriter must never delete a line that also holds a comment, so the extension only happens
+/// when the bytes between the line start and `start` (and between `end` and the line end) are
+/// whitespace.
+fn span_with_own_lines(src: &str, start: usize, end: usize) -> (usize, usize) {
+    let bytes = src.as_bytes();
+    let line_start = bytes[..start]
+        .iter()
+        .rposition(|b| *b == b'\n')
+        .map(|index| index + 1)
+        .unwrap_or(0);
+    let prefix_blank = src[line_start..start].trim().is_empty();
+    let line_end = bytes[end..]
+        .iter()
+        .position(|b| *b == b'\n')
+        .map(|index| end + index)
+        .unwrap_or(bytes.len());
+    let suffix_blank = src[end..line_end].trim().is_empty();
+    if prefix_blank && suffix_blank {
+        (line_start, (line_end + 1).min(bytes.len()))
+    } else {
+        (start, end)
     }
 }
 
@@ -127,6 +587,15 @@ fn replace_byte_span(src: &str, start: usize, end: usize, replacement: &str) -> 
     out.push_str(replacement);
     out.push_str(&src[end..]);
     out
+}
+
+/// The byte offset of the first character of the line that contains `position`.
+fn line_start_of(src: &str, position: usize) -> usize {
+    src.as_bytes()[..position]
+        .iter()
+        .rposition(|b| *b == b'\n')
+        .map(|index| index + 1)
+        .unwrap_or(0)
 }
 
 fn unit_suffix_str(u: PhysicalUnit) -> &'static str {
@@ -141,6 +610,93 @@ fn unit_suffix_str(u: PhysicalUnit) -> &'static str {
         PhysicalUnit::MegaPascal => "MPa",
         PhysicalUnit::Dimensionless => "",
     }
+}
+
+/// The unit a literal is written in (`-30.0mm` reports `mm`, not the outer negation).
+fn literal_unit(expr: &Expr) -> PhysicalUnit {
+    match expr {
+        Expr::Number { unit, .. } => *unit,
+        Expr::UnaryNeg(inner, _) => literal_unit(inner),
+        Expr::Binary { left, right, .. } => {
+            let left_unit = literal_unit(left);
+            if left_unit == PhysicalUnit::Dimensionless {
+                literal_unit(right)
+            } else {
+                left_unit
+            }
+        }
+        // An identifier or a selector carries no literal unit; millimetres are the DSL's default
+        // linear unit and the one every pre-WP-20.3 call site was written against.
+        _ => PhysicalUnit::Millimeter,
+    }
+}
+
+/// Convert an edit-surface value (mm for lengths, degrees for angles) into `unit`.
+fn to_declared_unit(value: f64, unit: PhysicalUnit) -> f64 {
+    match unit {
+        PhysicalUnit::Millimeter => value,
+        PhysicalUnit::Centimeter => value / 10.0,
+        PhysicalUnit::Meter => value / 1000.0,
+        PhysicalUnit::Inch => value / 25.4,
+        // The edit surface already speaks degrees for angles.
+        PhysicalUnit::Degree => value,
+        PhysicalUnit::Radian => value.to_radians(),
+        PhysicalUnit::Newton | PhysicalUnit::MegaPascal | PhysicalUnit::Dimensionless => value,
+    }
+}
+
+/// Convert an evaluator base-unit value (mm for lengths, radians for angles) into `unit`.
+fn from_base_units(value: f64, unit: PhysicalUnit) -> f64 {
+    match unit {
+        PhysicalUnit::Millimeter => value,
+        PhysicalUnit::Centimeter => value / 10.0,
+        PhysicalUnit::Meter => value / 1000.0,
+        PhysicalUnit::Inch => value / 25.4,
+        PhysicalUnit::Degree => value.to_degrees(),
+        PhysicalUnit::Radian => value,
+        PhysicalUnit::Newton | PhysicalUnit::MegaPascal | PhysicalUnit::Dimensionless => value,
+    }
+}
+
+/// Format a literal in `unit`.
+///
+/// Millimetres keep the historical three decimals (`radius = 2.000mm`, which the MCP self-healing
+/// loop asserts on). Every other unit gets six, because 0.001in is 0.0254 mm — coarse enough to
+/// change a real part.
+fn format_literal(value: f64, unit: PhysicalUnit) -> String {
+    let decimals = if unit == PhysicalUnit::Millimeter { 3 } else { 6 };
+    format!("{:.*}{}", decimals, value, unit_suffix_str(unit))
+}
+
+fn rewrite_param_literal(src: &str, param: &ParamDecl, new_value: f64) -> Result<String, String> {
+    let converted = to_declared_unit(new_value, param.unit);
+    let clamped = clamp_to_declared_bounds(converted, param);
+    let replacement = format_literal(clamped, param.unit);
+    finish(
+        src,
+        replace_byte_span(
+            src,
+            param.literal_span.start_byte,
+            param.literal_span.end_byte,
+            &replacement,
+        ),
+    )
+}
+
+/// Clamp against a bound the model actually declared.
+///
+/// A bare `param x = 40mm;` carries a synthetic `min = 0.1` / `max = 170` that `ast.rs` documents as
+/// UI hints ("Synthetic defaults (from a bare `param x = ...`) are UI hints only and are not enforced
+/// as hard bounds"). Clamping to them silently replaced the value the caller asked for.
+fn clamp_to_declared_bounds(value: f64, param: &ParamDecl) -> f64 {
+    let mut out = value;
+    if param.min_declared {
+        out = out.max(param.min);
+    }
+    if param.max_declared {
+        out = out.min(param.max);
+    }
+    out
 }
 
 #[cfg(test)]
