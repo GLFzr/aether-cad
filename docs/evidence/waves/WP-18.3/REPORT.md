@@ -132,17 +132,29 @@
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点
 
-1. **曲面面积是弦近似，不是精确值**（`not_covered`）：参数平面三角化对平面面**精确**（盒六面 `±1e-6`），
-   但对"带"形曲面（锥/柱壁）是扇形弦近似，实测锥台侧壁 **+4.954%**（`5898.267` vs `5619.852`，已写进断言注释与日志）。
-   测试按 **6%** 公开上界断言并同时打印闭式值，不把它说成精度承诺。彻底修法（单调分解或专用 uv 三角化）
-   建议另开工作包；AAG 下游识别只吃"种类/邻接/凸性"，不吃这个面积。
+1. **曲面面积是弦近似，不是精确值**（`not_covered`；台账号 **`OPEN-AAG-01`**，Lead 裁决**不排期**）
+   ——**平面面精确、曲面面 +4.95% 弦近似**：参数平面三角化对平面面**精确**（盒六面 `±1e-6`），
+   但对"带"形曲面（锥/柱壁）是扇形弦近似，实测锥台侧壁 **+4.954%**（`5898.267390` vs 闭式 `5619.851785` mm²，
+   已写进断言注释与测试日志）。测试按 **6%** 公开上界断言并同时打印闭式值，不把它说成精度承诺。
+   **若下游将来吃面积，必须先开包修 uv 三角化**（单调分解或专用参数域三角化）；当前 AAG 识别只吃
+   "种类/邻接/凸性"，面积只是伴随字段。
 2. **TNP 是几何签名，不是历史命名**（`not_covered`）：`cadrum` 只转达 per-operation 的 `[post, src]` 历史，
    拿不到"哪个特征生了这张面"，所以名字由 `(种类, 方向类, 空腔, 半径有无)` + 碰撞组平局裁决构成。
    拓扑变更（面裂开/图案数变）→ 旧名字 **lost**，可能"丢名字"但绝不误绑。
 3. **同签名大组的平局裁决**（`not_covered`）：大量同种类同方向的面/边（例如 48 个同向孔壁）依赖 bbox 归一化位置排名，
    等比缩放不变，但**非等比缩放若跨过两实体的相对次序**会换名；契约单测 `nonproportional_resize_is_rejected_not_misbound`
    （解析后端）已声明该保守取舍。
-4. **解析后端 `brep.rs` 的 `is_inner_cavity` 仍是自己的口径**（`not_covered`）：布尔产生的孔壁在解析侧仍多为 `false`，
-   本 WP 只按要求修 OCCT 通道。两后端语义**不一致**，建议后续统一（跨 `auto_kernel` / `brep` / DFM 三方）。
+4. **两后端 `is_inner_cavity` 语义不一致——未统一，路由 `WP-18.5`**（`not_covered`；台账号 **`OPEN-CAVITY-01`**）：
+   解析后端孔壁多为 `false`，OCCT 侧射线奇偶为 `true`。本 WP 只按要求修 OCCT 通道（`metrics.rs`），
+   `crates/aether-kernel/src/brep.rs` 属 WP-18.5 写域，统一由 18.5 一处收口（同时影响 `auto_kernel` 路由与 DFM 的孔判定）。
+   **最小复现（同一孔壁零件，两条构建各取一次孔壁的 `is_inner_cavity`）**：
+
+   | 构建 / 入口 | 零件与取样面 | 实测/判定 | 依据 |
+   |---|---|---|---|
+   | OCCT：`OcctKernel::new()` → `create_box(80,80,50)` → `apply_fillet`(顶边 R6) → `boolean_op(BooleanSubtract, create_cylinder(r=10,h=100))` → `face_metadata()` | 孔壁（`surface_kind == Cylinder`，`cylinder_radius_mm == 10`，面积 `3141.592654 mm²`） | **`is_inner_cavity == true`** | `crates/aether-kernel/tests/wp_18_3_tnp.rs` 内断言实测（`--features occt` 绿）；三束射线 `3/3` 命中 |
+   | 解析：`HybridGeometryKernel::new()` → `create_box(80,80,50)` → `create_cylinder(r=10)` → `boolean_op(BooleanSubtract)` → `face_metadata()` | 同上孔壁 | **`false`** | 代码路径判定（一次 grep 可复核）：`brep.rs` 的 `is_inner_cavity` 仅在 `make_*` 写 `false`、布尔路径按 `face.is_inner_cavity` 原样复制（`brep.rs:581/1069`），全仓唯一写 `true` 的地方是 `flip()`（`brep.rs:366`）。**本 WP 未为该值单独跑测量**（Wave 3 收口中不抢编译）；18.5 接手时先用一条断言把 `false` 固化，再改成与 OCCT 同口径。 |
+
+   > 交接给 18.5 的判据建议：`two_backends_inner_cavity_agree` —— 同一孔壁零件两构建下 `is_inner_cavity` 相等，
+   > 且 OCCT 侧必须继续是实测（不得退回假 `false`）。
 5. **过期文档**（`not_covered`）：`crates/aether-kernel-occt/tests/mesh_metadata.rs` 模块头仍写
    "`is_inner_cavity` stays the documented false (D9.2)"。该文件不在本 WP 写域，断言本身对纯盒仍绿，文字待 docs 收口。
