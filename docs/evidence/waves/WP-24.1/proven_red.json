@@ -4,7 +4,7 @@
   "baseline_short": "d31ecfe",
   "tree": ".worktrees/wp-24-1 / task/wp-24-1",
   "environment": "CARGO_TARGET_DIR=G:/newcad/target/wt/wp-24-1, RUST_TEST_THREADS=1, cargo -j 1",
-  "note": "Case 1 is a real behavioural red expressed only through an API that exists on the baseline (Plane + solve_linear_static): the same stored boundary condition is re-applied to a parameter-edited body and the plane at the old offset is now interior, so the load matches no boundary face. Cases 2 and 3 are the new-capability test targets: on the baseline they fail to build because the TNP face / thermal APIs do not exist (E0432), which is the honest pre-fix state for a capability that is absent. After the fix all three targets build and pass; the bit-exact lock for the pre-existing 3x3 path (wp24_1_csr_invariance) was captured on this same baseline commit and passes before and after.",
+  "note": "Case 1 is a real behavioural red expressed only through an API that exists on the baseline (Plane + solve_linear_static): the same stored boundary condition is re-applied to a parameter-edited body and the plane at the old offset is now interior, so the load matches no boundary face. Cases 2 and 3 are the new-capability test targets: on the baseline they fail to build because the TNP face / thermal APIs do not exist (E0432), which is the honest pre-fix state for a capability that is absent. After the fix all three targets build and pass; the bit-exact lock for the pre-existing 3x3 path (wp24_1_csr_invariance) was captured on this same baseline commit and passes before and after. The red runs were executed with HEAD = the baseline commit d31ecfe and the new test files present in the working tree; those files are recorded by the first commit on this branch (7f36c2c). After the fix the same test names pass (face_binding_after.log, thermal_evidence.log, tnp_faces_evidence.log).",
   "cases": [
     {
       "id": 1,
@@ -23,13 +23,13 @@
     {
       "id": 2,
       "target": "crates/aether-fea/tests/wp24_1_tnp_faces.rs",
-      "test": "TNP persistent-face boundary conditions (5 tests)",
+      "test": "TNP persistent-face boundary conditions (3 tests)",
       "command": "cargo test -j 1 -p aether-fea --test wp24_1_tnp_faces",
       "exit_code": 101,
       "passed": 0,
       "failed": 0,
       "before": "error[E0432]: unresolved imports aether_fea::fem::solve_linear_static_faces, aether_fea::fem::FaceBoundaryConditions, aether_fea::fem::FaceTopology, aether_fea::fem::PersistentFace (no `PersistentFace` in `fem`)",
-      "after": "5 passed; 0 failed",
+      "after": "3 passed; 0 failed",
       "defect": "there is no way to bind a load or a Dirichlet constraint to a topological face by its TNP persistent id",
       "code": "crates/aether-fea/src/fem/mod.rs",
       "log": "proven_red_tnp_faces.log"
@@ -62,5 +62,27 @@
       "code": "crates/aether-fea/src/fem/assembly.rs",
       "log": null
     }
-  ]
+  ],
+  "result_after": {
+    "cargo_test_default": {
+      "exit_code": 0,
+      "suites": 6,
+      "passed": 49,
+      "failed": 0,
+      "log": "cargo_test_default.log"
+    },
+    "cargo_test_no_default_features": {
+      "exit_code": 0,
+      "passed": 49,
+      "failed": 0,
+      "log": "cargo_test_no_default_features.log"
+    },
+    "cargo_test_workspace": {
+      "exit_code": 0,
+      "suites": 168,
+      "passed": 1084,
+      "failed": 0,
+      "log": "cargo_test_workspace.log"
+    }
+  }
 }

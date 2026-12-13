@@ -1,0 +1,13 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests\wp24_1_tnp_faces.rs (G:/newcad/target/wt/wp-24-1\debug\deps\wp24_1_tnp_faces-86bf4a9b91defe0a.exe)
+
+running 3 tests
+test curved_persistent_face_is_refused_instead_of_approximated ... curved face refusal: unsupported geometry for tetrahedral meshing: persistent face 0x7e0a1ee530272622 is a Sphere face; TNP face selection resolves planar faces only and refuses to approximate a curved face by a plane or by its bounding box
+ok
+test normal_only_face_constraints_reproduce_uniaxial_tension_exactly ... normal-only face constraints: worst displacement rel error 7.428e-14, worst stress rel error 1.907e-12, applied [999.9999999999999, 0.0, 0.0] N, loaded area 100.000000 mm^2, fixed dofs 40
+ok
+test unresolved_persistent_face_is_refused_by_name ... unresolved face error: invalid FEA input: persistent face 0xdeadbeef0badf00d is not present in this build's face metadata (6 faces): the stored selection is refused instead of falling back to a coordinate plane
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -53,14 +53,9 @@ fn bar(length: f64, refinement_levels: u32, layers: u32) -> Body {
     let faces = kernel.face_metadata(handle).expect("face_metadata");
     let contract = kernel.solid_mesh(handle).expect("solid_mesh");
     let surface = TriMesh::from_tessellated_contract_default(&contract).expect("weld tessellation");
-    let (mesh, _report) =
-        mesh_prismatic(&surface, &MeshOptions::new(refinement_levels, layers)).expect("tet mesh");
+    let (mesh, _report) = mesh_prismatic(&surface, &MeshOptions::new(refinement_levels, layers)).expect("tet mesh");
     let topology = FaceTopology::from_faces(faces.clone()).expect("topology");
-    Body {
-        mesh,
-        faces,
-        topology,
-    }
+    Body { mesh, faces, topology }
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -129,8 +124,7 @@ fn steady_conduction_matches_the_linear_closed_form_on_two_meshes() {
         let bc = ThermalBoundaryConditions::new()
             .with_fixed_face(left, hot_k)
             .with_fixed_face(right, cold_k);
-        let solution =
-            solve_steady_conduction(&body.mesh, &material, &body.topology, &bc).expect("steady solve");
+        let solution = solve_steady_conduction(&body.mesh, &material, &body.topology, &bc).expect("steady solve");
         assert_eq!(solution.temperatures_k.len(), body.mesh.node_count());
         let mut worst = 0.0f64;
         for (node, p) in body.mesh.nodes().iter().enumerate() {
@@ -146,7 +140,10 @@ fn steady_conduction_matches_the_linear_closed_form_on_two_meshes() {
             solution.matrix_scalar_nonzeros
         );
         assert!(rel < 0.005, "steady linear rel error {rel:.3e}");
-        assert!(rel < 1.0e-9, "the linear profile must be represented exactly, got {rel:.3e}");
+        assert!(
+            rel < 1.0e-9,
+            "the linear profile must be represented exactly, got {rel:.3e}"
+        );
         // The 1x1 scalar layout stores one nonzero per node pair: the mechanical 3x3 assembly of
         // the *same* mesh must report exactly nine times as many scalar nonzeros.
         let mechanical_bc = FaceBoundaryConditions::new()
@@ -175,9 +172,8 @@ fn steady_conduction_with_a_cosine_source_converges_to_the_closed_form() {
         let bc = ThermalBoundaryConditions::new()
             .with_fixed_face(left, 0.0)
             .with_fixed_face(right, 0.0)
-            .with_volumetric_source(VolumetricHeatSource::At(cosine_source));
-        let solution =
-            solve_steady_conduction(&body.mesh, &material, &body.topology, &bc).expect("steady solve");
+            .with_volumetric_source(VolumetricHeatSource::SpatiallyVarying(cosine_source));
+        let solution = solve_steady_conduction(&body.mesh, &material, &body.topology, &bc).expect("steady solve");
         let mut worst = 0.0f64;
         let mut scale = 0.0f64;
         for (node, p) in body.mesh.nodes().iter().enumerate() {
@@ -202,7 +198,10 @@ fn steady_conduction_with_a_cosine_source_converges_to_the_closed_form() {
     let ratio_12 = errors[1] / errors[2];
     println!("steady-cosine convergence: rel errors {errors:?}, ratios {ratio_01:.2} and {ratio_12:.2}");
     assert!(errors[0] > errors[1] && errors[1] > errors[2], "{errors:?}");
-    assert!(ratio_01 > 2.5 && ratio_12 > 2.5, "expected ~4x per refinement, got {ratio_01:.2}/{ratio_12:.2}");
+    assert!(
+        ratio_01 > 2.5 && ratio_12 > 2.5,
+        "expected ~4x per refinement, got {ratio_01:.2}/{ratio_12:.2}"
+    );
 }
 
 /// Transient quench against the Fourier series, plus the two convergence knobs the implicit scheme
@@ -215,12 +214,7 @@ fn transient_slab_matches_the_series_solution_and_converges() {
     let final_time_s = 50.0;
 
     let mut table: Vec<(u32, f64, f64)> = Vec::new();
-    for (layers, time_step) in [
-        (16u32, 0.25f64),
-        (32, 1.0),
-        (32, 0.5),
-        (32, 0.25),
-    ] {
+    for (layers, time_step) in [(16u32, 0.25f64), (32, 1.0), (32, 0.5), (32, 0.25)] {
         let body = bar(LENGTH_MM, 0, layers);
         let (left, right) = end_faces(&body);
         let bc = ThermalBoundaryConditions::new()
@@ -255,10 +249,16 @@ fn transient_slab_matches_the_series_solution_and_converges() {
     }
     let criterion = 0.005;
     let fine = table[3].2;
-    assert!(fine < criterion, "finest transient rel error {fine:.3e} exceeds {criterion}");
+    assert!(
+        fine < criterion,
+        "finest transient rel error {fine:.3e} exceeds {criterion}"
+    );
     // Spatial trend at fixed dt: 16 -> 32 layers.
     assert!(table[0].2 > table[3].2, "{table:?}");
-    assert!(table[0].2 / table[3].2 > 2.0, "expected a clear spatial trend, got {table:?}");
+    assert!(
+        table[0].2 / table[3].2 > 2.0,
+        "expected a clear spatial trend, got {table:?}"
+    );
     // Temporal trend at fixed mesh: dt 1 -> 0.5 -> 0.25.
     assert!(
         table[1].2 > table[2].2 && table[2].2 > table[3].2,
@@ -302,7 +302,10 @@ fn large_time_steps_remain_stable_and_monotone() {
             highest = highest.max(*value);
             sample_max = sample_max.max(*value);
         }
-        assert!(sample_max <= previous_max + 1.0e-12, "cooling is not monotone: {sample_max} > {previous_max}");
+        assert!(
+            sample_max <= previous_max + 1.0e-12,
+            "cooling is not monotone: {sample_max} > {previous_max}"
+        );
         previous_max = sample_max;
     }
     println!("large-dt stability: temperature range [{lowest:.6}, {highest:.6}] K over 200 s");
@@ -333,16 +336,16 @@ fn thermoelastic_free_expansion_matches_the_closed_form() {
         .with_fixed_face(fixed_z, [false, false, true]);
     let delta_t = 100.0;
     let field = vec![delta_t; body.mesh.node_count()];
-    let solution = solve_thermoelastic_static(&body.mesh, &material, &body.topology, &bc, &field)
-        .expect("thermoelastic solve");
+    let solution =
+        solve_thermoelastic_static(&body.mesh, &material, &body.topology, &bc, &field).expect("thermoelastic solve");
 
     let strain = ALPHA_PER_K * delta_t;
     let mut worst = 0.0f64;
     let mut worst_stress = 0.0f64;
     for (node, p) in body.mesh.nodes().iter().enumerate() {
-        for k in 0..3 {
-            let exact = strain * p[k];
-            worst = worst.max((solution.displacements[node][k] - exact).abs() / (strain * LENGTH_MM));
+        for (&coordinate, measured) in p.iter().zip(solution.displacements[node].iter()) {
+            let exact = strain * coordinate;
+            worst = worst.max((measured - exact).abs() / (strain * LENGTH_MM));
         }
     }
     for stress in &solution.element_stress {
@@ -361,7 +364,10 @@ fn thermoelastic_free_expansion_matches_the_closed_form() {
         "a free expansion must be stress free, got {worst_stress:.3e} MPa"
     );
     assert!(
-        solution.reaction_n.iter().all(|value| value.abs() < 1.0e-6 * stress_scale),
+        solution
+            .reaction_n
+            .iter()
+            .all(|value| value.abs() < 1.0e-6 * stress_scale),
         "unexpected reaction {:?}",
         solution.reaction_n
     );
@@ -387,30 +393,33 @@ fn thermoelastic_axial_restraint_matches_minus_e_alpha_delta_t() {
         .with_fixed_face(fixed_z, [false, false, true]);
     let delta_t = 100.0;
     let field = vec![delta_t; body.mesh.node_count()];
-    let solution = solve_thermoelastic_static(&body.mesh, &material, &body.topology, &bc, &field)
-        .expect("thermoelastic solve");
+    let solution =
+        solve_thermoelastic_static(&body.mesh, &material, &body.topology, &bc, &field).expect("thermoelastic solve");
 
     let expected_sigma = -elastic.young_modulus_mpa * ALPHA_PER_K * delta_t;
     let mut worst_sigma = 0.0f64;
     let mut worst_other = 0.0f64;
     for stress in &solution.element_stress {
         worst_sigma = worst_sigma.max((stress[0] - expected_sigma).abs() / expected_sigma.abs());
-        for k in 1..6 {
-            worst_other = worst_other.max(stress[k].abs() / expected_sigma.abs());
+        for value in &stress[1..] {
+            worst_other = worst_other.max(value.abs() / expected_sigma.abs());
         }
     }
     let expected_uy = (1.0 + elastic.poisson_ratio) * ALPHA_PER_K * delta_t;
     let mut worst_uy = 0.0f64;
+    let mut measured_uy_at_top = f64::NAN;
     for (node, p) in body.mesh.nodes().iter().enumerate() {
         let exact = expected_uy * p[1];
         worst_uy = worst_uy.max((solution.displacements[node][1] - exact).abs() / (expected_uy * 10.0));
+        if (p[1] - 10.0).abs() < 1.0e-9 {
+            measured_uy_at_top = solution.displacements[node][1];
+        }
     }
     println!(
         "axial restraint: sigma_xx = {:.9} MPa vs {expected_sigma:.9} MPa (rel {worst_sigma:.3e}); \
-         max |lateral stress| rel {worst_other:.3e}; u_y at y=10 mm = {:.9} mm vs {:.9} mm (rel {worst_uy:.3e})",
+         max |lateral stress| rel {worst_other:.3e}; u_y at y=10 mm = {measured_uy_at_top:.9} mm vs {:.9} mm (rel {worst_uy:.3e})",
         solution.element_stress[0][0],
         expected_uy * 10.0,
-        worst_uy
     );
     assert!(worst_sigma < 1.0e-6, "sigma_xx rel error {worst_sigma:.3e}");
     assert!(worst_other < 1.0e-6, "lateral stress rel error {worst_other:.3e}");
@@ -424,15 +433,25 @@ fn thermal_mistakes_are_explicit_errors() {
     let material = thermal_material();
     let (left, right) = end_faces(&body);
 
-    // No prescribed temperature: a pure-Neumann problem has no unique solution.
-    let error = solve_steady_conduction(
+    // No prescribed temperature: a pure-Neumann problem has no unique steady solution (the
+    // constant field is in the operator's nullspace), so it is refused instead of invented.
+    let error = solve_steady_conduction(&body.mesh, &material, &body.topology, &ThermalBoundaryConditions::new())
+        .expect_err("a pure-Neumann problem has no unique steady solution");
+    assert!(matches!(error, FeaError::SingularSystem(_)), "{error:?}");
+    // A single prescribed face *does* pin the constant mode: the steady field is uniform there.
+    let pinned = solve_steady_conduction(
         &body.mesh,
         &material,
         &body.topology,
         &ThermalBoundaryConditions::new().with_fixed_face(left, 300.0),
     )
-    .expect_err("a single fixed face still leaves the steady profile free");
-    assert!(matches!(error, FeaError::SingularSystem(_)), "{error:?}");
+    .expect("one prescribed face pins the constant mode");
+    assert!(
+        pinned.temperatures_k.iter().all(|value| (value - 300.0).abs() < 1.0e-9),
+        "{:?}",
+        pinned.temperatures_k
+    );
+    let _ = right;
 
     assert!(ThermalMaterial::new(0.0, DENSITY, SPECIFIC_HEAT).is_err());
     assert!(ThermalMaterial::new(CONDUCTIVITY, 0.0, SPECIFIC_HEAT).is_err());
@@ -440,15 +459,15 @@ fn thermal_mistakes_are_explicit_errors() {
     assert!(TransientSettings::new(1.0, 0, 1).is_err());
     assert!(TransientSettings::new(1.0, 10, 0).is_err());
     assert!(PersistentFace::new(0).is_err());
-    assert!(ThermoelasticMaterial::new(LinearElasticMaterial::structural_steel(), 0.0).is_err());
+    assert!(ThermoelasticMaterial::new(LinearElasticMaterial::structural_steel(), f64::NAN).is_err());
 
     // A face name that is not in this build is refused by name.
     let missing = PersistentFace::new(0x1234_5678_9abc_def1).expect("non-zero");
     let bc = ThermalBoundaryConditions::new()
         .with_fixed_face(missing, 300.0)
         .with_fixed_face(right, 300.0);
-    let error = solve_steady_conduction(&body.mesh, &material, &body.topology, &bc)
-        .expect_err("unknown face must be refused");
+    let error =
+        solve_steady_conduction(&body.mesh, &material, &body.topology, &bc).expect_err("unknown face must be refused");
     assert!(error.to_string().contains("0x123456789abcdef1"), "{error}");
 
     let delta = vec![0.0; body.mesh.node_count() + 1];
