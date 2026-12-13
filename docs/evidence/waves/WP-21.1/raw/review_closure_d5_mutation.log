@@ -1,0 +1,22 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.54s
+     Running tests\wp_21_1_views.rs (G:/newcad/target/wt/wp-21-1\debug\deps\wp_21_1_views-dbd6d9355c6e7c8b.exe)
+
+running 1 test
+test stepped_section_and_detail_view_valid ... FAILED
+
+failures:
+
+---- stepped_section_and_detail_view_valid stdout ----
+
+thread 'stepped_section_and_detail_view_valid' (41740) panicked at crates\aether-kernel\tests\wp_21_1_views.rs:320:5:
+step 1 (Z = 15, strip X 0..30) must cut only the tall block = 600 mm^2, got [780.0, 900.0]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    stepped_section_and_detail_view_valid
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_1_views`
