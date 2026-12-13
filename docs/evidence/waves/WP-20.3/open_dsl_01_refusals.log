@@ -1,0 +1,11 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.68s
+     Running tests\wp203_msgs.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp203_msgs-0451aac467efde0c.exe)
+
+running 1 test
+test print_open_dsl_01_messages ... IF_REFUSAL: Syntax error at 3:9: 'wall' is a @param, so it cannot decide an `if` / `for` at parse time: a design table or the GUI can override it at evaluation time and the same script would then need the other branch (folding it here would silently fix the declared default). Drive the difference with an expression inside a feature argument, or bind a literal scalar `let` and branch on that (snippet: 'if wall > 5.0mm {', suggestion: An `if` condition must be a compile-time constant.)
+FOR_REFUSAL: Syntax error at 3:16: 'count' is a @param, so it cannot decide an `if` / `for` at parse time: a design table or the GUI can override it at evaluation time and the same script would then need the other branch (folding it here would silently fix the declared default). Drive the difference with an expression inside a feature argument, or bind a literal scalar `let` and branch on that (snippet: 'for i in count {', suggestion: A `for` bound must fold from literals (`for i in 4`), because a @param value can be overridden at evaluation time.)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -51,7 +51,7 @@
 | 3 | 格式门 | `cargo fmt --all -- --check` | exit 0（`fmt_check.log` 为空） | 通过 |
 | 4 | clippy 门 | `cargo clippy -j 2 -p aether-lang --all-targets -- -D warnings` | exit 0（`clippy.log`） | 通过 |
 | 5 | `aether-lang` 全量 | `RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang` | **112 passed / 0 failed / 0 ignored**（lib 24 + wp202_acceptance 16 + wp202_proven_red 6 + **wp203_proven_red 10** + **wp203_acceptance 10** + 既有 integration 46 + doctests 0；`lang_full.log`） | 通过 |
-| 6 | 同一套 `--no-default-features`（W2 教训：analytic 构建不许变红） | `cargo test -j 1 -p aether-lang --no-default-features` | **112 passed / 0 failed**（`lang_no_default_features.log`）。本 WP 未引入任何 OCCT 依赖，`[features] default` 为空，两条构建是同一条代码路径 | 通过 |
+| 6 | 同一套 `--no-default-features`（W2 教训：analytic 构建不许变红） | `cargo test -j 1 -p aether-lang --no-default-features` | **112 passed / 0 failed**（`lang_no_default_features.log`）。本 WP 未引入任何 OCCT 依赖，`[features] default` 为空，两条构建是同一条代码路径。**口径声明**：该日志用 `--lib --test <17 个已提交 target>` 显式列出目标，因为审查代理当时在同一工作树里放了未跟踪的探针 `tests/zz_review_probe.rs`（其 `probe_cache` 与本次改动无关），显式列目标可让证据只反映本 WP 的代码 | 通过 |
 | 7 | 下游零回归 | `cargo test -j 1 -p aether-app --test golden_cad_benchmarks` | **11 passed / 0 failed**，exit 0（`downstream_golden.log`）。其中 `gold_06_bidirectional_ast_and_incremental_dag` 与 `gold_07` 直接跑 `rewrite_step_argument` / `append_feature_pipe` | 通过 |
 | 8 | 新增测试数 ≥ 覆盖 K 数 | — | 新增 **20** 条（proven-red 10 + acceptance 10），K = 12（5 重写动作 + 6 DSL 项 + 1 缓存） | 通过 |
 
@@ -168,7 +168,25 @@ pub fn math_argument_in_base_units(name: &str, index: usize, arg: &Expr, value: 
 
 **三数口径**：`fixed = 3`（§3 的 #1–#3，真实算术谎言，各有回归用例）；`resolved = 12`（§1 的 12 条动作全部落地且有条目支撑）；`not_covered = 5`（下列 1–5）。
 
-1. **`if` / `for` 只能读编译期常量**：条件/次数读 `@param` 时显式拒绝（用例 `control_flow_on_a_param_is_refused_instead_of_folded` 钉死）。理由：`@param` 可被设计表 override，解析期定分支就是新的谎言。真·参数化控制流需要求值器改成逐语句执行 `Vec<Stmt>`（而不是现在的 `Vec<FeaturePipeline>`），会牵动 `aether-app`/`aether-mcp` 的 `module.features` 读取面 —— 属架构级改动，本 WP 不做，**路由由 Lead 决定**（它只影响"分支随参数变化"的建模写法，不影响任何既有能力）。
+### 5.1 `OPEN-DSL-01` · `if` / `for` 只接受编译期常量（Lead 裁决：维持诚实拒绝）
+
+1. **现在的拒绝原文**（`cargo test … --test wp203_acceptance control_flow_on_a_param`，`--nocapture` 实测）：
+
+   ```
+   IF_REFUSAL:  Syntax error at 3:9: 'wall' is a @param, so it cannot decide an `if` / `for` at parse
+   time: a design table or the GUI can override it at evaluation time and the same script would then
+   need the other branch (folding it here would silently fix the declared default). Drive the
+   difference with an expression inside a feature argument, or bind a literal scalar `let` and branch
+   on that (snippet: 'if wall > 5.0mm {', suggestion: An `if` condition must be a compile-time constant.)
+
+   FOR_REFUSAL: Syntax error at 3:16: 'count' is a @param, so it cannot decide an `if` / `for` at parse
+   time: … (snippet: 'for i in count {', suggestion: A `for` bound must fold from literals
+   (`for i in 4`), because a @param value can be overridden at evaluation time.)
+   ```
+
+2. **点名式**：报错点名**具体那个 `@param`**（`'wall'` / `'count'`）并说明它**是 `@param` 而不是"不是常量"**、以及为什么（设计表/GUI 的 override 会让同一脚本需要另一个分支，解析期折叠＝把声明默认值偷偷固化）。`parser::const_scalar` 现在拿到 `param_env`，因此能区分"这是个 `@param`"与"这个名字根本没声明"。断言钉死三件事：消息含参数名、含 `@param`、含 `override`（`control_flow_on_a_param_is_refused_instead_of_folded`，同时覆盖 `if` 条件与 `for` 边界）。
+3. **真做需要什么**：求值器要从"整脚本一次解析成 `Vec<FeaturePipeline>`、再整段求值"改成**逐语句执行**——AST 需要一个语句序列（含 `if`/`for` 节点本身），求值期按当时的 env（含 override）选分支/定次数，分支里产出的管道再喂给同一个 DAG 缓存；随之 `aether-app`（`/api/evaluate`、`module.features` 的 UI 参数/快照映射）与 `aether-mcp`（`classify_snapshot_body_roles` 按 `module.features` 逐条对齐 snapshot）都要改成读"求值期实际执行的管道序列"。这是架构级改动，不在本 WP / 本波，**跟踪项编号 `OPEN-DSL-01`**。
+
 2. **数学函数只有内建表，没有用户标量函数**：`fn` 定义的是特征宏（展开成管道步），不是标量函数。`fn area(w, h) = w * h;` 这类写法不支持。
 3. **`reorder` 的"语义正确"是结构 + 体积证据，不是"顺序敏感的几何差异"**：夹具里两个钻孔可交换，所以只证明了"步全部按新顺序执行、体积不变、span 精确"。要在几何上区分顺序，需要一个顺序敏感的算子对（解析内核里稳定可用的没有），本 WP 未构造。
 4. **`import` 只合并宏与标量绑定**：草图/特征管道**显式拒绝**合并（它们的 span 指向别的文件，合并会让无损重写器拼错文件）。需要"跨文件复用草图"时，得先给 AST 加 `file_id` 维度。
@@ -187,6 +205,7 @@ pub fn math_argument_in_base_units(name: &str, index: usize, arg: &Expr, value: 
 | `proven_red_after.log` | 修复后：`10 passed; 0 failed` |
 | `acceptance_baseline_compile.log` | 基线 src 上 `--test wp203_acceptance` 的 **30 条编译错误**（能力不存在的证据） |
 | `acceptance.log` | 验收套件：`10 passed; 0 failed` |
+| `open_dsl_01_refusals.log` | `OPEN-DSL-01` 的两条拒绝原文（`if` 条件 / `for` 边界，`--nocapture`） |
 | `measurements.log` | `--nocapture` 实测：删除/抑制/重排的字节与体积、依赖审计原文、DSL 各项体积、`cache_hits`、override 效果、数学函数值 |
 | `fmt_check.log` / `clippy.log` | 空 / `Finished`：两道机器门 exit 0 |
 | `lang_full.log` | `aether-lang` 全量（default）：**112 passed / 0 failed** |
