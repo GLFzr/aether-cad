@@ -439,3 +439,51 @@ B 底面点 `(x, y, 0)` 映射为 `(x, y·cos37, 30 + y·sin37)`，`y∈[0,20]` 
 
 **核销结论：已关闭。** P1、P4 关闭；P2/P3/P5 主口径到位，余 3 处旧数字建议随下一次文档提交顺手清掉。
 
+---
+
+## 核销（gate fix）— 对象 `b7a7735`
+
+背景：Wave 2 权威门禁 `TEST_ANALYTIC=101` —— `crates/aether-app/tests/wp_w10_cli_selection.rs:708` 在
+`--no-default-features` 下失败，因为第 (2) 段「有几何 + 合法面对 → exit 0 / `distance_mm = 10.0`」假设了
+OCCT 精确 B-Rep 能力。实现方改为按构建各自断言自己的真实行为。
+
+### G1 `reason` 来源：**真实内核错误 + 产品语境**，不是写死匹配串
+
+- **内核侧**：`min_distance_subshapes` 只有 `AutoKernel` 覆盖（`auto_kernel.rs:1902`），而该实现只在 `occt`
+  feature 下编译；analytic 构建落到 `GeometryKernelTrait` 的**默认实现**
+  `Err("min_distance_subshapes not implemented")`。
+- **产品侧**（`crates/aether-mcp/src/tools.rs`，`?` 之前）：`.map_err` 只在**内核原句含 `not implemented`**
+  时前置语境「needs a backend that carries the exact B-Rep (contract v4.0 `min_distance_subshapes`)」，
+  并把内核原句**原样**接在 `this build's kernel answered: {reason}` 之后；真实错误（未知面 id）不加工。
+- **实测**（analytic 二进制，`cargo build -p aether-app --no-default-features`，脚本 eval + `measure --faces 1,2`）：
+  exit **3**、`status 422`、`kind: refused`，reason 原文
+  `the face-pair minimum distance needs a backend that carries the exact B-Rep (contract v4.0 `min_distance_subshapes`); this build's kernel answered: min_distance_subshapes not implemented`
+  ⇒ 两个子串分别来自**产品语境**与**内核默认 `Err`**，内核措辞变了这条断言就会红（不会假绿）。
+- 韧性提示（**非阻塞**）：触发条件是 `contains("not implemented")` 的字符串启发式；建议日后换成类型化的
+  capability 错误，而不是匹配文本。
+
+### G2 两构建实测
+
+| 构建 | `--test wp_w10_cli_selection` | 完整 `aether-app` |
+|---|---|---|
+| occt（默认） | **20 passed / 0 failed** | **218 / 0** |
+| analytic（`--no-default-features`） | **20 passed / 0 failed** | **171 / 0** |
+
+- analytic 的拒绝信封**没有 `distance_mm` 字段**：对整条 JSON `grep -c distance_mm` = **0**（不是 `null`，
+  也不是 `0.0`）；同一次脚本里 `eval` 仍 `ok:true`（工作区确有实体）、`measure` `ok:false`。
+- `aether-mcp` 78 / 0（`tools.rs` 的改动未改变计数）；本 diff 删除 `#[test]` = 0。
+
+### G3 第 (1)/(3) 段**未被 gate**
+
+- **(1) 空工作区**：整段无任何 `cfg`，两个构建都执行。
+- **(3) 非法面 id**：`ok:false`、不含 `no evaluated solid`、信封无 `distance_mm` 三条**均无 `cfg`**；
+  只有「点名 `99999` 且 `does not exist`」一条追加了 `#[cfg(feature = "occt")]`——因为在 analytic 构建里
+  `?` 在面 id 校验**之前**就返回能力缺口，该构建**不可能**点名 id。这是「不编造」，不是「跳过」：
+  该构建仍然证明了拒绝、不泄漏数值、不冒充空工作区。
+- **证据**：两构建日志都出现 `test face_pair_measurement_is_refused_instead_of_approximated ... ok`，
+  用例总数未变（20）。
+
+**核销结论：已关闭（gate fix）。** 回归根因消除；两个构建各自断言自己的真实行为，analytic 分支点名的是
+真实内核错误而非写死的匹配串。
+
+
