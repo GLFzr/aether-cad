@@ -1,0 +1,112 @@
+{
+  "wp": "WP-20.3",
+  "baseline_commit": "8cbc5bb7381073ef5604f28850d78940e9cd532a",
+  "baseline_short": "8cbc5bb",
+  "tree": ".worktrees/wp-20-3 / task/wp-20-3",
+  "command": "RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang --test wp203_proven_red",
+  "result_before": {
+    "exit_code": 101,
+    "passed": 0,
+    "failed": 10,
+    "log": "proven_red_run1.log"
+  },
+  "result_after": {
+    "exit_code": 0,
+    "passed": 10,
+    "failed": 0,
+    "log": "proven_red_after.log"
+  },
+  "note": "Every case is expressed only through APIs that exist on the baseline (parse_aether_module, IncrementalDagEvaluator::evaluate, BidirectionalAstRewriter::{rewrite_param_value, rewrite_step_argument}), so each red is a real behavioural failure and not a compile error. The rewriter functions that do not exist on the baseline are proven absent separately (acceptance_baseline_compile.log: 30 compile errors).",
+  "cases": [
+    {
+      "id": 1,
+      "test": "inch_parameter_rewrite_keeps_the_physical_length",
+      "defect": "rewrite_param_value formats the incoming millimetre value under the parameter's own unit suffix without converting (25.4 mm written as `3.937in` because the mm bound was also read as inches)",
+      "before": "volume 19999.96 vs expected 5080.0 (rel 2.937)",
+      "after": "volume 5080.0 (rel 0)",
+      "code": "crates/aether-lang/src/rewriter.rs::rewrite_param_value"
+    },
+    {
+      "id": 2,
+      "test": "inch_literal_argument_rewrite_keeps_the_physical_length",
+      "defect": "the DirectLiteral path of rewrite_step_argument writes the millimetre number under the literal's unit suffix: editing `2.0in` to 25.4 mm produced `25.400in` (25.4x too big)",
+      "before": "volume 129032.0 vs expected 5080.0 (rel 24.40)",
+      "after": "volume 5080.0 (rel 0)",
+      "code": "crates/aether-lang/src/rewriter.rs::rewrite_step_argument"
+    },
+    {
+      "id": 3,
+      "test": "undeclared_bounds_do_not_silently_clamp_an_edit",
+      "defect": "both rewrite paths clamp to the synthetic min/max of a bare `param` declaration, which ast.rs documents as UI hints only; an edit to 500 mm silently became 170 mm",
+      "before": "volume 17000.0 vs expected 50000.0 (rel 0.66)",
+      "after": "volume 50000.0",
+      "code": "crates/aether-lang/src/rewriter.rs::clamp_to_declared_bounds"
+    },
+    {
+      "id": 4,
+      "test": "scalar_let_binds_and_drives_a_feature",
+      "defect": "DSL v2 scalar `let` is not part of the module grammar",
+      "before": "parse error at 4:17: Expected ;, found '*'",
+      "after": "volume 4800.0",
+      "code": "crates/aether-lang/src/parser.rs::parse_let_statement"
+    },
+    {
+      "id": 5,
+      "test": "math_calls_are_evaluated",
+      "defect": "DSL v2 math / trig calls are not part of the expression grammar",
+      "before": "parse error at 2:21: Expected ;, found '*'",
+      "after": "volume 6000.0 (sqrt/sin/cos/atan2/pi)",
+      "code": "crates/aether-lang/src/parser.rs::parse_primary + evaluator::eval_math_function"
+    },
+    {
+      "id": 6,
+      "test": "if_else_selects_exactly_one_branch",
+      "defect": "DSL v2 `if` / `else` statements and the comparison operators they need do not exist",
+      "before": "lexical error at 3:10: Unexpected character '>'",
+      "after": "volume 1200.0, one snapshot",
+      "code": "crates/aether-lang/src/lexer.rs (Lt/Gt/Le/Ge/EqEq/Ne) + parser::parse_if_statement"
+    },
+    {
+      "id": 7,
+      "test": "for_emits_one_pipeline_per_iteration",
+      "defect": "DSL v2 `for` statements do not exist",
+      "before": "parse error at 2:1: Unexpected top-level token 'for'",
+      "after": "pipelines boss_0/boss_1/boss_2 with volumes 1000/2000/3000",
+      "code": "crates/aether-lang/src/parser.rs::parse_for_statement"
+    },
+    {
+      "id": 8,
+      "test": "fn_macro_expands_into_real_feature_steps",
+      "defect": "DSL v2 `fn` custom feature macros do not exist",
+      "before": "parse error at 2:1: Unexpected top-level token 'fn'",
+      "after": "volumes 800.0 (defaults) and 600.0 (named arguments)",
+      "code": "crates/aether-lang/src/parser.rs::parse_fn_decl + expand_macro_call"
+    },
+    {
+      "id": 9,
+      "test": "import_pulls_a_module_into_the_current_one",
+      "defect": "DSL v2 `import` does not exist",
+      "before": "parse error at 2:1: Unexpected top-level token 'import'",
+      "after": "volume 768.0 through the imported `fn stud`",
+      "code": "crates/aether-lang/src/parser.rs::parse_import_decl"
+    },
+    {
+      "id": 10,
+      "test": "suppressed_pipe_step_is_kept_but_skipped",
+      "defect": "suppressed pipeline steps (`|> ~fillet(…)`) are not part of the grammar, so a step cannot be disabled without deleting it",
+      "before": "parse error at 3:8: Expected identifier, found '~'",
+      "after": "volume 1000.0 with the fillet suppressed, strictly less with it live (positive control)",
+      "code": "crates/aether-lang/src/parser.rs::parse_pipeline_call + evaluator (skip) + rewriter::suppress_feature_step"
+    }
+  ],
+  "capability_absence_evidence": {
+    "log": "acceptance_baseline_compile.log",
+    "command": "cargo check -j 1 -p aether-lang --test wp203_acceptance (baseline src restored)",
+    "errors": 30,
+    "examples": [
+      "E0432 unresolved import aether_lang::parser::parse_aether_module_in_file",
+      "E0599 no associated function `delete_feature_step` / `suppress_feature_step` / `unsuppress_feature_step` / `reorder_feature_steps` / `upsert_feature_args` / `upsert_sketch_block`",
+      "E0609 no field `suppressed` on type `PipelineCall`"
+    ]
+  }
+}

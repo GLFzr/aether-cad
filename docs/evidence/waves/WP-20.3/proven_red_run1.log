@@ -1,0 +1,118 @@
+   Compiling autocfg v1.5.1
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.10
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling bytemuck v1.25.2
+   Compiling paste v1.0.15
+   Compiling zmij v1.0.23
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling serde_json v1.0.154
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling syn v2.0.119
+   Compiling rawpointer v0.2.1
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling nalgebra-macros v0.2.2
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling typenum v1.20.1
+   Compiling crc32fast v1.5.6
+   Compiling nalgebra v0.33.3
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-contracts)
+   Compiling cfg-if v1.0.5
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 35s
+     Running tests\wp203_proven_red.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp203_proven_red-e59a0b24af13cb9d.exe)
+
+running 10 tests
+test fn_macro_expands_into_real_feature_steps ... FAILED
+test for_emits_one_pipeline_per_iteration ... FAILED
+test if_else_selects_exactly_one_branch ... FAILED
+test import_pulls_a_module_into_the_current_one ... FAILED
+test inch_literal_argument_rewrite_keeps_the_physical_length ... FAILED
+test inch_parameter_rewrite_keeps_the_physical_length ... FAILED
+test math_calls_are_evaluated ... FAILED
+test scalar_let_binds_and_drives_a_feature ... FAILED
+test suppressed_pipe_step_is_kept_but_skipped ... FAILED
+test undeclared_bounds_do_not_silently_clamp_an_edit ... FAILED
+
+failures:
+
+---- fn_macro_expands_into_real_feature_steps stdout ----
+
+thread 'fn_macro_expands_into_real_feature_steps' (40496) panicked at crates\aether-lang\tests\wp203_proven_red.rs:36:56:
+the fixture must parse: Syntax error at 2:1: Unexpected top-level token 'fn' (snippet: 'fn pad(len = 20.0mm, wid = 10.0mm, d = 4.0mm) = extrude(width = len, depth = wid, distance = d);', suggestion: Expected @param, param, sketch, surface, let, part, or mate statement.)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- for_emits_one_pipeline_per_iteration stdout ----
+
+thread 'for_emits_one_pipeline_per_iteration' (35304) panicked at crates\aether-lang\tests\wp203_proven_red.rs:36:56:
+the fixture must parse: Syntax error at 2:1: Unexpected top-level token 'for' (snippet: 'for i in 3 {', suggestion: Expected @param, param, sketch, surface, let, part, or mate statement.)
+
+---- if_else_selects_exactly_one_branch stdout ----
+
+thread 'if_else_selects_exactly_one_branch' (37936) panicked at crates\aether-lang\tests\wp203_proven_red.rs:36:56:
+the fixture must parse: Syntax error at 1:1: Unexpected character '>' at 3:10 (snippet: '', suggestion: Check lexical tokens and physical unit suffixes (mm, deg, MPa).)
+
+---- import_pulls_a_module_into_the_current_one stdout ----
+
+thread 'import_pulls_a_module_into_the_current_one' (36940) panicked at crates\aether-lang\tests\wp203_proven_red.rs:36:56:
+the fixture must parse: Syntax error at 2:1: Unexpected top-level token 'import' (snippet: 'import "C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-76f48d37\wp203_proven_red_lib_33980.aether";', suggestion: Expected @param, param, sketch, surface, let, part, or mate statement.)
+
+---- inch_literal_argument_rewrite_keeps_the_physical_length stdout ----
+
+thread 'inch_literal_argument_rewrite_keeps_the_physical_length' (37844) panicked at crates\aether-lang\tests\wp203_proven_red.rs:66:5:
+a 1 inch literal must stay 1 inch (25.4 mm) after the rewrite: got 129032.000000000000 vs expected 5080.000000000000 (relative error 2.440e1 > 1.0e-9)
+
+---- inch_parameter_rewrite_keeps_the_physical_length stdout ----
+
+thread 'inch_parameter_rewrite_keeps_the_physical_length' (27728) panicked at crates\aether-lang\tests\wp203_proven_red.rs:66:5:
+a 1 inch plate must stay 1 inch (25.4 mm) after the rewrite: got 19999.959999999995 vs expected 5080.000000000000 (relative error 2.937e0 > 1.0e-9)
+
+---- math_calls_are_evaluated stdout ----
+
+thread 'math_calls_are_evaluated' (38924) panicked at crates\aether-lang\tests\wp203_proven_red.rs:36:56:
+the fixture must parse: Syntax error at 2:21: Expected ;, found '*' (snippet: 'let w = sqrt(400.0) * 1.0mm;', suggestion: Insert missing ;)
+
+---- scalar_let_binds_and_drives_a_feature stdout ----
+
+thread 'scalar_let_binds_and_drives_a_feature' (2840) panicked at crates\aether-lang\tests\wp203_proven_red.rs:36:56:
+the fixture must parse: Syntax error at 4:17: Expected ;, found '*' (snippet: 'let half = side * 0.5 + 2.0mm;', suggestion: Insert missing ;)
+
+---- suppressed_pipe_step_is_kept_but_skipped stdout ----
+
+thread 'suppressed_pipe_step_is_kept_but_skipped' (36972) panicked at crates\aether-lang\tests\wp203_proven_red.rs:36:56:
+the fixture must parse: Syntax error at 3:8: Expected identifier, found '~' (snippet: '    |> ~fillet(target = edges(convex && axis_max(+Z)), radius = 1.0mm);', suggestion: Provide a valid identifier name.)
+
+---- undeclared_bounds_do_not_silently_clamp_an_edit stdout ----
+
+thread 'undeclared_bounds_do_not_silently_clamp_an_edit' (40212) panicked at crates\aether-lang\tests\wp203_proven_red.rs:66:5:
+a value inside a synthetic (undeclared) hint bound must be written as asked: got 17000.000000000000 vs expected 50000.000000000000 (relative error 6.600e-1 > 1.0e-9)
+
+
+failures:
+    fn_macro_expands_into_real_feature_steps
+    for_emits_one_pipeline_per_iteration
+    if_else_selects_exactly_one_branch
+    import_pulls_a_module_into_the_current_one
+    inch_literal_argument_rewrite_keeps_the_physical_length
+    inch_parameter_rewrite_keeps_the_physical_length
+    math_calls_are_evaluated
+    scalar_let_binds_and_drives_a_feature
+    suppressed_pipe_step_is_kept_but_skipped
+    undeclared_bounds_do_not_silently_clamp_an_edit
+
+test result: FAILED. 0 passed; 10 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-lang --test wp203_proven_red`

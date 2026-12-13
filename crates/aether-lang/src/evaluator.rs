@@ -363,6 +363,25 @@ impl IncrementalDagEvaluator {
         // any feature runs, so a duplicate name, an unknown override or an out-of-range value can
         // never silently reach the kernel.
         let env = parameter_env(module, overrides)?;
+        // WP-20.3: scalar `let` bindings join the environment **after** the parameters, so a binding
+        // that reads a `@param` follows the design-table override instead of the declared default.
+        // Everything is rejected up front (name clash, unknown identifier, non-finite value) so a
+        // bad binding can never surface as an undefined reference inside a feature argument.
+        let mut env = env;
+        for binding in &module.scalars {
+            if env.contains_key(&binding.name) {
+                return Err(format!(
+                    "scalar 'let {}' shadows a declared @param of the same name; rename one of the two",
+                    binding.name
+                ));
+            }
+            let value = eval_scalar_expr(&binding.value, &env, &HashMap::new())
+                .map_err(|error| format!("scalar 'let {}' cannot be evaluated: {error}", binding.name))?;
+            if !value.is_finite() {
+                return Err(format!("scalar 'let {}' evaluates to a non-finite value", binding.name));
+            }
+            env.insert(binding.name.clone(), value);
+        }
         // Solids emitted by earlier pipelines, addressable by their `let` name.
         let mut solid_env: HashMap<String, u64> = HashMap::new();
         let solved_sketches = crate::sketch::solve_sketches(&module.sketches, &env);
@@ -387,6 +406,13 @@ impl IncrementalDagEvaluator {
         for pipeline in &module.features {
             current_handle = None;
             for call in &pipeline.steps {
+                // WP-20.3: a suppressed step (`|> ~fillet(…)`) stays in the source but contributes
+                // nothing: no snapshot, no kernel call, no cache slot, and the pipeline's current
+                // solid passes straight through to the next step. The parser refuses a suppressed
+                // *first* step, so `current_handle` is always a real solid here.
+                if call.suppressed {
+                    continue;
+                }
                 let eval_args = eval_call_args(call, &env, &solid_env)?;
                 // Every solid argument is an operand: the body it names is consumed by this
                 // pipeline and is therefore not a root of the program.
@@ -907,6 +933,182 @@ pub fn eval_expr_scalar(expr: &Expr, env: &HashMap<String, f64>) -> Result<f64, 
     eval_scalar_expr(expr, env, &HashMap::new())
 }
 
+/// WP-20.3: the names [`eval_math_function`] accepts.
+///
+/// The parser needs this list too: `let w = sqrt(4.0) * 1.0mm;` must be read as a scalar binding
+/// even though it starts with `identifier (`, which is otherwise the shape of an operator call.
+pub fn is_math_function(name: &str) -> bool {
+    matches!(
+        name,
+        "sqrt"
+            | "abs"
+            | "min"
+            | "max"
+            | "pow"
+            | "floor"
+            | "ceil"
+            | "round"
+            | "sin"
+            | "cos"
+            | "tan"
+            | "asin"
+            | "acos"
+            | "atan"
+            | "atan2"
+            | "exp"
+            | "ln"
+            | "log10"
+            | "pi"
+    )
+}
+
+/// WP-20.3: the built-in math function table of `.aether` DSL v2.
+///
+/// Arguments and results are in the evaluator's **base units**: lengths in millimetres and angles in
+/// **radians**. The only converted case is a `deg` literal handed to `sin`/`cos`/`tan`, which
+/// [`math_argument_in_base_units`] turns into radians before the call — so `sin(30.0deg)` is
+/// `0.5`, exactly like `sin(angle_param)` on a `@param(d = 30.0deg)` (whose stored value is already
+/// in radians). `asin`/`acos`/`atan`/`atan2` return radians for the same reason.
+///
+/// An unknown name is an `Err` that lists the supported functions; a wrong arity is an `Err` naming
+/// the function. Nothing is silently zero.
+pub fn eval_math_function(name: &str, args: &[f64]) -> Result<f64, String> {
+    const SUPPORTED: &str = "sqrt, abs, min, max, pow, floor, ceil, round, sin, cos, tan, asin, acos, \
+                             atan, atan2, exp, ln, log10, pi";
+    let arity = |expected: usize| -> Result<(), String> {
+        if args.len() == expected {
+            Ok(())
+        } else {
+            Err(format!(
+                "math function '{name}' takes {expected} argument(s), got {}",
+                args.len()
+            ))
+        }
+    };
+    let finite = |value: f64| {
+        if value.is_finite() {
+            Ok(value)
+        } else {
+            Err(format!("math function '{name}' produced a non-finite value"))
+        }
+    };
+    match name {
+        "sqrt" => {
+            arity(1)?;
+            if args[0] < 0.0 {
+                return Err(format!("sqrt of a negative value ({}) is not a real number", args[0]));
+            }
+            finite(args[0].sqrt())
+        }
+        "abs" => {
+            arity(1)?;
+            Ok(args[0].abs())
+        }
+        "min" => {
+            arity(2)?;
+            Ok(args[0].min(args[1]))
+        }
+        "max" => {
+            arity(2)?;
+            Ok(args[0].max(args[1]))
+        }
+        "pow" => {
+            arity(2)?;
+            finite(args[0].powf(args[1]))
+        }
+        "floor" => {
+            arity(1)?;
+            Ok(args[0].floor())
+        }
+        "ceil" => {
+            arity(1)?;
+            Ok(args[0].ceil())
+        }
+        "round" => {
+            arity(1)?;
+            Ok(args[0].round())
+        }
+        "sin" => {
+            arity(1)?;
+            Ok(args[0].sin())
+        }
+        "cos" => {
+            arity(1)?;
+            Ok(args[0].cos())
+        }
+        "tan" => {
+            arity(1)?;
+            Ok(args[0].tan())
+        }
+        "asin" => {
+            arity(1)?;
+            if !(-1.0..=1.0).contains(&args[0]) {
+                return Err(format!("asin is only defined on [-1, 1], got {}", args[0]));
+            }
+            Ok(args[0].asin())
+        }
+        "acos" => {
+            arity(1)?;
+            if !(-1.0..=1.0).contains(&args[0]) {
+                return Err(format!("acos is only defined on [-1, 1], got {}", args[0]));
+            }
+            Ok(args[0].acos())
+        }
+        "atan" => {
+            arity(1)?;
+            Ok(args[0].atan())
+        }
+        "atan2" => {
+            arity(2)?;
+            Ok(args[0].atan2(args[1]))
+        }
+        "exp" => {
+            arity(1)?;
+            finite(args[0].exp())
+        }
+        "ln" => {
+            arity(1)?;
+            if args[0] <= 0.0 {
+                return Err(format!("ln is only defined for positive values, got {}", args[0]));
+            }
+            Ok(args[0].ln())
+        }
+        "log10" => {
+            arity(1)?;
+            if args[0] <= 0.0 {
+                return Err(format!("log10 is only defined for positive values, got {}", args[0]));
+            }
+            Ok(args[0].log10())
+        }
+        "pi" => {
+            arity(0)?;
+            Ok(std::f64::consts::PI)
+        }
+        other => Err(format!(
+            "unknown math function '{other}'. Supported functions: {SUPPORTED}"
+        )),
+    }
+}
+
+/// WP-20.3: read one argument of a math call in the evaluator's base units.
+///
+/// `eval_expr` keeps a `deg` literal in degrees (the DSL's angle convention for feature arguments),
+/// while a `@param` angle is stored in radians. `sin`/`cos`/`tan` want the base unit, so a `deg`
+/// literal argument is converted; everything else (parameters, arithmetic, `rad` literals) is
+/// already in base units.
+pub fn math_argument_in_base_units(name: &str, index: usize, arg: &Expr, value: f64) -> f64 {
+    if index == 0 && matches!(name, "sin" | "cos" | "tan") {
+        if let Expr::Number {
+            unit: PhysicalUnit::Degree,
+            ..
+        } = arg
+        {
+            return value.to_radians();
+        }
+    }
+    value
+}
+
 fn eval_scalar_expr(expr: &Expr, env: &HashMap<String, f64>, solid_env: &HashMap<String, u64>) -> Result<f64, String> {
     match eval_expr(expr, env, solid_env)? {
         EvalVal::Scalar(v) => Ok(v),
@@ -977,6 +1179,16 @@ fn eval_expr(expr: &Expr, env: &HashMap<String, f64>, solid_env: &HashMap<String
             Ok(EvalVal::Vec3(v))
         }
         Expr::Selector(sel, _) => Ok(EvalVal::Selector(sel.clone())),
+        // WP-20.3: a built-in math call. Arguments are evaluated first, then read in base units
+        // (`deg` literals are converted for the trigonometric inputs).
+        Expr::Call { name, args, .. } => {
+            let mut values = Vec::with_capacity(args.len());
+            for (index, arg) in args.iter().enumerate() {
+                let raw = eval_scalar_expr(arg, env, solid_env)?;
+                values.push(math_argument_in_base_units(name, index, arg, raw));
+            }
+            eval_math_function(name, &values).map(EvalVal::Scalar)
+        }
         Expr::UnaryNeg(inner, _) => Ok(EvalVal::Scalar(-eval_scalar_expr(inner, env, solid_env)?)),
         Expr::Binary { op, left, right, .. } => {
             let l = eval_scalar_expr(left, env, solid_env)?;

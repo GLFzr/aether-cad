@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 use crate::ast::{
-    BinaryOp, Expr, FeaturePipeline, MateDecl, MateKindDecl, ModuleAst, NamedArg, ParamDecl, PartDecl, PartSourceDecl,
-    PipelineCall, PmiAnnotationDecl, SketchDecl, SketchItemAst, SurfaceDecl,
+    BinaryOp, Expr, FeatureMacroDecl, FeaturePipeline, ImportDecl, MacroParam, MateDecl, MateKindDecl, ModuleAst,
+    NamedArg, ParamDecl, PartDecl, PartSourceDecl, PipelineCall, PmiAnnotationDecl, ScalarBinding, SketchDecl,
+    SketchItemAst, SurfaceDecl,
 };
 use crate::lexer::{tokenize, Token, TokenKind};
 
@@ -35,6 +36,91 @@ struct Parser<'a> {
     src: &'a str,
     tokens: Vec<Token>,
     pos: usize,
+    /// WP-20.3: the file this source came from, when the caller knows it. A relative `import` is
+    /// resolved against this file's directory; without it the working directory is used.
+    file: Option<std::path::PathBuf>,
+    /// WP-20.3: the files currently being parsed (outermost first), so a cyclic `import` is a
+    /// diagnostic instead of unbounded recursion.
+    import_stack: Vec<std::path::PathBuf>,
+}
+
+/// WP-20.3: one iteration scope of a `for` statement.
+///
+/// Every name a body declares is suffixed with the iteration index (`boss` -> `boss_2`) and every
+/// reference to it inside the body is rewritten to the suffixed name, so two iterations can never
+/// publish the same `let` name. The loop variable itself is substituted by its iteration value.
+struct LoopCtx {
+    var: String,
+    index: usize,
+    renamed: HashMap<String, String>,
+}
+
+/// Where a module statement's declarations go, plus the two environments the parser needs while it
+/// has not yet handed the module to an evaluator:
+///
+/// * `param_env` — every `@param` default so far, in the evaluator's base units. Used to evaluate
+///   later `@param(min = …)` bounds (WP-20.2) and **not** usable for `if`/`for`: a default can be
+///   overridden at evaluation time, so folding control flow on it would be a lie.
+/// * `const_env` — the scalars that fold from literals alone (`let thick = 6.0mm;`). This is the
+///   only environment an `if` condition or a `for` bound may read.
+#[derive(Default)]
+struct DeclSink {
+    params: Vec<ParamDecl>,
+    sketches: Vec<SketchDecl>,
+    surfaces: Vec<SurfaceDecl>,
+    features: Vec<FeaturePipeline>,
+    pmi_tags: Vec<PmiAnnotationDecl>,
+    parts: Vec<PartDecl>,
+    mates: Vec<MateDecl>,
+    scalars: Vec<ScalarBinding>,
+    macros: Vec<FeatureMacroDecl>,
+    imports: Vec<ImportDecl>,
+    param_env: HashMap<String, f64>,
+    param_units: HashMap<String, PhysicalUnit>,
+    const_env: HashMap<String, f64>,
+    loops: Vec<LoopCtx>,
+}
+
+impl DeclSink {
+    fn scalar_is_declared(&self, name: &str) -> bool {
+        self.scalars.iter().any(|s| s.name == name)
+    }
+}
+
+pub fn parse_aether_module(src: &str) -> Result<ModuleAst, CompilerDiagnostic> {
+    parse_module_from(src, None, Vec::new())
+}
+
+/// WP-20.3: parse a module that was read from `path`, so a relative `import` resolves against that
+/// file's directory instead of the process working directory.
+pub fn parse_aether_module_in_file(src: &str, path: &std::path::Path) -> Result<ModuleAst, CompilerDiagnostic> {
+    parse_module_from(src, Some(path.to_path_buf()), Vec::new())
+}
+
+fn parse_module_from(
+    src: &str,
+    file: Option<std::path::PathBuf>,
+    mut import_stack: Vec<std::path::PathBuf>,
+) -> Result<ModuleAst, CompilerDiagnostic> {
+    let tokens = tokenize(src).map_err(|msg| CompilerDiagnostic {
+        message: msg,
+        line: 1,
+        col: 1,
+        snippet: src.lines().next().unwrap_or("").to_string(),
+        suggestion: "Check lexical tokens and physical unit suffixes (mm, deg, MPa).".into(),
+    })?;
+    if let Some(path) = &file {
+        let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+        import_stack.push(canonical);
+    }
+    let mut p = Parser {
+        src,
+        tokens,
+        pos: 0,
+        file,
+        import_stack,
+    };
+    p.parse_module()
 }
 
 /// Sentinel `top_k` written by the parser when `axis_max`/`axis_min` is used **without** an explicit
@@ -51,19 +137,6 @@ const EXTREME_SET_TOP_K: usize = 0;
 /// Angular tolerance (degrees) the DSL assigns to the `normal ~ +Z` / `normal_parallel(+Z)` face
 /// predicates when no explicit tolerance is written.
 const NORMAL_PARALLEL_ANGLE_TOL_DEG: f64 = 5.0;
-
-pub fn parse_aether_module(src: &str) -> Result<ModuleAst, CompilerDiagnostic> {
-    let tokens = tokenize(src).map_err(|msg| CompilerDiagnostic {
-        message: msg,
-        line: 1,
-        col: 1,
-        snippet: src.lines().next().unwrap_or("").to_string(),
-        suggestion: "Check lexical tokens and physical unit suffixes (mm, deg, MPa).".into(),
-    })?;
-
-    let mut p = Parser { src, tokens, pos: 0 };
-    p.parse_module()
-}
 
 impl<'a> Parser<'a> {
     fn peek(&self) -> &Token {
@@ -130,207 +203,44 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_module(&mut self) -> Result<ModuleAst, CompilerDiagnostic> {
-        let mut params = Vec::new();
-        let mut sketches = Vec::new();
-        let mut surfaces = Vec::new();
-        let mut features = Vec::new();
-        let mut pmi_tags = Vec::new();
-        let mut parts = Vec::new();
-        let mut mates = Vec::new();
-        // WP-20.2: parameters declared so far, valued in their **base unit** (mm for lengths,
-        // radians for angles, raw for dimensionless — exactly the evaluator's `parameter_env`).
-        // `@param(min = base * 0.5)` / `@param(max = ...)` are real expressions now; evaluating
-        // them here is possible because declarations are ordered, and any name that is not yet
-        // declared is a loud compile error instead of a silently ignored bound.
-        let mut param_env: HashMap<String, f64> = HashMap::new();
-        // The declared unit of every parameter parsed so far, so a bound expression that mixes
-        // dimensions (`@param(min = 10mm)` on a `deg` parameter) is a compile error.
-        let mut param_units: HashMap<String, PhysicalUnit> = HashMap::new();
-
+        let mut sink = DeclSink::default();
         while self.peek().kind != TokenKind::Eof {
-            match &self.peek().kind {
-                TokenKind::At => {
-                    let at_tok = self.advance();
-                    let attr = self.expect_ident(None)?;
-                    let mut args = Vec::new();
-                    let mut args_end = attr.span;
-                    if self.peek().kind == TokenKind::LParen {
-                        args = self.parse_arg_list()?;
-                        args_end = self.tokens[self.pos.saturating_sub(1)].span;
-                    }
-                    if attr.lexeme == "param" {
-                        // Followed by `param name [: Type] = val;`
-                        let next_kw = self.expect_ident(Some("param"))?;
-                        let _ = next_kw;
-                        let pname = self.expect_ident(None)?;
-                        if self.peek().kind == TokenKind::Colon {
-                            self.advance();
-                            let _ = self.expect_ident(None)?;
-                        }
-                        self.expect_kind(&TokenKind::Eq, "=")?;
-                        let val_tok = self.advance();
-                        let (default_val, unit, lit_span) = match val_tok.kind {
-                            TokenKind::Number { value, unit } => (value, unit, val_tok.span),
-                            _ => {
-                                return Err(self.diag(
-                                    "Expected numeric literal with unit for @param default",
-                                    "Use a literal like `24.0mm` or `45.0deg`",
-                                ))
-                            }
-                        };
-                        // WP-I2 / M09: the tolerance literal (`+-0.02mm`) that used to be stored as
-                        // bare metadata is captured with its own unit so the tolerance model can
-                        // tell `+-0.02mm` on an inch parameter from `+-0.02in`.
-                        let mut tol_up = None;
-                        let mut tol_lo = None;
-                        let mut tol_unit: Option<PhysicalUnit> = None;
-                        let mut tol_symmetric = false;
-                        if let TokenKind::Tolerance { value, unit } = self.peek().kind {
-                            self.advance();
-                            tol_up = Some(value);
-                            tol_lo = Some(-value);
-                            tol_unit = Some(unit);
-                            tol_symmetric = true;
-                        }
-                        if self.peek().kind == TokenKind::Semi {
-                            self.advance();
-                        }
-                        let mut group = "General".to_string();
-                        let mut min = default_val * 0.1;
-                        let mut max = default_val * 3.0;
-                        let mut step = 0.5;
-                        let mut min_declared = false;
-                        let mut max_declared = false;
-                        // WP-I2 / M09: explicit upper_tol / lower_tol arguments express a
-                        // unilateral (size-code style) band the `+-` literal cannot write.
-                        let mut tol_explicit = false;
-                        let mut tol_up_unit: Option<PhysicalUnit> = None;
-                        let mut tol_lo_unit: Option<PhysicalUnit> = None;
-                        for a in &args {
-                            match a.name.as_str() {
-                                "group" => match a.value {
-                                    Expr::String(ref s, _) => group = s.clone(),
-                                    _ => {
-                                        return Err(self.diag(
-                                            "@param(group = ...) must be a quoted string",
-                                            "Write e.g. `@param(group = \"Mounting\", min = 20mm)`.",
-                                        ))
-                                    }
-                                },
-                                // WP-20.2: a bound is an *expression*, not only a bare literal.
-                                // `base * 0.5`, `-5mm`, `(2 + 1) * pitch` all used to be dropped
-                                // silently (the synthetic default bound stayed), which made the
-                                // declared envelope a lie. Anything that cannot be evaluated is a
-                                // compile error here.
-                                "min" => {
-                                    min = self.eval_param_number(&a.value, unit, &param_env, "@param(min)")?;
-                                    min_declared = true;
-                                }
-                                "max" => {
-                                    max = self.eval_param_number(&a.value, unit, &param_env, "@param(max)")?;
-                                    max_declared = true;
-                                }
-                                "step" => {
-                                    step = self.eval_param_number(&a.value, unit, &param_env, "@param(step)")?;
-                                }
-                                "upper_tol" | "lower_tol" => {
-                                    if tol_symmetric {
-                                        return Err(self.diag(
-                                            "A @param cannot declare both a `+-` tolerance literal and \
-                                             an explicit upper_tol/lower_tol band",
-                                            "Use either `param x = 10.0mm +-0.02mm;` or \
-                                             `@param(upper_tol = 0.02mm, lower_tol = 0.0mm) param x = 10.0mm;`",
-                                        ));
-                                    }
-                                    let Some((value, unit)) = crate::tolerance::deviation_literal(&a.value) else {
-                                        return Err(self.diag(
-                                            "upper_tol/lower_tol must be a numeric deviation literal",
-                                            "Use e.g. `upper_tol = 0.021mm, lower_tol = 0.0mm` (signed deviations)",
-                                        ));
-                                    };
-                                    tol_explicit = true;
-                                    if a.name == "upper_tol" {
-                                        tol_up = Some(value);
-                                        tol_up_unit = Some(unit);
-                                    } else {
-                                        tol_lo = Some(value);
-                                        tol_lo_unit = Some(unit);
-                                    }
-                                }
-                                other => {
-                                    // WP-20.2: an unrecognised @param argument used to be dropped
-                                    // in silence, so `@param(mni = 5mm)` looked like a bound while
-                                    // doing nothing.
-                                    return Err(self.diag(
-                                        &format!("unknown @param argument '{other}'"),
-                                        "Supported arguments: group, min, max, step, upper_tol, lower_tol.",
-                                    ));
-                                }
-                            }
-                        }
-                        if tol_explicit {
-                            // The two deviations must be expressed in one physical dimension; a
-                            // unit-less literal means "in the parameter's own unit" (Dimensionless)
-                            // and defers to a unit-carrying sibling.
-                            let mut declared_unit: Option<PhysicalUnit> = None;
-                            for unit in [tol_up_unit, tol_lo_unit].into_iter().flatten() {
-                                if unit == PhysicalUnit::Dimensionless {
-                                    continue;
-                                }
-                                match declared_unit {
-                                    None => declared_unit = Some(unit),
-                                    Some(previous) if previous == unit => {}
-                                    Some(previous) => {
-                                        return Err(self.diag(
-                                            &format!(
-                                                "upper_tol and lower_tol are written in different units \
-                                                 ({:?} vs {:?})",
-                                                previous, unit
-                                            ),
-                                            "Write both deviations in one unit (or unit-less, in the \
-                                             parameter's own unit)",
-                                        ));
-                                    }
-                                }
-                            }
-                            tol_unit = Some(declared_unit.unwrap_or(PhysicalUnit::Dimensionless));
-                        }
-                        params.push(ParamDecl {
-                            name: pname.lexeme.clone(),
-                            group,
-                            min,
-                            max,
-                            min_declared,
-                            max_declared,
-                            step,
-                            default_value: default_val,
-                            unit,
-                            tolerance_upper: tol_up,
-                            tolerance_lower: tol_lo,
-                            tolerance_unit: tol_unit,
-                            tolerance_declared_by_explicit: tol_explicit,
-                            literal_span: lit_span,
-                        });
-                        param_env.insert(
-                            pname.lexeme.clone(),
-                            Quantity::from_contract_unit(default_val, unit).value,
-                        );
-                        param_units.insert(pname.lexeme, unit);
-                    } else {
-                        pmi_tags.push(PmiAnnotationDecl {
-                            kind: attr.lexeme,
-                            args,
-                            span: merge_span(at_tok.span, args_end),
-                        });
-                        if self.peek().kind == TokenKind::Semi {
-                            let semi = self.advance();
-                            let last = pmi_tags.len() - 1;
-                            pmi_tags[last].span = merge_span(pmi_tags[last].span, semi.span);
-                        }
-                    }
+            self.parse_statement(&mut sink)?;
+        }
+        Ok(ModuleAst {
+            params: sink.params,
+            sketches: sink.sketches,
+            surfaces: sink.surfaces,
+            features: sink.features,
+            pmi_tags: sink.pmi_tags,
+            parts: sink.parts,
+            mates: sink.mates,
+            scalars: sink.scalars,
+            macros: sink.macros,
+            imports: sink.imports,
+        })
+    }
+
+    /// One module statement — top level, or nested inside an `if` / `for` block.
+    ///
+    /// The arms are the WP-20.2 module grammar plus the WP-20.3 statements (`fn`, `import`, `if`,
+    /// `for`, and the scalar form of `let`). Every arm appends to `sink`, so a nested statement
+    /// lands in the module exactly as a top-level one does.
+    fn parse_statement(&mut self, sink: &mut DeclSink) -> Result<(), CompilerDiagnostic> {
+        match &self.peek().kind {
+            TokenKind::At => {
+                let at_tok = self.advance();
+                let attr = self.expect_ident(None)?;
+                let mut args = Vec::new();
+                let mut args_end = attr.span;
+                if self.peek().kind == TokenKind::LParen {
+                    args = self.parse_arg_list()?;
+                    args_end = self.tokens[self.pos.saturating_sub(1)].span;
                 }
-                TokenKind::Ident(kw) if kw == "param" => {
-                    self.advance();
+                if attr.lexeme == "param" {
+                    // Followed by `param name [: Type] = val;`
+                    let next_kw = self.expect_ident(Some("param"))?;
+                    let _ = next_kw;
                     let pname = self.expect_ident(None)?;
                     if self.peek().kind == TokenKind::Colon {
                         self.advance();
@@ -340,118 +250,832 @@ impl<'a> Parser<'a> {
                     let val_tok = self.advance();
                     let (default_val, unit, lit_span) = match val_tok.kind {
                         TokenKind::Number { value, unit } => (value, unit, val_tok.span),
-                        _ => return Err(self.diag("Expected numeric literal for param", "Use a literal like `50.0mm`")),
+                        _ => {
+                            return Err(self.diag(
+                                "Expected numeric literal with unit for @param default",
+                                "Use a literal like `24.0mm` or `45.0deg`",
+                            ))
+                        }
                     };
-                    // WP-I2 / M09: a bare `param x = 10.0mm +-0.02mm;` declaration carries the same
-                    // tolerance semantics as the `@param(...)` form; capturing it here keeps the two
-                    // declaration forms from disagreeing about what the model tolerances are.
-                    let mut tolerance_upper = None;
-                    let mut tolerance_lower = None;
-                    let mut tolerance_unit = None;
+                    // WP-I2 / M09: the tolerance literal (`+-0.02mm`) that used to be stored as
+                    // bare metadata is captured with its own unit so the tolerance model can
+                    // tell `+-0.02mm` on an inch parameter from `+-0.02in`.
+                    let mut tol_up = None;
+                    let mut tol_lo = None;
+                    let mut tol_unit: Option<PhysicalUnit> = None;
+                    let mut tol_symmetric = false;
                     if let TokenKind::Tolerance { value, unit } = self.peek().kind {
                         self.advance();
-                        tolerance_upper = Some(value);
-                        tolerance_lower = Some(-value);
-                        tolerance_unit = Some(unit);
+                        tol_up = Some(value);
+                        tol_lo = Some(-value);
+                        tol_unit = Some(unit);
+                        tol_symmetric = true;
                     }
                     if self.peek().kind == TokenKind::Semi {
                         self.advance();
                     }
-                    params.push(ParamDecl {
+                    let mut group = "General".to_string();
+                    let mut min = default_val * 0.1;
+                    let mut max = default_val * 3.0;
+                    let mut step = 0.5;
+                    let mut min_declared = false;
+                    let mut max_declared = false;
+                    // WP-I2 / M09: explicit upper_tol / lower_tol arguments express a
+                    // unilateral (size-code style) band the `+-` literal cannot write.
+                    let mut tol_explicit = false;
+                    let mut tol_up_unit: Option<PhysicalUnit> = None;
+                    let mut tol_lo_unit: Option<PhysicalUnit> = None;
+                    for a in &args {
+                        match a.name.as_str() {
+                            "group" => match a.value {
+                                Expr::String(ref s, _) => group = s.clone(),
+                                _ => {
+                                    return Err(self.diag(
+                                        "@param(group = ...) must be a quoted string",
+                                        "Write e.g. `@param(group = \"Mounting\", min = 20mm)`.",
+                                    ))
+                                }
+                            },
+                            // WP-20.2: a bound is an *expression*, not only a bare literal.
+                            // `base * 0.5`, `-5mm`, `(2 + 1) * pitch` all used to be dropped
+                            // silently (the synthetic default bound stayed), which made the
+                            // declared envelope a lie. Anything that cannot be evaluated is a
+                            // compile error here.
+                            "min" => {
+                                min = self.eval_param_number(&a.value, unit, &sink.param_env, "@param(min)")?;
+                                min_declared = true;
+                            }
+                            "max" => {
+                                max = self.eval_param_number(&a.value, unit, &sink.param_env, "@param(max)")?;
+                                max_declared = true;
+                            }
+                            "step" => {
+                                step = self.eval_param_number(&a.value, unit, &sink.param_env, "@param(step)")?;
+                            }
+                            "upper_tol" | "lower_tol" => {
+                                if tol_symmetric {
+                                    return Err(self.diag(
+                                        "A @param cannot declare both a `+-` tolerance literal and \
+                                             an explicit upper_tol/lower_tol band",
+                                        "Use either `param x = 10.0mm +-0.02mm;` or \
+                                             `@param(upper_tol = 0.02mm, lower_tol = 0.0mm) param x = 10.0mm;`",
+                                    ));
+                                }
+                                let Some((value, unit)) = crate::tolerance::deviation_literal(&a.value) else {
+                                    return Err(self.diag(
+                                        "upper_tol/lower_tol must be a numeric deviation literal",
+                                        "Use e.g. `upper_tol = 0.021mm, lower_tol = 0.0mm` (signed deviations)",
+                                    ));
+                                };
+                                tol_explicit = true;
+                                if a.name == "upper_tol" {
+                                    tol_up = Some(value);
+                                    tol_up_unit = Some(unit);
+                                } else {
+                                    tol_lo = Some(value);
+                                    tol_lo_unit = Some(unit);
+                                }
+                            }
+                            other => {
+                                // WP-20.2: an unrecognised @param argument used to be dropped
+                                // in silence, so `@param(mni = 5mm)` looked like a bound while
+                                // doing nothing.
+                                return Err(self.diag(
+                                    &format!("unknown @param argument '{other}'"),
+                                    "Supported arguments: group, min, max, step, upper_tol, lower_tol.",
+                                ));
+                            }
+                        }
+                    }
+                    if tol_explicit {
+                        // The two deviations must be expressed in one physical dimension; a
+                        // unit-less literal means "in the parameter's own unit" (Dimensionless)
+                        // and defers to a unit-carrying sibling.
+                        let mut declared_unit: Option<PhysicalUnit> = None;
+                        for unit in [tol_up_unit, tol_lo_unit].into_iter().flatten() {
+                            if unit == PhysicalUnit::Dimensionless {
+                                continue;
+                            }
+                            match declared_unit {
+                                None => declared_unit = Some(unit),
+                                Some(previous) if previous == unit => {}
+                                Some(previous) => {
+                                    return Err(self.diag(
+                                        &format!(
+                                            "upper_tol and lower_tol are written in different units \
+                                                 ({:?} vs {:?})",
+                                            previous, unit
+                                        ),
+                                        "Write both deviations in one unit (or unit-less, in the \
+                                             parameter's own unit)",
+                                    ));
+                                }
+                            }
+                        }
+                        tol_unit = Some(declared_unit.unwrap_or(PhysicalUnit::Dimensionless));
+                    }
+                    sink.params.push(ParamDecl {
                         name: pname.lexeme.clone(),
-                        group: "Parameters".into(),
-                        min: 0.1,
-                        max: default_val * 4.0 + 10.0,
-                        min_declared: false,
-                        max_declared: false,
-                        step: 0.5,
+                        group,
+                        min,
+                        max,
+                        min_declared,
+                        max_declared,
+                        step,
                         default_value: default_val,
                         unit,
-                        tolerance_upper,
-                        tolerance_lower,
-                        tolerance_unit,
-                        tolerance_declared_by_explicit: false,
+                        tolerance_upper: tol_up,
+                        tolerance_lower: tol_lo,
+                        tolerance_unit: tol_unit,
+                        tolerance_declared_by_explicit: tol_explicit,
                         literal_span: lit_span,
                     });
-                    param_env.insert(
+                    sink.param_env.insert(
                         pname.lexeme.clone(),
                         Quantity::from_contract_unit(default_val, unit).value,
                     );
-                    param_units.insert(pname.lexeme, unit);
-                }
-                TokenKind::Ident(kw) if kw == "sketch" => {
-                    let start = self.advance();
-                    let sname = self.expect_ident(None)?;
-                    let (entities, items) = self.parse_sketch_block()?;
-                    // WP-20.2: the closing brace ends the block, not the `sketch` keyword; a
-                    // lossless rewriter must be able to replace the whole declaration.
-                    let block_end = self.tokens[self.pos.saturating_sub(1)].span;
-                    sketches.push(SketchDecl {
-                        name: sname.lexeme,
-                        entities,
-                        items,
-                        span: merge_span(start.span, block_end),
+                    sink.param_units.insert(pname.lexeme, unit);
+                } else {
+                    sink.pmi_tags.push(PmiAnnotationDecl {
+                        kind: attr.lexeme,
+                        args,
+                        span: merge_span(at_tok.span, args_end),
                     });
-                }
-                TokenKind::Ident(kw) if kw == "surface" => {
-                    let start = self.advance();
-                    let sname = self.expect_ident(None)?;
-                    let _ = self.skip_brace_block()?;
-                    let block_end = self.tokens[self.pos.saturating_sub(1)].span;
-                    surfaces.push(SurfaceDecl {
-                        name: sname.lexeme,
-                        kind: "G3Nurbs".into(),
-                        span: merge_span(start.span, block_end),
-                    });
-                }
-                TokenKind::Ident(kw) if kw == "let" => {
-                    let let_tok = self.advance();
-                    let var = self.expect_ident(None)?;
-                    self.expect_kind(&TokenKind::Eq, "=")?;
-                    let mut steps = Vec::new();
-                    steps.push(self.parse_pipeline_call()?);
-                    while self.peek().kind == TokenKind::Pipe {
-                        self.advance();
-                        steps.push(self.parse_pipeline_call()?);
+                    if self.peek().kind == TokenKind::Semi {
+                        let semi = self.advance();
+                        let last = sink.pmi_tags.len() - 1;
+                        sink.pmi_tags[last].span = merge_span(sink.pmi_tags[last].span, semi.span);
                     }
-                    let semi = self.expect_kind(&TokenKind::Semi, ";")?;
-                    features.push(FeaturePipeline {
-                        var_name: var.lexeme,
-                        steps,
-                        semi_span: semi.span,
-                        span: merge_span(let_tok.span, semi.span),
-                    });
                 }
-                // WP-D2 / M01: assembly entry subset. `part(...)` / `mate(...)` are top-level
-                // declarations like `let`, so an assembly module is still one ordered module and
-                // the existing feature evaluation is unchanged.
-                TokenKind::Ident(kw) if kw == "part" => {
-                    let start = self.advance();
-                    parts.push(self.parse_part_decl(start.span)?);
+            }
+            TokenKind::Ident(kw) if kw == "param" => {
+                self.advance();
+                let pname = self.expect_ident(None)?;
+                if self.peek().kind == TokenKind::Colon {
+                    self.advance();
+                    let _ = self.expect_ident(None)?;
                 }
-                TokenKind::Ident(kw) if kw == "mate" => {
-                    let start = self.advance();
-                    mates.push(self.parse_mate_decl(start.span)?);
+                self.expect_kind(&TokenKind::Eq, "=")?;
+                let val_tok = self.advance();
+                let (default_val, unit, lit_span) = match val_tok.kind {
+                    TokenKind::Number { value, unit } => (value, unit, val_tok.span),
+                    _ => return Err(self.diag("Expected numeric literal for param", "Use a literal like `50.0mm`")),
+                };
+                // WP-I2 / M09: a bare `param x = 10.0mm +-0.02mm;` declaration carries the same
+                // tolerance semantics as the `@param(...)` form; capturing it here keeps the two
+                // declaration forms from disagreeing about what the model tolerances are.
+                let mut tolerance_upper = None;
+                let mut tolerance_lower = None;
+                let mut tolerance_unit = None;
+                if let TokenKind::Tolerance { value, unit } = self.peek().kind {
+                    self.advance();
+                    tolerance_upper = Some(value);
+                    tolerance_lower = Some(-value);
+                    tolerance_unit = Some(unit);
                 }
-                _ => {
-                    let t = self.peek().clone();
+                if self.peek().kind == TokenKind::Semi {
+                    self.advance();
+                }
+                sink.params.push(ParamDecl {
+                    name: pname.lexeme.clone(),
+                    group: "Parameters".into(),
+                    min: 0.1,
+                    max: default_val * 4.0 + 10.0,
+                    min_declared: false,
+                    max_declared: false,
+                    step: 0.5,
+                    default_value: default_val,
+                    unit,
+                    tolerance_upper,
+                    tolerance_lower,
+                    tolerance_unit,
+                    tolerance_declared_by_explicit: false,
+                    literal_span: lit_span,
+                });
+                sink.param_env.insert(
+                    pname.lexeme.clone(),
+                    Quantity::from_contract_unit(default_val, unit).value,
+                );
+                sink.param_units.insert(pname.lexeme, unit);
+            }
+            TokenKind::Ident(kw) if kw == "sketch" => {
+                let start = self.advance();
+                let sname = self.expect_ident(None)?;
+                let (entities, items) = self.parse_sketch_block()?;
+                // WP-20.2: the closing brace ends the block, not the `sketch` keyword; a
+                // lossless rewriter must be able to replace the whole declaration.
+                let block_end = self.tokens[self.pos.saturating_sub(1)].span;
+                sink.sketches.push(SketchDecl {
+                    name: sname.lexeme,
+                    entities,
+                    items,
+                    span: merge_span(start.span, block_end),
+                });
+            }
+            TokenKind::Ident(kw) if kw == "surface" => {
+                let start = self.advance();
+                let sname = self.expect_ident(None)?;
+                let _ = self.skip_brace_block()?;
+                let block_end = self.tokens[self.pos.saturating_sub(1)].span;
+                sink.surfaces.push(SurfaceDecl {
+                    name: sname.lexeme,
+                    kind: "G3Nurbs".into(),
+                    span: merge_span(start.span, block_end),
+                });
+            }
+            TokenKind::Ident(kw) if kw == "let" => {
+                self.parse_let_statement(sink)?;
+            }
+            // WP-20.3 DSL v2: a user-defined feature macro.
+            TokenKind::Ident(kw) if kw == "fn" => {
+                let start = self.advance();
+                sink.macros.push(self.parse_fn_decl(start.span)?);
+            }
+            // WP-20.3 DSL v2: module import.
+            TokenKind::Ident(kw) if kw == "import" => {
+                let start = self.advance();
+                self.parse_import_decl(sink, start.span)?;
+            }
+            // WP-20.3 DSL v2: constant `if` / `else`.
+            TokenKind::Ident(kw) if kw == "if" => {
+                self.advance();
+                self.parse_if_statement(sink)?;
+            }
+            // WP-20.3 DSL v2: `for i in N { … }`.
+            TokenKind::Ident(kw) if kw == "for" => {
+                self.advance();
+                self.parse_for_statement(sink)?;
+            }
+            // WP-D2 / M01: assembly entry subset. `part(...)` / `mate(...)` are top-level
+            // declarations like `let`, so an assembly module is still one ordered module and
+            // the existing feature evaluation is unchanged.
+            TokenKind::Ident(kw) if kw == "part" => {
+                let start = self.advance();
+                sink.parts.push(self.parse_part_decl(start.span)?);
+            }
+            TokenKind::Ident(kw) if kw == "mate" => {
+                let start = self.advance();
+                sink.mates.push(self.parse_mate_decl(start.span)?);
+            }
+            _ => {
+                let t = self.peek().clone();
+                return Err(self.diag(
+                    &format!("Unexpected top-level token '{}'", t.lexeme),
+                    "Expected @param, param, sketch, surface, let, fn, import, if, for, part, or mate statement.",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    // -----------------------------------------------------------------------
+    // WP-20.3 statements
+    // -----------------------------------------------------------------------
+
+    /// `let name = <pipeline>;` (a feature) or `let name = <scalar expression>;` (a scalar).
+    ///
+    /// The two forms are told apart by look-ahead: a feature body starts with an operator call
+    /// (`extrude(…)`), which is an identifier followed by `(`. A bare `let x = op;` (a call with no
+    /// argument list) stays a feature as long as `x` is not a scalar name the module already
+    /// declared, so the pre-WP-20.3 grammar keeps working unchanged.
+    fn parse_let_statement(&mut self, sink: &mut DeclSink) -> Result<(), CompilerDiagnostic> {
+        let let_tok = self.advance();
+        let var = self.expect_ident(None)?;
+        self.expect_kind(&TokenKind::Eq, "=")?;
+        if self.starts_feature_call(sink) {
+            let mut steps = Vec::new();
+            steps.push(self.parse_pipeline_call()?);
+            while self.peek().kind == TokenKind::Pipe {
+                self.advance();
+                steps.push(self.parse_pipeline_call()?);
+            }
+            let semi = self.expect_kind(&TokenKind::Semi, ";")?;
+            if steps[0].suppressed {
+                return Err(self.diag(
+                    &format!(
+                        "the first step of pipeline '{}' is suppressed; it is the base solid of the \
+                         chain and there is nothing for the following steps to operate on",
+                        var.lexeme
+                    ),
+                    "Remove the `~` from the first step, or suppress a later one.",
+                ));
+            }
+            // WP-20.3: expand a `fn` feature macro at the call site. The expanded steps carry the
+            // call's span and a `macro_origin`, so the lossless rewriter refuses to splice them
+            // (they have no source text of their own).
+            if let Some(index) = sink.macros.iter().position(|m| m.name == steps[0].op_name) {
+                let decl = sink.macros[index].clone();
+                let expanded = self.expand_macro_call(&decl, &steps[0])?;
+                steps.splice(0..1, expanded);
+            }
+            sink.features.push(FeaturePipeline {
+                var_name: var.lexeme,
+                steps,
+                semi_span: semi.span,
+                span: merge_span(let_tok.span, semi.span),
+                derived: None,
+            });
+            let index = sink.features.len() - 1;
+            self.apply_loop_renames_to_feature(sink, index);
+            return Ok(());
+        }
+        let value = self.parse_expr()?;
+        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
+        // A literal-only binding is also usable as an `if` condition / `for` bound. One that reads a
+        // `@param` is *not*: the parameter can be overridden at evaluation time, so folding it here
+        // would silently ignore the override.
+        if let Ok(constant) = self.const_scalar(&value, &sink.const_env) {
+            sink.const_env.insert(var.lexeme.clone(), constant);
+        }
+        sink.scalars.push(ScalarBinding {
+            name: var.lexeme,
+            value,
+            span: merge_span(let_tok.span, semi.span),
+        });
+        let index = sink.scalars.len() - 1;
+        self.apply_loop_renames_to_scalar(sink, index);
+        Ok(())
+    }
+
+    /// True when the token after `let name =` starts an operator call rather than a scalar.
+    fn starts_feature_call(&self, sink: &DeclSink) -> bool {
+        // `let x = ~op(…)` is a (rejected, see below) suppressed base step, not a scalar.
+        if self.peek().kind == TokenKind::Tilde {
+            return true;
+        }
+        match &self.peek().kind {
+            TokenKind::Ident(name) => {
+                if crate::evaluator::is_math_function(name) {
+                    return false;
+                }
+                if self
+                    .tokens
+                    .get(self.pos + 1)
+                    .is_some_and(|t| t.kind == TokenKind::LParen)
+                {
+                    return true;
+                }
+                !sink.param_env.contains_key(name)
+                    && !sink.const_env.contains_key(name)
+                    && !sink.scalar_is_declared(name)
+            }
+            _ => false,
+        }
+    }
+
+    /// `fn pad(len = 20.0mm, wid = 10.0mm, d = 4.0mm) = extrude(…) |> fillet(…);`
+    fn parse_fn_decl(&mut self, start: SourceSpanContract) -> Result<FeatureMacroDecl, CompilerDiagnostic> {
+        let name = self.expect_ident(None)?;
+        self.expect_kind(&TokenKind::LParen, "(")?;
+        let mut params = Vec::new();
+        while self.peek().kind != TokenKind::RParen && self.peek().kind != TokenKind::Eof {
+            let param = self.expect_ident(None)?;
+            let default = if self.peek().kind == TokenKind::Eq {
+                self.advance();
+                Some(self.parse_expr()?)
+            } else {
+                None
+            };
+            if params.iter().any(|p: &MacroParam| p.name == param.lexeme) {
+                return Err(self.diag(
+                    &format!("duplicate parameter '{}' in fn '{}'", param.lexeme, name.lexeme),
+                    "Give every macro parameter a distinct name.",
+                ));
+            }
+            params.push(MacroParam {
+                name: param.lexeme,
+                default,
+            });
+            if self.peek().kind == TokenKind::Comma {
+                self.advance();
+            } else {
+                break;
+            }
+        }
+        self.expect_kind(&TokenKind::RParen, ")")?;
+        self.expect_kind(&TokenKind::Eq, "=")?;
+        let mut body = Vec::new();
+        body.push(self.parse_pipeline_call()?);
+        while self.peek().kind == TokenKind::Pipe {
+            self.advance();
+            body.push(self.parse_pipeline_call()?);
+        }
+        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
+        Ok(FeatureMacroDecl {
+            name: name.lexeme,
+            params,
+            body,
+            span: merge_span(start, semi.span),
+        })
+    }
+
+    /// `import "lib/pocket.aether";`
+    ///
+    /// Only the imported module's `fn` macros and scalar bindings are merged. Sketches and feature
+    /// pipelines are **not**: their spans point into the imported file, and merging them would let
+    /// the lossless rewriter splice text that does not belong to this source.
+    fn parse_import_decl(&mut self, sink: &mut DeclSink, start: SourceSpanContract) -> Result<(), CompilerDiagnostic> {
+        let path_token = self.peek().clone();
+        let TokenKind::StringLit(written) = path_token.kind.clone() else {
+            return Err(self.diag(
+                "import must be followed by a quoted path",
+                "Write `import \"lib/pocket.aether\";`.",
+            ));
+        };
+        self.advance();
+        let semi = self.expect_kind(&TokenKind::Semi, ";")?;
+        let resolved = self.resolve_import_path(&written)?;
+        let canonical = std::fs::canonicalize(&resolved).unwrap_or_else(|_| resolved.clone());
+        if self.import_stack.contains(&canonical) {
+            return Err(self.diag(
+                &format!("cyclic import of '{}'", resolved.display()),
+                "Break the import cycle: an imported module must not import one of its importers.",
+            ));
+        }
+        let text = std::fs::read_to_string(&resolved).map_err(|error| {
+            self.diag(
+                &format!("cannot read imported module '{}': {error}", resolved.display()),
+                "Check the path; a relative import resolves against the importing file's directory.",
+            )
+        })?;
+        let imported =
+            parse_module_from(&text, Some(resolved.clone()), self.import_stack.clone()).map_err(|error| {
+                self.diag(
+                    &format!("imported module '{}' does not compile: {error}", resolved.display()),
+                    "Fix the imported module first.",
+                )
+            })?;
+        for macro_decl in imported.macros {
+            if sink.macros.iter().any(|m| m.name == macro_decl.name) {
+                return Err(self.diag(
+                    &format!(
+                        "import '{}' defines fn '{}', which this module already declares",
+                        resolved.display(),
+                        macro_decl.name
+                    ),
+                    "Rename one of the two macros.",
+                ));
+            }
+            sink.macros.push(macro_decl);
+        }
+        for scalar in imported.scalars {
+            if sink.scalar_is_declared(&scalar.name) || sink.param_env.contains_key(&scalar.name) {
+                return Err(self.diag(
+                    &format!(
+                        "import '{}' defines '{}', which this module already declares",
+                        resolved.display(),
+                        scalar.name
+                    ),
+                    "Rename one of the two bindings.",
+                ));
+            }
+            sink.scalars.push(scalar);
+        }
+        sink.imports.push(ImportDecl {
+            path: written,
+            resolved: resolved.display().to_string(),
+            span: merge_span(start, semi.span),
+        });
+        Ok(())
+    }
+
+    fn resolve_import_path(&self, written: &str) -> Result<std::path::PathBuf, CompilerDiagnostic> {
+        let candidate = std::path::PathBuf::from(written);
+        if candidate.is_absolute() {
+            return Ok(candidate);
+        }
+        match &self.file {
+            Some(file) => {
+                let base = file.parent().unwrap_or_else(|| std::path::Path::new("."));
+                Ok(base.join(candidate))
+            }
+            None => Ok(std::env::current_dir()
+                .unwrap_or_else(|_| std::path::PathBuf::from("."))
+                .join(candidate)),
+        }
+    }
+
+    /// `if <condition> { … } [else if <condition> { … }]* [else { … }]`
+    ///
+    /// The condition must fold from literals, because a `@param` value can be overridden at
+    /// evaluation time and the branch is chosen at parse time. Exactly one branch reaches the sink:
+    /// after a branch is taken every later branch is skipped, and an `else if` chain keeps testing
+    /// until one matches.
+    fn parse_if_statement(&mut self, sink: &mut DeclSink) -> Result<(), CompilerDiagnostic> {
+        let mut taken = self.parse_condition(&sink.const_env)?;
+        if taken {
+            self.parse_braced_block(sink)?;
+        } else {
+            self.skip_brace_block()?;
+        }
+        while self.is_else(&self.peek().kind) {
+            self.advance();
+            if matches!(&self.peek().kind, TokenKind::Ident(kw) if kw == "if") {
+                self.advance();
+                let nested = self.parse_condition(&sink.const_env)?;
+                if !taken && nested {
+                    self.parse_braced_block(sink)?;
+                    taken = true;
+                } else {
+                    self.skip_brace_block()?;
+                }
+                continue;
+            }
+            if taken {
+                self.skip_brace_block()?;
+            } else {
+                self.parse_braced_block(sink)?;
+            }
+            break;
+        }
+        Ok(())
+    }
+
+    fn is_else(&self, kind: &TokenKind) -> bool {
+        matches!(kind, TokenKind::Ident(kw) if kw == "else")
+    }
+
+    fn parse_braced_block(&mut self, sink: &mut DeclSink) -> Result<(), CompilerDiagnostic> {
+        self.expect_kind(&TokenKind::LBrace, "{")?;
+        while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
+            self.parse_statement(sink)?;
+        }
+        self.expect_kind(&TokenKind::RBrace, "}")?;
+        Ok(())
+    }
+
+    /// `for <var> in <count> { … }` — emits one copy of the body per iteration, with the loop
+    /// variable substituted by the iteration index and every name the body declares suffixed with
+    /// that index.
+    fn parse_for_statement(&mut self, sink: &mut DeclSink) -> Result<(), CompilerDiagnostic> {
+        let var = self.expect_ident(None)?;
+        self.expect_ident(Some("in"))?;
+        let bound_expr = self.parse_expr()?;
+        let count = self.const_scalar(&bound_expr, &sink.const_env).map_err(|error| {
+            self.diag(
+                &error,
+                "A `for` bound must fold from literals (`for i in 4`), because a @param value can be \
+                 overridden at evaluation time.",
+            )
+        })?;
+        if !(count.is_finite() && count >= 0.0 && count.fract() == 0.0 && count <= 1024.0) {
+            return Err(self.diag(
+                &format!("the `for` bound must be a whole number of iterations in 0..=1024, got {count}"),
+                "Write e.g. `for i in 4 { … }`.",
+            ));
+        }
+        let iterations = count as usize;
+        let block_start = self.pos;
+        for index in 0..iterations {
+            // Re-read the same `{ … }` token range once per iteration: the body is written once in
+            // the source and every iteration is a real copy of it with the loop variable bound to
+            // that iteration's index.
+            self.pos = block_start;
+            sink.loops.push(LoopCtx {
+                var: var.lexeme.clone(),
+                index,
+                renamed: HashMap::new(),
+            });
+            let body = self.parse_braced_block(sink);
+            sink.loops.pop();
+            body?;
+        }
+        Ok(())
+    }
+
+    /// Fold a parse-time constant expression: literals, already-declared literal scalars and the
+    /// built-in math functions. Anything that reads a `@param` is refused with the reason.
+    fn const_scalar(&self, expr: &Expr, env: &HashMap<String, f64>) -> Result<f64, String> {
+        match expr {
+            Expr::Number { value, unit, .. } => Ok(Quantity::from_contract_unit(*value, *unit).value),
+            Expr::UnaryNeg(inner, _) => Ok(-self.const_scalar(inner, env)?),
+            Expr::Binary { op, left, right, .. } => {
+                let l = self.const_scalar(left, env)?;
+                let r = self.const_scalar(right, env)?;
+                match op {
+                    BinaryOp::Add => Ok(l + r),
+                    BinaryOp::Sub => Ok(l - r),
+                    BinaryOp::Mul => Ok(l * r),
+                    BinaryOp::Div => {
+                        if r == 0.0 {
+                            Err("division by zero in a constant expression".to_string())
+                        } else {
+                            Ok(l / r)
+                        }
+                    }
+                }
+            }
+            Expr::Ident(name, _) => env.get(name).copied().ok_or_else(|| {
+                format!(
+                    "'{name}' is not a literal constant here: only a scalar `let` whose value folds \
+                     from literals can be read by `if` / `for`"
+                )
+            }),
+            Expr::Call { name, args, .. } => {
+                let values = args
+                    .iter()
+                    .map(|arg| self.const_scalar(arg, env))
+                    .collect::<Result<Vec<_>, _>>()?;
+                crate::evaluator::eval_math_function(name, &values)
+            }
+            Expr::String(_, _) | Expr::VecLit(_, _) | Expr::Selector(_, _) => {
+                Err("a constant `if` / `for` value must be a number".to_string())
+            }
+        }
+    }
+
+    /// Parse `expr [<op> expr]` and fold it. Without a comparison operator the value is truthy when
+    /// it is not zero, so `if flag { … }` works with `let flag = 1.0;`.
+    fn parse_condition(&mut self, env: &HashMap<String, f64>) -> Result<bool, CompilerDiagnostic> {
+        let lhs_expr = self.parse_expr()?;
+        let lhs = self
+            .const_scalar(&lhs_expr, env)
+            .map_err(|error| self.diag(&error, "An `if` condition must be a compile-time constant."))?;
+        let op = self.peek().kind.clone();
+        let comparison = match op {
+            TokenKind::Lt => Some(0u8),
+            TokenKind::Le => Some(1),
+            TokenKind::Gt => Some(2),
+            TokenKind::Ge => Some(3),
+            TokenKind::EqEq => Some(4),
+            TokenKind::Ne => Some(5),
+            _ => None,
+        };
+        let Some(code) = comparison else {
+            return Ok(lhs != 0.0);
+        };
+        self.advance();
+        let rhs_expr = self.parse_expr()?;
+        let rhs = self
+            .const_scalar(&rhs_expr, env)
+            .map_err(|error| self.diag(&error, "An `if` condition must be a compile-time constant."))?;
+        // Comparing lengths is exact in millimetres; a tiny tolerance keeps `if 6.0mm > 0.2in`
+        // (0.2in = 5.08mm) from being decided by float noise.
+        let tolerance = 1e-9 * lhs.abs().max(rhs.abs()).max(1.0);
+        Ok(match code {
+            0 => lhs < rhs - tolerance,
+            1 => lhs <= rhs + tolerance,
+            2 => lhs > rhs + tolerance,
+            3 => lhs >= rhs - tolerance,
+            4 => (lhs - rhs).abs() <= tolerance,
+            _ => (lhs - rhs).abs() > tolerance,
+        })
+    }
+
+    /// Expand one `fn` macro call into its body steps with the parameters substituted.
+    fn expand_macro_call(
+        &self,
+        decl: &FeatureMacroDecl,
+        call: &PipelineCall,
+    ) -> Result<Vec<PipelineCall>, CompilerDiagnostic> {
+        let macro_name = decl.name.as_str();
+        let mut map: HashMap<String, Expr> = HashMap::new();
+        for arg in &call.args {
+            let param = if let Some(rest) = arg.name.strip_prefix("arg") {
+                rest.parse::<usize>().ok().and_then(|index| decl.params.get(index))
+            } else {
+                decl.params.iter().find(|p| p.name == arg.name)
+            };
+            let Some(param) = param else {
+                return Err(self.diag(
+                    &format!("fn '{}' takes no argument named '{}'", macro_name, arg.name),
+                    &format!(
+                        "Declared parameters: {}.",
+                        if decl.params.is_empty() {
+                            "(none)".to_string()
+                        } else {
+                            decl.params
+                                .iter()
+                                .map(|p| p.name.clone())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        }
+                    ),
+                ));
+            };
+            if map.insert(param.name.clone(), arg.value.clone()).is_some() {
+                return Err(self.diag(
+                    &format!("fn '{}' receives '{}' twice", macro_name, param.name),
+                    "Pass each parameter once (named or positional, not both).",
+                ));
+            }
+        }
+        for param in &decl.params {
+            if map.contains_key(&param.name) {
+                continue;
+            }
+            match &param.default {
+                Some(default) => {
+                    map.insert(param.name.clone(), default.clone());
+                }
+                None => {
                     return Err(self.diag(
-                        &format!("Unexpected top-level token '{}'", t.lexeme),
-                        "Expected @param, param, sketch, surface, let, part, or mate statement.",
-                    ));
+                        &format!("fn '{}' requires the argument '{}'", macro_name, param.name),
+                        "Pass it at the call site; it has no default in the macro definition.",
+                    ))
                 }
             }
         }
+        let mut out = Vec::with_capacity(decl.body.len());
+        for step in &decl.body {
+            let args = step
+                .args
+                .iter()
+                .map(|arg| NamedArg {
+                    name: arg.name.clone(),
+                    value: respan_expr(&map_idents(&arg.value, &map), call.span),
+                    span: call.span,
+                })
+                .collect();
+            out.push(PipelineCall {
+                op_name: step.op_name.clone(),
+                args,
+                span: call.span,
+                suppressed: step.suppressed,
+                macro_origin: Some(format!("fn '{macro_name}'")),
+            });
+        }
+        Ok(out)
+    }
 
-        Ok(ModuleAst {
-            params,
-            sketches,
-            surfaces,
-            features,
-            pmi_tags,
-            parts,
-            mates,
-        })
+    // -----------------------------------------------------------------------
+    // `for`-body renaming
+    // -----------------------------------------------------------------------
+
+    fn apply_loop_renames_to_feature(&mut self, sink: &mut DeclSink, index: usize) {
+        if sink.loops.is_empty() {
+            return;
+        }
+        let depths = sink.loops.len();
+        let mut name = sink.features[index].var_name.clone();
+        for depth in 0..depths {
+            let loop_var = sink.loops[depth].var.clone();
+            let loop_index = sink.loops[depth].index;
+            // 1) the loop variable becomes the iteration's literal value.
+            let loop_map = HashMap::from([(
+                loop_var,
+                Expr::Number {
+                    value: loop_index as f64,
+                    unit: PhysicalUnit::Dimensionless,
+                    span: sink.features[index].span,
+                },
+            )]);
+            map_pipeline_idents(&mut sink.features[index], &loop_map);
+            // 2) names this body already declared in this iteration keep their suffix.
+            let pairs: Vec<(String, String)> = sink.loops[depth]
+                .renamed
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            for (original, suffixed) in pairs {
+                let rename_map = HashMap::from([(original, Expr::Ident(suffixed, sink.features[index].span))]);
+                map_pipeline_idents(&mut sink.features[index], &rename_map);
+            }
+            // 3) this iteration's own name gets the suffix.
+            let suffixed = format!("{name}_{loop_index}");
+            sink.loops[depth].renamed.insert(name.clone(), suffixed.clone());
+            name = suffixed;
+        }
+        sink.features[index].var_name = name;
+        let origin = {
+            let innermost = &sink.loops[depths - 1];
+            format!("for '{}' iteration {}", innermost.var, innermost.index)
+        };
+        sink.features[index].derived = Some(origin);
+    }
+
+    fn apply_loop_renames_to_scalar(&mut self, sink: &mut DeclSink, index: usize) {
+        if sink.loops.is_empty() {
+            return;
+        }
+        let depths = sink.loops.len();
+        let mut name = sink.scalars[index].name.clone();
+        for depth in 0..depths {
+            let loop_var = sink.loops[depth].var.clone();
+            let loop_index = sink.loops[depth].index;
+            let loop_map = HashMap::from([(
+                loop_var,
+                Expr::Number {
+                    value: loop_index as f64,
+                    unit: PhysicalUnit::Dimensionless,
+                    span: sink.scalars[index].span,
+                },
+            )]);
+            sink.scalars[index].value = map_idents(&sink.scalars[index].value, &loop_map);
+            let pairs: Vec<(String, String)> = sink.loops[depth]
+                .renamed
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            for (original, suffixed) in pairs {
+                let rename_map = HashMap::from([(original, Expr::Ident(suffixed, sink.scalars[index].span))]);
+                sink.scalars[index].value = map_idents(&sink.scalars[index].value, &rename_map);
+            }
+            let suffixed = format!("{name}_{loop_index}");
+            sink.loops[depth].renamed.insert(name.clone(), suffixed.clone());
+            name = suffixed;
+        }
+        sink.scalars[index].name = name;
     }
 
     /// WP-D2 / M01: `part("NAME", solid = <let>);` or `part("NAME", file = "part.stp", ...);`.
@@ -992,6 +1616,12 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_pipeline_call(&mut self) -> Result<PipelineCall, CompilerDiagnostic> {
+        // WP-20.3: `|> ~fillet(…)` keeps the step in the source but skips it at evaluation time.
+        let mut suppressed = false;
+        if self.peek().kind == TokenKind::Tilde {
+            self.advance();
+            suppressed = true;
+        }
         let op = self.expect_ident(None)?;
         let args = if self.peek().kind == TokenKind::LParen {
             self.parse_arg_list()?
@@ -1010,6 +1640,8 @@ impl<'a> Parser<'a> {
                 end_line: end_span.end_line,
                 end_col: end_span.end_col,
             },
+            suppressed,
+            macro_origin: None,
         })
     }
 
@@ -1152,6 +1784,28 @@ impl<'a> Parser<'a> {
             }
             TokenKind::Ident(id) => {
                 self.advance();
+                // WP-20.3: a built-in math call — `sqrt(area)`, `sin(30.0deg)`, `min(a, b)`.
+                // `faces` / `edges` / `vertices` are handled above as selectors, and a user `fn`
+                // macro is a *feature* statement, never an expression, so an identifier followed by
+                // `(` inside an argument list can only be a math call.
+                if self.peek().kind == TokenKind::LParen {
+                    self.advance();
+                    let mut args = Vec::new();
+                    while self.peek().kind != TokenKind::RParen && self.peek().kind != TokenKind::Eof {
+                        args.push(self.parse_expr()?);
+                        if self.peek().kind == TokenKind::Comma {
+                            self.advance();
+                        } else {
+                            break;
+                        }
+                    }
+                    let end = self.expect_kind(&TokenKind::RParen, ")")?;
+                    return Ok(Expr::Call {
+                        name: id,
+                        args,
+                        span: merge_span(t.span, end.span),
+                    });
+                }
                 Ok(Expr::Ident(id, t.span))
             }
             _ => Err(self.diag(
@@ -1743,5 +2397,77 @@ fn merge_span(a: SourceSpanContract, b: SourceSpanContract) -> SourceSpanContrac
         start_col: a.start_col,
         end_line: b.end_line,
         end_col: b.end_col,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// WP-20.3: expression / pipeline rewriting used by `fn` macro expansion and `for` unrolling
+// ---------------------------------------------------------------------------
+
+/// Replace every `Ident(name)` whose name is a key of `map` with the mapped expression.
+///
+/// This is the whole substitution engine: a `fn` parameter becomes the call-site argument, and a
+/// `for` variable becomes its iteration literal. It deliberately does **not** touch `String` or
+/// `Selector` nodes — a name inside a quoted string is text, not a binding.
+fn map_idents(expr: &Expr, map: &HashMap<String, Expr>) -> Expr {
+    match expr {
+        Expr::Ident(name, span) => match map.get(name) {
+            Some(replacement) => replacement.clone(),
+            None => Expr::Ident(name.clone(), *span),
+        },
+        Expr::Number { .. } | Expr::String(..) | Expr::Selector(..) => expr.clone(),
+        Expr::VecLit(items, span) => Expr::VecLit(items.iter().map(|item| map_idents(item, map)).collect(), *span),
+        Expr::UnaryNeg(inner, span) => Expr::UnaryNeg(Box::new(map_idents(inner, map)), *span),
+        Expr::Binary { op, left, right, span } => Expr::Binary {
+            op: *op,
+            left: Box::new(map_idents(left, map)),
+            right: Box::new(map_idents(right, map)),
+            span: *span,
+        },
+        Expr::Call { name, args, span } => Expr::Call {
+            name: name.clone(),
+            args: args.iter().map(|arg| map_idents(arg, map)).collect(),
+            span: *span,
+        },
+    }
+}
+
+/// Give every node of an expanded expression the call site's span.
+///
+/// A macro body lives in the `.aether` file that *declares* the macro, so its spans address another
+/// file's bytes. Re-pointing them at the call site means a diagnostic (or a buggy caller) can never
+/// splice text into the wrong file.
+fn respan_expr(expr: &Expr, span: SourceSpanContract) -> Expr {
+    match expr {
+        Expr::Number { value, unit, .. } => Expr::Number {
+            value: *value,
+            unit: *unit,
+            span,
+        },
+        Expr::String(text, _) => Expr::String(text.clone(), span),
+        Expr::Ident(name, _) => Expr::Ident(name.clone(), span),
+        Expr::VecLit(items, _) => Expr::VecLit(items.iter().map(|item| respan_expr(item, span)).collect(), span),
+        Expr::Selector(sel, _) => Expr::Selector(sel.clone(), span),
+        Expr::UnaryNeg(inner, _) => Expr::UnaryNeg(Box::new(respan_expr(inner, span)), span),
+        Expr::Binary { op, left, right, .. } => Expr::Binary {
+            op: *op,
+            left: Box::new(respan_expr(left, span)),
+            right: Box::new(respan_expr(right, span)),
+            span,
+        },
+        Expr::Call { name, args, .. } => Expr::Call {
+            name: name.clone(),
+            args: args.iter().map(|arg| respan_expr(arg, span)).collect(),
+            span,
+        },
+    }
+}
+
+/// Apply an identifier substitution to every argument of every step of a pipeline.
+fn map_pipeline_idents(pipeline: &mut FeaturePipeline, map: &HashMap<String, Expr>) {
+    for step in &mut pipeline.steps {
+        for arg in &mut step.args {
+            arg.value = map_idents(&arg.value, map);
+        }
     }
 }

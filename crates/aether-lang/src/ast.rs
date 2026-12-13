@@ -19,6 +19,70 @@ pub struct ModuleAst {
     /// WP-D2 / M01: top-level `mate(...)` declarations of an assembly module.
     #[serde(default)]
     pub mates: Vec<MateDecl>,
+    /// WP-20.3: scalar `let` bindings (`let half = side * 0.5 + 2.0mm;`), in declaration order.
+    ///
+    /// They are **not** folded at parse time: the evaluator appends them to the scalar environment
+    /// after `@param` (and after any design-table override), so a binding that reads an overridden
+    /// parameter really follows the override instead of the declared default.
+    #[serde(default)]
+    pub scalars: Vec<ScalarBinding>,
+    /// WP-20.3: `fn` feature macros, in declaration order (imported ones first).
+    #[serde(default)]
+    pub macros: Vec<FeatureMacroDecl>,
+    /// WP-20.3: `import "<path>";` declarations, with the path that was actually resolved.
+    #[serde(default)]
+    pub imports: Vec<ImportDecl>,
+}
+
+/// WP-20.3: one scalar `let` binding — `let half = side * 0.5 + 2.0mm;`.
+///
+/// The value is kept as an expression so it is evaluated against the *evaluation-time* parameter
+/// environment. A binding whose value folds with literals alone is additionally usable as an
+/// `if` condition / `for` bound, which is the only place the parser needs a compile-time value.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScalarBinding {
+    pub name: String,
+    pub value: Expr,
+    /// The whole `let … ;` statement.
+    pub span: SourceSpanContract,
+}
+
+/// WP-20.3: one parameter of a `fn` feature macro. `default == None` means the argument is
+/// required at every call site.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MacroParam {
+    pub name: String,
+    pub default: Option<Expr>,
+}
+
+/// WP-20.3: `fn pad(len = 20.0mm, wid = 10.0mm, d = 4.0mm) = extrude(…) |> fillet(…);`
+///
+/// A feature macro is expanded at **parse** time: a `let p = pad(len = 30.0mm);` statement becomes
+/// the macro's pipeline steps with the parameters substituted, marked
+/// [`PipelineCall::macro_origin`]. Because the expansion has no source text of its own, the lossless
+/// rewriter refuses to edit an expanded step and points at the call site instead.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FeatureMacroDecl {
+    pub name: String,
+    pub params: Vec<MacroParam>,
+    pub body: Vec<PipelineCall>,
+    /// The whole `fn … ;` statement.
+    pub span: SourceSpanContract,
+}
+
+/// WP-20.3: `import "lib/pocket.aether";`.
+///
+/// Only the imported module's **macros** and **scalar bindings** are merged: those carry no source
+/// text in the importing file, which is what keeps the lossless rewriter sound (a sketch or feature
+/// imported from another file would have spans pointing into a different file).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportDecl {
+    /// The path exactly as written in the source.
+    pub path: String,
+    /// The path that was actually read (absolute, or resolved against the importing file's
+    /// directory / the working directory when no source path is known).
+    pub resolved: String,
+    pub span: SourceSpanContract,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -176,6 +240,12 @@ pub struct FeaturePipeline {
     /// WP-20.2: the span of the **whole** `let … = …;` statement — from `let` through the `;`.
     /// A lossless rewriter needs the statement boundary to delete or replace a feature step.
     pub span: SourceSpanContract,
+    /// WP-20.3: `Some(origin)` when this pipeline does not exist in the source as written —
+    /// it was produced by a `fn` feature macro expansion (`"macro 'pad'"`) or by a `for` body
+    /// (`"for 'i'"`). The lossless rewriter refuses to splice such a pipeline: its [`Self::span`]
+    /// is the enclosing construct's span, not a region that belongs to this pipeline alone.
+    #[serde(default)]
+    pub derived: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -183,6 +253,18 @@ pub struct PipelineCall {
     pub op_name: String,
     pub args: Vec<NamedArg>,
     pub span: SourceSpanContract,
+    /// WP-20.3: `|> ~fillet(…)` — the step stays in the source (so the comment/formatting around
+    /// it is untouched and it can be un-suppressed without re-typing it) but evaluation skips it.
+    ///
+    /// The **first** step of a pipeline can never be suppressed: it is the base solid of the chain,
+    /// and the parser refuses it rather than letting a later step run against no solid.
+    #[serde(default)]
+    pub suppressed: bool,
+    /// WP-20.3: set when this step came from a `fn` feature macro body. Such a step has no source
+    /// text of its own; [`Self::span`] is the call site's span so any diagnostic still points at
+    /// something the user wrote.
+    #[serde(default)]
+    pub macro_origin: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -292,6 +374,18 @@ pub enum Expr {
         right: Box<Expr>,
         span: SourceSpanContract,
     },
+    /// WP-20.3: a call to a built-in math function — `sqrt(area)`, `sin(30.0deg)`, `min(a, b)`.
+    ///
+    /// This is deliberately a *built-in only* node: there is no user-defined scalar function
+    /// (`fn` defines feature macros, not scalar functions), so the evaluator owns the whole
+    /// function table and an unknown name is a hard error rather than a silently-missing value.
+    /// It is evaluated at evaluation time, never folded at parse time, so a parameter override
+    /// really changes the result.
+    Call {
+        name: String,
+        args: Vec<Expr>,
+        span: SourceSpanContract,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -311,7 +405,8 @@ impl Expr {
             | Self::VecLit(_, span)
             | Self::Selector(_, span)
             | Self::UnaryNeg(_, span)
-            | Self::Binary { span, .. } => *span,
+            | Self::Binary { span, .. }
+            | Self::Call { span, .. } => *span,
         }
     }
 
