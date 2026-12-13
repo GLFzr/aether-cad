@@ -333,7 +333,9 @@ impl HlrCurve2D {
 /// Evaluate a (possibly rational) B-spline at parameter `t` with the de Boor algorithm.
 ///
 /// Returns `None` for a malformed triple (control points / knots / weights of inconsistent length)
-/// or a parameter outside the knot domain, so a caller never draws a fabricated point.
+/// or a parameter outside the knot domain, so a caller never draws a fabricated point. Every index
+/// is obtained through `checked_*` / `get`: the triple comes from a STEP file, so a malformed knot
+/// vector must degrade to "no point", never to a panic.
 fn spline_point_at(
     degree: usize,
     poles: &[Point2<f64>],
@@ -341,43 +343,44 @@ fn spline_point_at(
     weights: &[f64],
     t: f64,
 ) -> Option<Point2<f64>> {
-    let n = poles.len();
-    if degree == 0 || n < degree + 1 || knots.len() != n + degree + 1 || weights.len() != n {
+    let count = poles.len();
+    if degree == 0 || count < degree + 1 || knots.len() != count + degree + 1 || weights.len() != count {
         return None;
     }
-    let first = knots[degree];
-    let last = knots[n];
-    if !t.is_finite() || !first.is_finite() || !last.is_finite() {
+    let first = *knots.get(degree)?;
+    let last = *knots.get(count)?;
+    if !t.is_finite() || !first.is_finite() || !last.is_finite() || last <= first {
         return None;
     }
     let t = t.clamp(first, last);
-    // Knot span index by bisection (`knots[degree] <= t <= knots[n]`).
-    let mut span = degree;
+    // Knot span index by bisection (`knots[degree] <= t <= knots[count]`).
     let mut lo = degree;
-    let mut hi = n;
-    while hi - lo > 1 {
+    let mut hi = count;
+    while hi.checked_sub(lo)? > 1 {
         let mid = (lo + hi) / 2;
-        if t < knots[mid] {
-            hi = mid;
-        } else {
-            lo = mid;
+        match knots.get(mid) {
+            Some(knot) if t < *knot => hi = mid,
+            Some(_) => lo = mid,
+            None => return None,
         }
     }
-    span = span.max(lo).min(n - 1);
+    let span = lo.clamp(degree, count.checked_sub(1)?);
     // Homogeneous de Boor: (w.x, w.y, w).
-    let mut d: Vec<[f64; 3]> = (0..=degree)
-        .map(|j| {
-            let index = span + j - degree;
-            let w = weights.get(index).copied().unwrap_or(1.0);
-            [poles[index].x * w, poles[index].y * w, w]
-        })
-        .collect();
+    let mut d: Vec<[f64; 3]> = Vec::with_capacity(degree + 1);
+    for j in 0..=degree {
+        let index = span.checked_add(j)?.checked_sub(degree)?;
+        let pole = poles.get(index)?;
+        let w = *weights.get(index)?;
+        d.push([pole.x * w, pole.y * w, w]);
+    }
     for r in 1..=degree {
         for j in (r..=degree).rev() {
-            let index = span + j - degree;
-            let denominator = knots[index + degree + 1 - r] - knots[index];
+            let index = span.checked_add(j)?.checked_sub(degree)?;
+            let left = *knots.get(index)?;
+            let right = *knots.get(index.checked_add(degree)?.checked_add(1)?.checked_sub(r)?)?;
+            let denominator = right - left;
             let alpha = if denominator.abs() > 1e-300 {
-                (t - knots[index]) / denominator
+                (t - left) / denominator
             } else {
                 0.0
             };
@@ -397,72 +400,254 @@ fn spline_point_at(
     point.coords.iter().all(|c| c.is_finite()).then_some(point)
 }
 
+/// Boehm's **single-knot insertion** into a non-periodic B-spline, as a total function.
+///
+/// The span index `i` is the last index with `knots[i] <= value`, so `value` lies in
+/// `[knots[i], knots[i + 1])`; a legal insertion span needs `degree <= i < poles.len()`, and the
+/// affected poles are `i - degree + 1 ..= i` (with `s` the value's current multiplicity, the pure
+/// copies run up to `i - s`):
+///
+/// ```text
+/// Q[j] = P[j]                       for j = 0 ..= i - degree
+/// Q[j] = a_j P[j] + (1 - a_j) P[j-1] for j = i - degree + 1 ..= i - s,  a_j = (u - U[j]) / (U[j+p] - U[j])
+/// Q[j] = P[j - 1]                    for j = i - s + 1 ..= n + 1
+/// ```
+///
+/// Every index is derived with `checked_sub` / `get` (the loop condition is `j + degree <= i`, not
+/// `j <= i - degree`, so no subtraction can underflow) and every precondition is reported. The knot
+/// vector arrives from a STEP file, so a bad one must become an error — the previous revision
+/// indexed `poles[j]` with `j == poles.len()` and aborted the process.
+fn insert_knot_once(
+    poles: &[Point2<f64>],
+    knots: &[f64],
+    degree: usize,
+    value: f64,
+) -> Result<Vec<Point2<f64>>, String> {
+    let count = poles.len();
+    let expected_knots = count + degree + 1;
+    if knots.len() != expected_knots {
+        return Err(format!(
+            "knot insertion: a degree-{degree} spline with {count} control points needs {expected_knots} knots, got {}",
+            knots.len()
+        ));
+    }
+    if degree == 0 {
+        return Err("knot insertion: degree 0 has no interior knot to insert".to_string());
+    }
+    if !value.is_finite() {
+        return Err("knot insertion: the knot value is not finite".to_string());
+    }
+    let span = knots
+        .iter()
+        .rposition(|knot| *knot <= value)
+        .ok_or_else(|| format!("knot insertion: no knot of the vector is <= {value}"))?;
+    if span < degree {
+        return Err(format!(
+            "knot insertion: {value} falls in knot span {span}, before the first legal span {degree} \
+             (the domain starts at knot {})",
+            knots.get(degree).copied().unwrap_or(f64::NAN)
+        ));
+    }
+    if span >= count {
+        return Err(format!(
+            "knot insertion: {value} is not strictly inside the curve domain (span {span}, last pole index {})",
+            count.saturating_sub(1)
+        ));
+    }
+    let multiplicity = knots
+        .iter()
+        .take(span + 1)
+        .filter(|knot| (*knot - value).abs() <= 1e-12)
+        .count();
+    if multiplicity > degree {
+        return Err(format!(
+            "knot insertion: {value} already has multiplicity {multiplicity} > degree {degree}, \
+             which is a discontinuity rather than a knot of a curve"
+        ));
+    }
+    let blend_end = span.saturating_sub(multiplicity);
+    let first_blend = span
+        .checked_sub(degree)
+        .and_then(|value| value.checked_add(1))
+        .ok_or_else(|| format!("knot insertion: span {span} is below the degree {degree}"))?;
+    let missing = |index: usize| format!("knot insertion: control point {index} of {count} is missing");
+    let mut out: Vec<Point2<f64>> = Vec::with_capacity(count + 1);
+    for j in 0..=count {
+        let knot_overflows = j.checked_add(degree).is_none();
+        if knot_overflows {
+            return Err(format!(
+                "knot insertion: pole index {j} overflows when shifted by the degree"
+            ));
+        }
+        if j + degree <= span {
+            // j <= i - degree: untouched.
+            out.push(*poles.get(j).ok_or_else(|| missing(j))?);
+        } else if j >= first_blend && j <= blend_end {
+            // i - degree + 1 <= j <= i - s: blended.
+            let previous_index = j
+                .checked_sub(1)
+                .ok_or_else(|| "knot insertion: the blended range would start at control point 0".to_string())?;
+            let previous = *poles.get(previous_index).ok_or_else(|| missing(previous_index))?;
+            let current = *poles.get(j).ok_or_else(|| missing(j))?;
+            let u_left = *knots
+                .get(j)
+                .ok_or_else(|| format!("knot insertion: knot {j} is missing"))?;
+            let u_right = *knots
+                .get(j + degree)
+                .ok_or_else(|| format!("knot insertion: knot {} is missing", j + degree))?;
+            let denominator = u_right - u_left;
+            let alpha = if denominator.abs() > 1e-300 {
+                (value - u_left) / denominator
+            } else {
+                0.0
+            };
+            out.push(Point2::from(previous.coords * (1.0 - alpha) + current.coords * alpha));
+        } else {
+            // j >= i - s + 1: shifted by one.
+            let shifted = j
+                .checked_sub(1)
+                .ok_or_else(|| format!("knot insertion: control point {j} cannot be shifted"))?;
+            out.push(*poles.get(shifted).ok_or_else(|| missing(shifted))?);
+        }
+    }
+    if out.len() != count + 1 {
+        return Err(format!(
+            "knot insertion: expected {} control points after the insertion, produced {}",
+            count + 1,
+            out.len()
+        ));
+    }
+    Ok(out)
+}
+
 /// The exact Bézier decomposition of a **non-rational** B-spline of degree 1..=3.
 ///
 /// SVG 1.1 has no spline primitive, so the exact representation of a B-spline there is a chain of
-/// Bézier paths. The decomposition is exact (Boehm knot insertion until every interior knot has
-/// multiplicity `degree`, after which consecutive `degree + 1` poles are the Bézier control
-/// points). `None` means "SVG cannot express this curve exactly" — a rational spline or a degree
-/// above 3 — and the caller must disclose a chord fallback rather than claim exactness.
-fn spline_bezier_paths(
+/// Bézier segments. Getting them is Boehm knot insertion: every interior knot is raised to
+/// multiplicity `degree + 1`, which splits the curve into independent clamped Bézier pieces, and
+/// the poles then fall into consecutive blocks of `degree + 1` — each block is the Bézier control
+/// polygon of one piece.
+///
+/// Every rejection names its reason. The input arrives from a STEP file, so a malformed knot vector
+/// is an error to report, never a panic: the previous revision read `knots[count] == end` (the end
+/// knot of a plain Bézier) as an *interior* knot, tried to insert it, and indexed past the last
+/// pole — `index out of bounds: the len is 3 but the index is 3` on a degree-2 Bézier, which is the
+/// Wave 3 gate panic.
+pub fn spline_bezier_segments(
     degree: usize,
     poles: &[Point2<f64>],
     knots: &[f64],
     weights: &[f64],
-) -> Option<Vec<Vec<Point2<f64>>>> {
-    let n = poles.len();
-    if degree == 0 || degree > 3 || n < degree + 1 || knots.len() != n + degree + 1 {
-        return None;
+) -> Result<Vec<Vec<Point2<f64>>>, String> {
+    let count = poles.len();
+    if degree == 0 {
+        return Err("spline_to_bezier: degree 0 is a piecewise constant, not a curve".to_string());
     }
-    if weights.len() != n || weights.iter().any(|w| (w - 1.0).abs() > 1e-12) {
-        return None;
+    if degree > 3 {
+        return Err(format!(
+            "spline_to_bezier: degree {degree} has no exact SVG quadratic/cubic representation (max 3)"
+        ));
+    }
+    if count < degree + 1 {
+        return Err(format!(
+            "spline_to_bezier: {count} control points cannot carry degree {degree} (needs at least {})",
+            degree + 1
+        ));
+    }
+    let expected_knots = count + degree + 1;
+    if knots.len() != expected_knots {
+        return Err(format!(
+            "spline_to_bezier: a degree-{degree} B-spline with {count} control points needs \
+             {expected_knots} knots, got {}",
+            knots.len()
+        ));
+    }
+    if weights.len() != count {
+        return Err(format!(
+            "spline_to_bezier: {count} control points need {count} weights, got {}",
+            weights.len()
+        ));
+    }
+    if weights.iter().any(|weight| (weight - 1.0).abs() > 1e-12) {
+        return Err("spline_to_bezier: rational weights have no exact SVG quadratic/cubic form".to_string());
+    }
+    if knots.iter().any(|knot| !knot.is_finite()) {
+        return Err("spline_to_bezier: the knot vector carries a non-finite value".to_string());
+    }
+    if knots.windows(2).any(|pair| pair[1] < pair[0]) {
+        return Err("spline_to_bezier: the knot vector is not sorted".to_string());
+    }
+    let start = *knots
+        .get(degree)
+        .ok_or_else(|| "spline_to_bezier: the knot vector is shorter than the degree".to_string())?;
+    let end = *knots
+        .get(count)
+        .ok_or_else(|| "spline_to_bezier: the knot vector is shorter than the control points".to_string())?;
+    if end <= start {
+        return Err(format!(
+            "spline_to_bezier: the knot domain {start}..{end} is empty or reversed"
+        ));
+    }
+    if knots.iter().take(degree + 1).any(|knot| (*knot - start).abs() > 1e-12) {
+        return Err(format!(
+            "spline_to_bezier: the curve is not clamped at its start (the first {} knots are not all {start})",
+            degree + 1
+        ));
+    }
+    if knots.iter().skip(count).any(|knot| (*knot - end).abs() > 1e-12) {
+        return Err(format!(
+            "spline_to_bezier: the curve is not clamped at its end (the last {} knots are not all {end})",
+            degree + 1
+        ));
+    }
+    // The interior knot values **strictly inside** the domain, with their multiplicities. The end
+    // value is not interior even when it repeats before `knots[count]`.
+    let mut interior: Vec<(f64, usize)> = Vec::new();
+    for knot in knots.iter().take(count).skip(degree + 1) {
+        if (*knot - end).abs() <= 1e-12 || (*knot - start).abs() <= 1e-12 {
+            continue;
+        }
+        match interior.last_mut() {
+            Some((value, multiplicity)) if (*value - *knot).abs() < 1e-12 => *multiplicity += 1,
+            _ => interior.push((*knot, 1)),
+        }
+    }
+    if let Some((value, multiplicity)) = interior.iter().find(|(_, m)| *m > degree + 1) {
+        return Err(format!(
+            "spline_to_bezier: the interior knot {value} has multiplicity {multiplicity}, above the \
+             degree + 1 = {} a clamped piece allows",
+            degree + 1
+        ));
     }
     let mut poles: Vec<Point2<f64>> = poles.to_vec();
     let mut knots: Vec<f64> = knots.to_vec();
-    // Interior knot values and their multiplicities.
-    let mut interior: Vec<(f64, usize)> = Vec::new();
-    for &knot in knots.iter().take(n + 1).skip(degree + 1) {
-        match interior.last_mut() {
-            Some((value, count)) if (*value - knot).abs() < 1e-12 => *count += 1,
-            _ => interior.push((knot, 1)),
-        }
-    }
     for (value, multiplicity) in interior {
-        for _ in multiplicity..degree {
-            // Boehm: insert `value` once.
-            let k = knots.iter().rposition(|k| *k <= value + 1e-12)?;
-            let mut inserted: Vec<Point2<f64>> = Vec::with_capacity(poles.len() + 1);
-            for j in 0..=poles.len() {
-                if j <= k - degree {
-                    inserted.push(poles[j]);
-                } else if j >= k {
-                    inserted.push(poles[(j - 1).min(poles.len() - 1)]);
-                } else {
-                    let denominator = knots[j + degree] - knots[j];
-                    let alpha = if denominator.abs() > 1e-300 {
-                        (value - knots[j]) / denominator
-                    } else {
-                        0.0
-                    };
-                    inserted.push(Point2::from(
-                        poles[j - 1].coords * (1.0 - alpha) + poles[j].coords * alpha,
-                    ));
-                }
-            }
-            let position = knots.iter().position(|k| *k > value + 1e-12)?;
+        // Raise the multiplicity to degree + 1 so the pieces become independent clamped Béziers.
+        for _ in multiplicity..=degree {
+            let inserted = insert_knot_once(&poles, &knots, degree, value)?;
+            let position = knots
+                .iter()
+                .position(|knot| *knot - value > 1e-12)
+                .ok_or_else(|| format!("spline_to_bezier: no knot lies above {value} after inserting it"))?;
             knots.insert(position, value);
             poles = inserted;
         }
     }
-    if poles.len() < degree + 1 {
-        return None;
+    let block = degree + 1;
+    if !poles.len().is_multiple_of(block) {
+        return Err(format!(
+            "spline_to_bezier: {} control points do not split into blocks of {block}",
+            poles.len()
+        ));
     }
-    Some(
-        poles
-            .windows(degree + 1)
-            .map(|w| w.to_vec())
-            .collect::<Vec<Vec<Point2<f64>>>>(),
-    )
+    if knots.len() != poles.len() + degree + 1 {
+        return Err(format!(
+            "spline_to_bezier: the decomposed spline has {} control points but {} knots",
+            poles.len(),
+            knots.len()
+        ));
+    }
+    Ok(poles.chunks(block).map(|chunk| chunk.to_vec()).collect())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -4015,7 +4200,7 @@ fn svg_style(layer: HlrLineLayer) -> (&'static str, &'static str, &'static str) 
 /// exact curve and the caller labels it as disclosed (`data-aether-exact="trace"`) — the DXF channel
 /// writes the very same edge as a native `SPLINE`, so no exactness is lost where the format can
 /// carry it.
-fn svg_spline_path(placed: &HlrPlacedView, curve: &HlrCurve2D, flip_y: bool) -> Option<(String, bool)> {
+fn svg_spline_path(placed: &HlrPlacedView, curve: &HlrCurve2D, flip_y: bool) -> Option<(String, bool, String)> {
     let HlrCurve2D::Spline {
         degree,
         poles,
@@ -4035,7 +4220,16 @@ fn svg_spline_path(placed: &HlrPlacedView, curve: &HlrCurve2D, flip_y: bool) -> 
         }
     };
     let mut d = String::new();
-    if let Some(segments) = spline_bezier_paths(*degree, poles, knots, weights) {
+    // An exact decomposition, or a named reason why SVG 1.1 cannot carry this curve exactly.
+    let mut reason = String::new();
+    let decomposed = match spline_bezier_segments(*degree, poles, knots, weights) {
+        Ok(segments) => Some(segments),
+        Err(error) => {
+            reason = error;
+            None
+        }
+    };
+    if let Some(segments) = decomposed {
         let mut started = false;
         for segment in segments {
             let head = map(segment[0]);
@@ -4066,7 +4260,7 @@ fn svg_spline_path(placed: &HlrPlacedView, curve: &HlrCurve2D, flip_y: bool) -> 
                 }
             }
         }
-        return Some((d.trim_end().to_string(), true));
+        return Some((d.trim_end().to_string(), true, String::new()));
     }
     let (first_knot, last_knot) = match (knots.first(), knots.last()) {
         (Some(first), Some(last)) if last > first => (*first, *last),
@@ -4084,7 +4278,7 @@ fn svg_spline_path(placed: &HlrPlacedView, curve: &HlrCurve2D, flip_y: bool) -> 
             write!(d, "L{:.3},{:.3} ", p.0, p.1).unwrap();
         }
     }
-    Some((d.trim_end().to_string(), false))
+    Some((d.trim_end().to_string(), false, reason))
 }
 
 /// Write a [`HlrCurve2D::Spline`] as an SVG path (see [`svg_spline_path`]).
@@ -4097,10 +4291,11 @@ fn write_svg_spline_curve(
     dash: &str,
     flip_y: bool,
 ) {
-    let Some((path, exact)) = svg_spline_path(placed, curve, flip_y) else {
+    let Some((path, exact, reason)) = svg_spline_path(placed, curve, flip_y) else {
         return;
     };
     if !exact {
+        writeln!(svg, "<!-- aether: spline_to_bezier: {reason} -->").unwrap();
         writeln!(
             svg,
             "<!-- aether: this B-spline edge cannot be represented exactly in SVG 1.1 (no rational \

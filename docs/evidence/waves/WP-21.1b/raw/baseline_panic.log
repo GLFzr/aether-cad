@@ -1,0 +1,199 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling syn v3.0.10
+   Compiling windows-link v0.2.1
+   Compiling getrandom v0.4.3
+   Compiling jobserver v0.1.35
+   Compiling syn v2.0.119
+   Compiling find-msvc-tools v0.1.17
+   Compiling shlex v2.0.1
+   Compiling cc v1.13.0
+   Compiling autocfg v1.5.1
+   Compiling log v0.4.35
+   Compiling equivalent v1.0.3
+   Compiling libm v0.2.16
+   Compiling num-traits v0.2.19
+   Compiling bytemuck_derive v1.12.1
+   Compiling foldhash v0.2.0
+   Compiling bytemuck v1.25.2
+   Compiling unicode-width v0.1.14
+   Compiling cmake v0.1.58
+   Compiling windows-sys v0.61.2
+   Compiling fs_extra v1.3.0
+   Compiling once_cell v1.21.4
+   Compiling dunce v1.0.5
+   Compiling aws-lc-sys v0.47.0
+   Compiling winapi-util v0.1.11
+   Compiling cfg_aliases v0.2.2
+   Compiling serde_core v1.0.229
+   Compiling zeroize v1.9.2
+   Compiling typenum v1.20.1
+   Compiling aws-lc-rs v1.19.0
+   Compiling arrayvec v0.7.9
+   Compiling hybrid-array v0.4.15
+   Compiling termcolor v1.4.1
+   Compiling serde v1.0.229
+   Compiling simd-adler32 v0.3.10
+   Compiling rustls-pki-types v1.16.0
+   Compiling serde_derive v1.0.229
+   Compiling adler2 v2.0.1
+   Compiling crc32fast v1.5.6
+   Compiling hashbrown v0.17.2
+   Compiling thiserror v2.0.21
+   Compiling indexmap v2.14.2
+   Compiling block-buffer v0.12.1
+   Compiling crypto-common v0.2.2
+   Compiling link-cplusplus v1.0.12
+   Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
+   Compiling windows-result v0.4.1
+   Compiling windows-strings v0.5.1
+   Compiling thiserror-impl v2.0.21
+   Compiling zmij v1.0.23
+   Compiling filetime v0.2.30
+   Compiling rustls v0.23.48
+   Compiling khronos_api v3.1.0
+   Compiling scratch v1.0.9
+   Compiling untrusted v0.9.0
+   Compiling const-oid v0.10.3
+   Compiling digest v0.11.3
+   Compiling rustls-webpki v0.103.17
+   Compiling windows-core v0.62.2
+   Compiling miniz_oxide v0.9.1
+   Compiling serde_json v1.0.154
+   Compiling cxxbridge-flags v1.0.205
+   Compiling zerocopy v0.8.66
+   Compiling bitflags v2.13.2
+   Compiling rustc-hash v1.1.0
+   Compiling subtle v2.6.1
+   Compiling cpufeatures v0.3.1
+   Compiling paste v1.0.15
+   Compiling sha2 v0.11.3
+   Compiling cxx v1.0.205
+   Compiling flate2 v1.1.11
+   Compiling miniz_oxide v0.8.9
+   Compiling webpki-roots v1.0.12
+   Compiling fdeflate v0.3.7
+   Compiling codespan-reporting v0.13.1
+   Compiling same-file v1.0.6
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling zerocopy-derive v0.8.66
+   Compiling bitflags v1.3.2
+   Compiling xml-rs v0.8.29
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling gl_generator v0.14.0
+   Compiling png v0.17.16
+   Compiling wide v0.7.33
+   Compiling walkdir v2.5.1
+   Compiling cxx-build v1.0.205
+   Compiling minreq v3.0.0
+   Compiling tar v0.4.46
+   Compiling lzma-rust2 v0.25.0
+   Compiling naga-types v30.0.2
+   Compiling num-complex v0.4.6
+   Compiling naga v30.0.2
+   Compiling approx v0.5.1
+   Compiling num-integer v0.1.47
+   Compiling libloading v0.8.9
+   Compiling windows-threading v0.2.1
+   Compiling bit-vec v0.9.1
+   Compiling ash v0.38.0+1.3.281
+   Compiling libc v0.2.191
+   Compiling parking_lot_core v0.9.12
+   Compiling strict-num v0.1.1
+   Compiling rawpointer v0.2.1
+   Compiling arrayref v0.3.9
+   Compiling tiny-skia-path v0.11.4
+   Compiling bit-set v0.10.0
+   Compiling windows-future v0.3.2
+   Compiling num-rational v0.4.2
+   Compiling simba v0.9.1
+   Compiling cadrum v0.9.2 (G:\newcad\.worktrees\wp-21-1b\vendor\cadrum)
+   Compiling half v2.7.1
+   Compiling glutin_wgl_sys v0.6.1
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-contracts)
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling cxxbridge-macro v1.0.205
+   Compiling nalgebra-macros v0.2.2
+   Compiling crossbeam-utils v0.8.23
+   Compiling khronos-egl v6.0.0
+   Compiling allocator-api2 v0.2.22
+   Compiling raw-window-handle v0.6.2
+   Compiling static_assertions v1.1.0
+   Compiling smallvec v1.16.6
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling wgpu-types v30.0.2
+   Compiling hashbrown v0.16.1
+   Compiling nalgebra v0.33.3
+   Compiling windows v0.62.2
+   Compiling tiny-skia v0.11.4
+   Compiling wgpu-hal v30.0.2
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-kernel-occt)
+   Compiling crossbeam-epoch v0.9.21
+   Compiling presser v0.3.1
+   Compiling glam v0.34.3
+   Compiling gpu-allocator v0.28.0
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling wgpu-naga-bridge v30.0.2
+   Compiling parking_lot v0.12.5
+   Compiling ordered-float v5.5.1
+   Compiling range-alloc v0.1.5
+   Compiling glow v0.17.0
+   Compiling renderdoc-sys v1.1.0
+   Compiling crossbeam-deque v0.8.8
+   Compiling profiling v1.0.18
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-math)
+   Compiling wgpu-core v30.0.2
+   Compiling rayon-core v1.13.0
+   Compiling thiserror v1.0.69
+   Compiling litrs v1.1.0
+   Compiling document-features v0.2.12
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-kernel)
+   Compiling wgpu-core-deps-windows-linux-android v30.0.2
+   Compiling wgpu v30.0.2
+   Compiling thiserror-impl v1.0.69
+   Compiling bit-vec v0.6.3
+   Compiling bit-set v0.5.3
+   Compiling codespan-reporting v0.11.1
+   Compiling unicode-xid v0.2.6
+   Compiling either v1.19.0
+   Compiling hexf-parse v0.2.1
+   Compiling naga v0.19.2
+   Compiling rayon v1.12.0
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-assembly)
+   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-render)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-decompiler)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-app)
+   Compiling base64 v0.22.1
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5m 51s
+     Running tests\wp_k11_delivery_consistency.rs (G:/newcad/target/wt/wp-21-1b\debug\deps\wp_k11_delivery_consistency-6b542a6ff5ce8d9f.exe)
+
+running 2 tests
+test open_delivery_mesh_is_disclosed_not_silent ... ok
+test snapshot_mesh_and_stl_are_the_same_geometry ... FAILED
+
+failures:
+
+---- snapshot_mesh_and_stl_are_the_same_geometry stdout ----
+WP-K11 delivery channels:
+thread 'snapshot_mesh_and_stl_are_the_same_geometry' (1184) panicked at crates\aether-kernel\src\hlr_drafting.rs:437:40:
+index out of bounds: the len is 3 but the index is 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    snapshot_mesh_and_stl_are_the_same_geometry
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+error: test failed, to rerun pass `-p aether-app --test wp_k11_delivery_consistency`

@@ -1,0 +1,17 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 13s
+     Running tests\wp_k11_delivery_consistency.rs (G:/newcad/target/wt/wp-21-1b\debug\deps\wp_k11_delivery_consistency-6b542a6ff5ce8d9f.exe)
+
+running 2 tests
+test open_delivery_mesh_is_disclosed_not_silent ... ok
+test snapshot_mesh_and_stl_are_the_same_geometry ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+

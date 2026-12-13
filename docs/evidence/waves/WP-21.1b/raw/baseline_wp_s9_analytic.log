@@ -1,0 +1,26 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-kernel)
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-lang)
+   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-assembly)
+   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-decompiler)
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 47.64s
+     Running tests\wp_s9_honesty.rs (G:/newcad/target/wt/wp-21-1b\debug\deps\wp_s9_honesty-23535cb46754d74c.exe)
+
+running 1 test
+test legit_polygon_extrusion_fillet_not_flagged ... FAILED
+
+failures:
+
+---- legit_polygon_extrusion_fillet_not_flagged stdout ----
+
+thread 'legit_polygon_extrusion_fillet_not_flagged' (30356) panicked at crates\aether-mcp\tests\wp_s9_honesty.rs:241:5:
+the legal triangle fillet removes ~3.04% (got 0.03624); if this changed the regression no longer covers P1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    legit_polygon_extrusion_fillet_not_flagged
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-mcp --test wp_s9_honesty`
