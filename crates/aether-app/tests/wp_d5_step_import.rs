@@ -541,3 +541,39 @@ fn import_payload_forms_and_argument_errors_are_explicit() {
         "activate=false must not replace the active body"
     );
 }
+
+/// WP-18.3b regression: the two NIST samples that exposed the inner-cavity probe's `Err` must keep
+/// importing through the shipped HTTP entry.
+///
+/// Before WP-18.3b, `POST /api/import/stp` answered **422** for these files because the metadata
+/// channel's three-jittered-ray cavity probe refused a whole body when two of its three rays
+/// disagreed on one face (`... the inner-cavity probe is undecided for face 16: 2 of 3 outward rays
+/// meet the body again, 1/3 do not ...`). The cavity flag is now shell ownership (deterministic
+/// topology, no probe), so the regression is pinned at the product channel: both files import, the
+/// volume still matches the frozen CATIA reference, and the D17 honesty fields are present.
+///
+/// This test only *adds* coverage; no existing assertion in this file was changed.
+#[test]
+fn nist_samples_that_exposed_the_cavity_probe_still_import() {
+    let backend = LiveAppBackend::new();
+    for (sample, expected_volume) in NIST_BENCHMARKS.iter().take(2) {
+        let path = nist_samples_dir().join(sample);
+        let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{sample}: readable fixture: {error}"));
+        let response = import_raw(&backend, &bytes);
+        let volume = response["volume_mm3"]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{sample}: imported volume must be a number: {response}"));
+        let relative = (volume - expected_volume).abs() / expected_volume.abs();
+        assert!(
+            relative <= NIST_VOLUME_REL_TOL,
+            "{sample}: imported volume {volume} vs CATIA reference {expected_volume} (relative {relative:e} > {NIST_VOLUME_REL_TOL:e})"
+        );
+        for field in D17_FIELDS {
+            assert!(
+                response.get(field).is_some(),
+                "{sample}: the imported bundle must carry the D17 field `{field}`: {response}"
+            );
+        }
+        println!("WP-18.3b NIST import {sample}: 200, volume {volume:.6} mm3");
+    }
+}
