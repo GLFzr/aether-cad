@@ -1,0 +1,124 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-19-1\crates\aether-app)
+warning: method `path` is never used
+  --> crates\aether-app\tests\wp19_1_live_bus.rs:82:8
+   |
+69 | impl Scratch {
+   | ------------ method in this implementation
+...
+82 |     fn path(&self) -> &Path {
+   |        ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-app` (test "wp19_1_live_bus") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.48s
+     Running tests\wp19_1_live_bus.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp19_1_live_bus-097f621cbb360e57.exe)
+
+running 12 tests
+test cli_edit_is_rolled_back_by_ui_undo_through_the_shared_stack ... FAILED
+test every_session_gets_its_own_token ... FAILED
+test headless_eval_never_touches_a_running_hub ... FAILED
+test health_stays_under_five_milliseconds_while_a_job_runs ... FAILED
+test live_edit_and_live_ui_undo_close_the_loop_across_processes ... FAILED
+test live_eval_reaches_the_running_hub_and_is_pushed_over_sse ... FAILED
+test live_ui_camera_prints_the_real_client_ack ... FAILED
+test serve_zero_publishes_the_ephemeral_port_it_bound ... FAILED
+test session_events_is_a_real_event_stream_and_pushes_doc_updated ... FAILED
+test sketch_solve_answers_under_ten_milliseconds ... FAILED
+test ui_camera_command_waits_for_a_real_client_ack_and_updates_ui_state ... FAILED
+test ui_command_without_ack_times_out_with_an_explicit_error ... FAILED
+
+failures:
+
+---- cli_edit_is_rolled_back_by_ui_undo_through_the_shared_stack stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:2787
+
+thread 'cli_edit_is_rolled_back_by_ui_undo_through_the_shared_stack' (42676) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164575643783300-0\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- every_session_gets_its_own_token stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:2789
+
+thread 'every_session_gets_its_own_token' (40488) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164575646833200-1\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- headless_eval_never_touches_a_running_hub stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:2792
+
+thread 'headless_eval_never_touches_a_running_hub' (25736) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164576161871200-2\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- health_stays_under_five_milliseconds_while_a_job_runs stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:2794
+
+thread 'health_stays_under_five_milliseconds_while_a_job_runs' (28464) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164576162981900-3\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- live_edit_and_live_ui_undo_close_the_loop_across_processes stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:2796
+
+thread 'live_edit_and_live_ui_undo_close_the_loop_across_processes' (41760) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164576675334800-4\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- live_eval_reaches_the_running_hub_and_is_pushed_over_sse stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:2798
+
+thread 'live_eval_reaches_the_running_hub_and_is_pushed_over_sse' (29208) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164577184831400-5\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- live_ui_camera_prints_the_real_client_ack stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:2800
+
+thread 'live_ui_camera_prints_the_real_client_ack' (25412) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164577696754100-6\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- serve_zero_publishes_the_ephemeral_port_it_bound stdout ----
+
+thread 'serve_zero_publishes_the_ephemeral_port_it_bound' (42320) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-serve-zero-42952-1797164578209907400-7\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- session_events_is_a_real_event_stream_and_pushes_doc_updated stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:11106
+
+thread 'session_events_is_a_real_event_stream_and_pushes_doc_updated' (19672) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164638342120300-8\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- sketch_solve_answers_under_ten_milliseconds stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:11108
+
+thread 'sketch_solve_answers_under_ten_milliseconds' (40016) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164638343266700-9\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- ui_camera_command_waits_for_a_real_client_ack_and_updates_ui_state stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:11111
+
+thread 'ui_camera_command_waits_for_a_real_client_ack_and_updates_ui_state' (41456) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164638856971500-10\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+---- ui_command_without_ack_times_out_with_an_explicit_error stdout ----
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:11113
+
+thread 'ui_command_without_ack_times_out_with_an_explicit_error' (42028) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:184:9:
+the session hub must publish its discovery record at C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-42952-1797164639362030700-11\active.json (系统找不到指定的文件。 (os error 2)); `aether --live` has nothing to discover otherwise
+
+
+failures:
+    cli_edit_is_rolled_back_by_ui_undo_through_the_shared_stack
+    every_session_gets_its_own_token
+    headless_eval_never_touches_a_running_hub
+    health_stays_under_five_milliseconds_while_a_job_runs
+    live_edit_and_live_ui_undo_close_the_loop_across_processes
+    live_eval_reaches_the_running_hub_and_is_pushed_over_sse
+    live_ui_camera_prints_the_real_client_ack
+    serve_zero_publishes_the_ephemeral_port_it_bound
+    session_events_is_a_real_event_stream_and_pushes_doc_updated
+    sketch_solve_answers_under_ten_milliseconds
+    ui_camera_command_waits_for_a_real_client_ack_and_updates_ui_state
+    ui_command_without_ack_times_out_with_an_explicit_error
+
+test result: FAILED. 0 passed; 12 failed; 0 ignored; 0 measured; 0 filtered out; finished in 64.22s
+
+error: test failed, to rerun pass `-p aether-app --test wp19_1_live_bus`

@@ -1,0 +1,58 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-19-1\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 29.50s
+     Running tests\wp19_1_live_bus.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp19_1_live_bus-097f621cbb360e57.exe)
+
+running 14 tests
+test cli_edit_is_rolled_back_by_ui_undo_through_the_shared_stack ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6090
+aether session: pid=38060 port=6090 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168770874172000-0\active.json (this is what `aether --live` discovers)
+ok
+test every_session_gets_its_own_token ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6097
+aether session: pid=38060 port=6097 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168770903303300-1\active.json (this is what `aether --live` discovers)
+AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6100
+aether session: pid=38060 port=6100 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168771417759800-2\active.json (this is what `aether --live` discovers)
+ok
+test headless_eval_never_touches_a_running_hub ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6104
+aether session: pid=38060 port=6104 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168771440398700-3\active.json (this is what `aether --live` discovers)
+ok
+test health_stays_under_five_milliseconds_while_a_job_runs ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6110
+aether session: pid=38060 port=6110 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168772521176000-4\active.json (this is what `aether --live` discovers)
+[evidence] GET /api/health while a job is queued: 20 samples, median 208.6µs, p95 322.9µs, worst 322.9µs
+ok
+test live_edit_and_live_ui_undo_close_the_loop_across_processes ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6134
+aether session: pid=38060 port=6134 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168772548356300-5\active.json (this is what `aether --live` discovers)
+ok
+test live_eval_reaches_the_running_hub_and_is_pushed_over_sse ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6142
+aether session: pid=38060 port=6142 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168772616974200-6\active.json (this is what `aether --live` discovers)
+ok
+test live_rollback_and_live_export_run_on_the_sessions_kernel ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6147
+aether session: pid=38060 port=6147 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168772666587800-7\active.json (this is what `aether --live` discovers)
+[evidence] live export stp: 15691 bytes, sha256 3154b358ed41aef8ad474a3944e15aeb92d4062dbb393f4ff26b174d15f33078 (session pid 38060 at 127.0.0.1:6147 (started 1797168772666 ms after the epoch))
+ok
+test live_ui_camera_prints_the_real_client_ack ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6157
+aether session: pid=38060 port=6157 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168773229898100-9\active.json (this is what `aether --live` discovers)
+ok
+test serve_zero_publishes_the_ephemeral_port_it_bound ... ok
+test session_events_is_a_real_event_stream_and_pushes_doc_updated ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6171
+aether session: pid=38060 port=6171 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168775904127100-11\active.json (this is what `aether --live` discovers)
+[evidence] SSE frame head: id: 1 | event: session_ready | id: 2 | event: doc_updated | id: 3 | event: snapshot_ready | id: 4 | event: snapshot_ready
+ok
+test sketch_solve_answers_under_ten_milliseconds ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6176
+aether session: pid=38060 port=6176 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168776419386400-12\active.json (this is what `aether --live` discovers)
+[evidence] POST /api/sketch/solve: 20 samples, median 348.9µs, p95 434.7µs, worst 434.7µs; solver-internal elapsed_us = 81
+ok
+test the_control_routes_exist_in_the_in_process_dispatch ... ok
+test ui_camera_command_waits_for_a_real_client_ack_and_updates_ui_state ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6199
+aether session: pid=38060 port=6199 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168776449120100-13\active.json (this is what `aether --live` discovers)
+[evidence] ui_command frame: cmd_id=cmd-1-1797168776471 command={"kind":"camera","view":"iso"}
+[evidence] ui/command receipt: ack.cmd_id="cmd-1-1797168776471" ack.executed=true ui_state.camera_pose.view="iso"
+ok
+test ui_command_without_ack_times_out_with_an_explicit_error ... AETHER-CAD Live Kernel Server listening on http://127.0.0.1:6205
+aether session: pid=38060 port=6205 record=C:\Users\zsfzr\AppData\Local\Temp\dsh-win-bash-19272-d9f365c8\wp19-1-hub-38060-1797168776472717300-14\active.json (this is what `aether --live` discovers)
+ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.93s
+

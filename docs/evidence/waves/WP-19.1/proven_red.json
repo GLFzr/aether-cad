@@ -1,0 +1,107 @@
+{
+  "wp": "WP-19.1",
+  "title": "Rust SessionHub, unified Undo/Redo, SSE/Ack real-time control bus, and the `aether --live` / `aether ui` / `aether edit` CLI",
+  "branch": "task/wp-19-1",
+  "worktree": "G:/newcad/.worktrees/wp-19-1",
+  "cargo_target_dir": "G:/newcad/target/wt/wp-19-1",
+  "toolchain": "cargo 1.99.0 (5f94df478 2026-08-27)",
+  "features": "default build (`occt` on: it is the product default since WP-K5)",
+  "base_commit": "d31ecfe",
+  "base_commit_subject": "chore(w3): wave summary with the two uncomfortable truths",
+  "proven_red_method": "the single test file crates/aether-app/tests/wp19_1_live_bus.rs was written first and run against the untouched baseline production code (d31ecfe); it only uses APIs that already exist on that baseline (`LiveAppBackend::dispatch_http`, `LiveAppBackend::serve_blocking`, the packaged binary via CARGO_BIN_EXE_aether-app), so it compiles on the baseline and fails on assertions rather than on missing symbols",
+  "commands": {
+    "red": "cd /g/newcad/.worktrees/wp-19-1 && export PATH=\"/c/Users/zsfzr/.cargo/bin:$PATH\" && export CARGO_TARGET_DIR=G:/newcad/target/wt/wp-19-1 && export OCCT_ROOT='G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD' && export RUST_TEST_THREADS=1 && cargo test -j 1 -p aether-app --test wp19_1_live_bus",
+    "green": "the same command after the fix"
+  },
+  "before_fix": {
+    "exit_code": 101,
+    "summary": "test result: FAILED. 0 passed; 12 failed; 0 ignored; 0 measured; 0 filtered out; finished in 64.22s",
+    "log": "docs/evidence/waves/WP-19.1/test_run_before_fix.log",
+    "route_probe_log": "docs/evidence/waves/WP-19.1/test_run_before_fix_routes.log",
+    "tests": [
+      {
+        "name": "the_control_routes_exist_in_the_in_process_dispatch",
+        "status": "FAILED",
+        "panic": "WP-19.1 routes missing from dispatch_http: [\"GET /api/session -> 404\", \"GET /api/session/state -> 404\", \"GET /api/session/history -> 404\", \"GET /api/session/events -> 404\", \"GET /api/ui/state -> 404\", \"POST /api/ui/state -> 404\", \"POST /api/sketch/solve -> 404\", \"POST /api/edit -> 404\"]",
+        "lie": "`server.rs` has no session/UI control surface at all: every one of the eight WP-19.1 routes falls through the `_ => (404, \"{\\\"error\\\":\\\"Not found\\\"}\")` arm. This is proven-red reason #2 of the plan (\"`server.rs` 无 SSE/UI 控制端点\")."
+      },
+      {
+        "name": "session_events_is_a_real_event_stream_and_pushes_doc_updated",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2); `aether --live` has nothing to discover otherwise",
+        "lie": "a running `serve` publishes nothing a second process can find: there is no `~/.aether/sessions/active.json`, no per-session token, and no `text/event-stream`. A terminal or an AI cannot address the window the human is looking at."
+      },
+      {
+        "name": "ui_camera_command_waits_for_a_real_client_ack_and_updates_ui_state",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "`aether ui camera --view iso` has nowhere to go: no `POST /api/ui/command`, no `cmd_id`, no `POST /api/ui/ack`, no `/api/ui/state` mirror. The GUI's camera cannot be driven from the command line."
+      },
+      {
+        "name": "ui_command_without_ack_times_out_with_an_explicit_error",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "there is no ack protocol, so there is also no timeout to report: a caller could never learn that the GUI did not execute its command."
+      },
+      {
+        "name": "cli_edit_is_rolled_back_by_ui_undo_through_the_shared_stack",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "`POST /api/edit` does not exist and no Undo stack exists anywhere outside the browser's JavaScript, so a CLI edit can never be undone by the GUI's `Ctrl+Z` and vice versa."
+      },
+      {
+        "name": "sketch_solve_answers_under_ten_milliseconds",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "`aether_lang::sketch::solve_sketch_json` (WP-20.2) is unreachable from the HTTP surface: `POST /api/sketch/solve` does not exist."
+      },
+      {
+        "name": "health_stays_under_five_milliseconds_while_a_job_runs",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "there is no job queue and no async work at all: every request runs inside the single coarse `Mutex<AetherMcpServer>` (`server.rs:42`), so a long evaluation blocks `/api/health` for its whole duration."
+      },
+      {
+        "name": "live_eval_reaches_the_running_hub_and_is_pushed_over_sse",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "proven-red reason #1 of the plan: `aether eval` starts a new process with its own private workspace, so the running `serve` is completely unaware of it and nothing is broadcast."
+      },
+      {
+        "name": "live_edit_and_live_ui_undo_close_the_loop_across_processes",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "`aether edit` and `aether ui` do not exist as commands (`cli::commands()` has neither), and `--live` is not a transport: there is nothing to close a loop over."
+      },
+      {
+        "name": "live_ui_camera_prints_the_real_client_ack",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "a CLI could not print a GUI's ack because no such round trip exists."
+      },
+      {
+        "name": "headless_eval_never_touches_a_running_hub",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "not_a_lie": true,
+        "note": "This is the regression control for the strongest existing contract (C1–C8): it is red on the baseline only because the hub it must prove untouched does not exist yet. It has to stay green afterwards, and it is the test that would catch a `--live` default leaking into the headless path."
+      },
+      {
+        "name": "serve_zero_publishes_the_ephemeral_port_it_bound",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "`--serve 0` binds an ephemeral port but publishes it nowhere (`main.rs` prints the literal requested port), so a caller that asks for port 0 can never find the server it just started."
+      },
+      {
+        "name": "every_session_gets_its_own_token",
+        "status": "FAILED",
+        "panic": "the session hub must publish its discovery record at <scratch>/active.json (os error 2)",
+        "lie": "there is no session identity at all: no per-session token and no refusal for a foreign one, so any local page could drive the kernel."
+      }
+    ]
+  },
+  "after_fix": {
+    "summary": "see docs/evidence/waves/WP-19.1/REPORT.md §2 for the measured green run of both builds",
+    "note": "the same file, unchanged, is the green gate"
+  }
+}

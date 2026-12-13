@@ -66,6 +66,39 @@ fn open_workbench_window(url: &str) -> std::io::Result<()> {
     }
 }
 
+/// `["--live", "eval", "--source", "x"]` → `["eval", "--live", "--source", "x"]`, or `None` when the
+/// tokens are not "global flags followed by a known CLI command".
+///
+/// `--session` takes a value, so its value is skipped rather than mistaken for the command word. A
+/// first token that is already the command word returns `None`: `main` has handled that case above.
+fn reorder_global_flags(args: &[String]) -> Option<Vec<String>> {
+    let mut index = 0usize;
+    while index < args.len() {
+        let token = &args[index];
+        if token == "--session" {
+            index += 2;
+            continue;
+        }
+        if token.starts_with('-') {
+            index += 1;
+            continue;
+        }
+        break;
+    }
+    if index == 0 || index >= args.len() {
+        return None;
+    }
+    let command = &args[index];
+    if !aether_app::cli::is_cli_command(command) {
+        return None;
+    }
+    let mut ordered = Vec::with_capacity(args.len());
+    ordered.push(command.clone());
+    ordered.extend(args[..index].iter().cloned());
+    ordered.extend(args[index + 1..].iter().cloned());
+    Some(ordered)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
@@ -80,6 +113,20 @@ fn main() {
             let code = aether_app::cli::run(&args[1..]);
             std::process::exit(code);
         }
+    }
+
+    // WP-19.1: `aether --live <cmd>` / `aether --headless <cmd>` / `aether --session <pid> <cmd>` put a
+    // **global** flag before the command word. Without this, `--live eval …` would fall through the
+    // legacy flag chain below and land on the default demo (`aether-app` prints a sample bundle) —
+    // which is exactly the "returned success but did nothing" failure the honesty rules forbid.
+    //
+    // The rewrite is a reorder, not a parse: the CLI's own parser already accepts flags anywhere among
+    // the tokens, so `[--live, eval, --source, X]` becomes `[eval, --live, --source, X]`. A word that
+    // is not a known CLI command (`--serve 7878`, `--build-chassis out`) is left alone, so every
+    // legacy launcher keeps working byte for byte.
+    if let Some(ordered) = reorder_global_flags(&args[1..]) {
+        let code = aether_app::cli::run(&ordered);
+        std::process::exit(code);
     }
 
     if args.iter().any(|a| a == "--mcp-stdio") {
@@ -287,17 +334,16 @@ fn main() {
     }
 
     if let Some(pos) = args.iter().position(|a| a == "--serve") {
-        let port = args.get(pos + 1).and_then(|s| s.parse::<u16>().ok()).unwrap_or(7878);
+        // WP-19.1: `--serve 0` is legal and now means "pick an ephemeral port and tell me which one".
+        // The old code printed the *requested* string, so `--serve 0` announced
+        // `http://127.0.0.1:0/` — a URL nothing can connect to. `serve_in_background` binds first and
+        // returns the port the listener really got; the session record publishes the same number, so
+        // `aether --live` and the browser cannot disagree about where the server is.
+        let requested_port = args.get(pos + 1).and_then(|s| s.parse::<u16>().ok()).unwrap_or(7878);
         // WP-I5: `--ui` is accepted as an explicit request for the embedded Workbench UI. It is
         // already the default at `/`, so the flag never changes behaviour — it only documents
         // intent in scripts and in the offline launcher (`apps/desktop-shell/`).
         let ui_requested = args.iter().any(|a| a == "--ui");
-        println!(
-            "AETHER-CAD Workbench UI: http://127.0.0.1:{}/ (embedded in this binary, {} assets; UTF-8 HTML + content-hashed JS/CSS{})",
-            port,
-            aether_app::ui::embedded_asset_count(),
-            if ui_requested { ", --ui" } else { "" }
-        );
         if !aether_app::ui::bundle_present() {
             eprintln!(
                 "warning: this binary embeds only the 'UI bundle not embedded' placeholder page — \
@@ -305,6 +351,20 @@ fn main() {
             );
         }
         println!("offline: no Node/Vite/npm/network is required or contacted by this server");
+        let backend = std::sync::Arc::new(LiveAppBackend::new());
+        let port = match backend.serve_in_background(&format!("127.0.0.1:{requested_port}")) {
+            Ok(port) => port,
+            Err(e) => {
+                eprintln!("HTTP server error: {}", e);
+                std::process::exit(1);
+            }
+        };
+        println!(
+            "AETHER-CAD Workbench UI: http://127.0.0.1:{}/ (embedded in this binary, {} assets; UTF-8 HTML + content-hashed JS/CSS{})",
+            port,
+            aether_app::ui::embedded_asset_count(),
+            if ui_requested { ", --ui" } else { "" }
+        );
         // The prebuilt bundle bakes its API base at Vite build time (`src/config/runtime.ts`,
         // `VITE_BACKEND_URL`, default http://127.0.0.1:7878). Serving on another port still delivers
         // the UI, but its kernel calls keep pointing at 7878 — say so instead of shipping a silent
@@ -337,12 +397,11 @@ fn main() {
             });
             println!("opening the workbench in a browser window: {}", url);
         }
-        let backend = LiveAppBackend::new();
-        if let Err(e) = backend.serve_blocking(&format!("127.0.0.1:{}", port)) {
-            eprintln!("HTTP server error: {}", e);
-            std::process::exit(1);
+        // Park the main thread: the accept loop owns its own thread, and this keeps the process
+        // alive (and its session record in place) exactly as the blocking loop used to.
+        loop {
+            std::thread::park();
         }
-        return;
     }
 
     // Default: run a quick industrial export smoke demonstration

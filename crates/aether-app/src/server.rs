@@ -9,15 +9,34 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::commands::{pack_snapshot_to_binary_buffer, strip_snapshot_mesh_arrays};
+use crate::jobs::JobManager;
+use crate::session_hub::SessionHub;
 
+/// The live HTTP server.
+///
+/// WP-19.1 split the one coarse state this type used to hold into three cooperating pieces:
+///
+/// * `mcp` — the kernel workspace. Still behind one mutex, because the kernel itself is
+///   single-threaded, but no longer the *only* lock: `/api/health` and the whole session/UI control
+///   surface answer **without** it (see [`Self::dispatch_http_with_headers`]).
+/// * `hub` — the session ([`SessionHub`]): open documents, the unified Undo/Redo stack, the GUI's
+///   mirror, the SSE subscribers and the pending UI commands. Shared behind an `Arc` because the
+///   stream writer, the job threads and an undo issued from a different request all address the same
+///   session.
+/// * `jobs` — the asynchronous queue ([`JobManager`]), so a long evaluation never blocks a handler.
 pub struct LiveAppBackend {
     pub mcp: Arc<Mutex<AetherMcpServer>>,
+    pub hub: Arc<SessionHub>,
+    pub jobs: JobManager,
 }
 
 impl Default for LiveAppBackend {
     fn default() -> Self {
+        let hub = Arc::new(SessionHub::new());
         Self {
             mcp: Arc::new(Mutex::new(AetherMcpServer::new())),
+            jobs: JobManager::new(Arc::clone(&hub)),
+            hub,
         }
     }
 }
@@ -29,6 +48,22 @@ impl LiveAppBackend {
 
     /// Handle an HTTP request in-memory (testable without opening a socket) and return `(status, content_type, body)`.
     pub fn dispatch_http(&self, method: &str, path: &str, body: &[u8]) -> (u16, &'static str, Vec<u8>) {
+        self.dispatch_http_with_headers(method, path, &[], body)
+    }
+
+    /// [`Self::dispatch_http`] with the request's headers.
+    ///
+    /// The headers matter for exactly one reason (WP-19.1): the live control surface is guarded by
+    /// the per-session `X-Aether-Token`, so a route that cannot see the header cannot authorise the
+    /// caller. Every pre-existing route ignores them and answers exactly as before, which is what
+    /// keeps C1's in-process path byte-identical to its over-HTTP path.
+    pub fn dispatch_http_with_headers(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[(String, String)],
+        body: &[u8],
+    ) -> (u16, &'static str, Vec<u8>) {
         if method == "OPTIONS" {
             return (204, "text/plain", Vec::new());
         }
@@ -40,12 +75,43 @@ impl LiveAppBackend {
             return response;
         }
 
+        // ------------------------------------------------------------------
+        // WP-19.1: everything below this line is answered WITHOUT the kernel lock.
+        //
+        // Two reasons, both measured:
+        // 1. `jobs.rs` exists so a long evaluation does not block the GUI, and the plan's bound is
+        //    `/api/health` < 5 ms *while a job runs*. Taking `self.mcp` first would make the health
+        //    check wait for that job — the exact defect this WP removes.
+        // 2. The session/UI surface never touches geometry: it reads and writes the hub.
+        // ------------------------------------------------------------------
+        let (route, query) = crate::routes::split_path(path);
+        if let Some(response) = crate::routes::dispatch(
+            self,
+            &crate::routes::Request {
+                method,
+                route,
+                query,
+                headers,
+                body,
+            },
+        ) {
+            return response;
+        }
+
+        if method == "GET" && route == "/api/health" {
+            let payload = json!({
+                "status": "ok",
+                "kernel": "AETHER-KERNEL-L6",
+                // WP-19.1: the health answer now also says how much async work this session holds,
+                // read from the job table (one short mutex, no kernel).
+                "jobs_running": self.jobs.running(),
+                "session_pid": self.hub.pid(),
+            });
+            return (200, "application/json", serde_json::to_vec(&payload).unwrap());
+        }
+
         let mut srv = self.mcp.lock().unwrap();
         match (method, path) {
-            ("GET", "/api/health") => {
-                let payload = json!({ "status": "ok", "kernel": "AETHER-KERNEL-L6" });
-                (200, "application/json", serde_json::to_vec(&payload).unwrap())
-            }
             ("POST", "/api/evaluate") => {
                 let req_json: Value = match serde_json::from_slice(body) {
                     Ok(v) => v,
@@ -245,6 +311,21 @@ impl LiveAppBackend {
                         return (504, "application/json", serde_json::to_vec(&out).unwrap());
                     }
                 }
+                // WP-19.1: this evaluation is now the session's document state, and it is
+                // broadcast to every SSE subscriber. That is the whole point of the hub: a running
+                // workbench (and a CLI in `--live`) sees an evaluation without polling, and the
+                // change becomes an entry on the one Undo stack the GUI's Ctrl+Z also uses.
+                //
+                // The heavy tessellation arrays stay in the kernel; the hub keeps the step identity
+                // and the volumes, which is all a tree/inspector needs and all an undo has to
+                // remember (undo restores the *source* and re-evaluates it).
+                let doc_id = req_json
+                    .get("doc_id")
+                    .and_then(Value::as_str)
+                    .filter(|doc_id| !doc_id.is_empty())
+                    .unwrap_or(crate::session_hub::DEFAULT_DOC_ID);
+                let origin = req_json.get("origin").and_then(Value::as_str).unwrap_or("http");
+                crate::routes::commit_evaluation(&self.hub, doc_id, source, &srv.state.snapshots, origin);
                 (200, "application/json", serde_json::to_vec(&out).unwrap())
             }
             // ------------------------------------------------------------------
@@ -621,6 +702,20 @@ impl LiveAppBackend {
                     }
                 };
                 let resp = srv.handle_jsonrpc_request(&req_json).unwrap_or_else(|| json!({}));
+                // WP-19.1: this door reaches workspace-mutating tools `aether_rollback_to_feature`
+                // and `aether_apply_code_patch`. The hub is the session's single source of truth, so
+                // it is refreshed here when the kernel's program really changed — otherwise
+                // `GET /api/session/state` (and the GUI's file tree) would keep describing a document
+                // the kernel no longer holds. Read-only tools change nothing, so nothing is recorded.
+                let doc_id = crate::session_hub::DEFAULT_DOC_ID;
+                crate::routes::sync_from_workspace(
+                    &self.hub,
+                    doc_id,
+                    &srv.state.source_code,
+                    &srv.state.snapshots,
+                    srv.state.rollback_step,
+                    "mcp",
+                );
                 (200, "application/json", serde_json::to_vec(&resp).unwrap())
             }
             _ => (404, "application/json", b"{\"error\":\"Not found\"}".to_vec()),
@@ -628,14 +723,62 @@ impl LiveAppBackend {
     }
 
     pub fn serve_blocking(self, addr: &str) -> std::io::Result<()> {
-        let listener = TcpListener::bind(addr)?;
-        println!("AETHER-CAD Live Kernel Server listening on http://{}", addr);
         let shared = Arc::new(self);
+        let (listener, _port) = shared.bind_and_publish(addr)?;
         for stream in listener.incoming().flatten() {
             let backend = Arc::clone(&shared);
             std::thread::spawn(move || handle_tcp_connection(stream, backend));
         }
         Ok(())
+    }
+
+    /// [`Self::serve_blocking`] on a background thread; returns the port the listener **really**
+    /// bound.
+    ///
+    /// This is what makes `--serve 0` usable and what a Tauri shell (WP-19.3) will call: the caller
+    /// asks for an ephemeral port and learns it here — the same number the session record publishes,
+    /// so `aether --live` cannot end up talking to a different port than the one the GUI loads.
+    pub fn serve_in_background(self: &Arc<Self>, addr: &str) -> std::io::Result<u16> {
+        let (listener, port) = self.bind_and_publish(addr)?;
+        let shared = Arc::clone(self);
+        std::thread::Builder::new()
+            .name(format!("aether-http-{port}"))
+            .spawn(move || {
+                for stream in listener.incoming().flatten() {
+                    let backend = Arc::clone(&shared);
+                    std::thread::spawn(move || handle_tcp_connection(stream, backend));
+                }
+            })?;
+        Ok(port)
+    }
+
+    /// Bind `addr`, publish the session discovery record, and state the real port on stdout.
+    ///
+    /// The record is written **after** the listener is bound, so a record can never name a port that
+    /// nothing is listening on.
+    fn bind_and_publish(&self, addr: &str) -> std::io::Result<(TcpListener, u16)> {
+        let listener = TcpListener::bind(addr)?;
+        let port = listener.local_addr()?.port();
+        println!("AETHER-CAD Live Kernel Server listening on http://127.0.0.1:{port}");
+        match self.hub.publish_session_file(port) {
+            Ok(Some(path)) => println!(
+                "aether session: pid={} port={} record={} (this is what `aether --live` discovers)",
+                self.hub.pid(),
+                port,
+                path.display()
+            ),
+            Ok(None) => println!(
+                "aether session: pid={} port={} (no session file: set HOME/AETHER_SESSION_FILE to publish one)",
+                self.hub.pid(),
+                port
+            ),
+            Err(error) => eprintln!(
+                "warning: the session record could not be written ({error}); `aether --live` will not find \
+                 this server, and the X-Aether-Token this session generated is still required by the \
+                 control surface"
+            ),
+        }
+        Ok((listener, port))
     }
 }
 
@@ -864,7 +1007,11 @@ fn json_bytes(payload: &Value) -> Vec<u8> {
 /// the JSON-RPC call answered with an `error`, no `result`, or an explicit `supported: false`
 /// refusal — in every such case the HTTP layer must not report success, and the previous snapshot
 /// set is stale.
-fn evaluation_failure_reason(response: Option<&Value>) -> Option<String> {
+/// Why a JSON-RPC evaluation response is a failure (JSON-RPC error or an explicit refusal).
+///
+/// `pub(crate)` since WP-19.1: `routes/mod.rs` runs the same evaluation for `/api/edit`, `ui undo`
+/// and the job queue, and all of them must read a failure the same way.
+pub(crate) fn evaluation_failure_reason(response: Option<&Value>) -> Option<String> {
     let Some(response) = response else {
         return Some("the workspace kernel returned no JSON-RPC response".to_string());
     };
@@ -1162,9 +1309,29 @@ fn find_header_end(buf: &[u8]) -> Option<usize> {
     buf.windows(4).position(|w| w == b"\r\n\r\n")
 }
 
+/// One parsed HTTP request, headers included.
+///
+/// WP-19.1 needs the headers (`X-Aether-Token`), which the older four-tuple return value dropped.
+/// [`read_http_request`] keeps its exact old signature by delegating here, so the W10-era unit test
+/// that destructures four values is untouched.
+struct ParsedHttpRequest {
+    method: String,
+    path: String,
+    origin: Option<String>,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+/// The historical four-tuple wrapper, used by the W10-era unit test below and by nothing else
+/// (the socket path needs the headers, so it calls [`read_http_request_full`]).
+#[cfg(test)]
 fn read_http_request<R: Read>(
     stream: &mut R,
 ) -> Result<(String, String, Option<String>, Vec<u8>), (u16, &'static str)> {
+    read_http_request_full(stream).map(|request| (request.method, request.path, request.origin, request.body))
+}
+
+fn read_http_request_full<R: Read>(stream: &mut R) -> Result<ParsedHttpRequest, (u16, &'static str)> {
     let mut raw = Vec::with_capacity(8192);
     let mut tmp = [0u8; 8192];
     let header_end = loop {
@@ -1192,6 +1359,7 @@ fn read_http_request<R: Read>(
 
     let mut content_length = 0usize;
     let mut origin: Option<String> = None;
+    let mut headers: Vec<(String, String)> = Vec::new();
     for line in lines {
         if let Some((k, v)) = line.split_once(':') {
             let key = k.trim();
@@ -1203,6 +1371,7 @@ fn read_http_request<R: Read>(
             } else if key.eq_ignore_ascii_case("origin") {
                 origin = Some(val.to_string());
             }
+            headers.push((key.to_string(), val.to_string()));
         }
     }
     if content_length > MAX_BODY_BYTES {
@@ -1226,13 +1395,19 @@ fn read_http_request<R: Read>(
         body.extend_from_slice(&tmp[..n]);
     }
 
-    Ok((method, path, origin, body))
+    Ok(ParsedHttpRequest {
+        method,
+        path,
+        origin,
+        headers,
+        body,
+    })
 }
 
 fn format_cors_headers(origin: Option<&str>) -> String {
     match origin {
         Some(orig) if is_allowed_local_origin(orig) => format!(
-            "Access-Control-Allow-Origin: {}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\n",
+            "Access-Control-Allow-Origin: {}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, X-Aether-Token\r\n",
             orig
         ),
         _ => "Vary: Origin\r\n".to_string(),
@@ -1240,12 +1415,39 @@ fn format_cors_headers(origin: Option<&str>) -> String {
 }
 
 fn handle_tcp_connection(mut stream: TcpStream, backend: Arc<LiveAppBackend>) {
+    let parsed = read_http_request_full(&mut stream);
+
+    // ------------------------------------------------------------------
+    // WP-19.1: the SSE route is the one path that is not "one request, one answer".
+    //
+    // It writes its own head (no `Content-Length`, `Connection: close`, `text/event-stream`) and then
+    // keeps pushing frames until the client disappears. Handling it here — before the generic
+    // request/response path — is what keeps `dispatch_http` a pure function for C1 while still giving
+    // the browser a real event stream on the same port.
+    // ------------------------------------------------------------------
+    if let Ok(request) = &parsed {
+        let (route, query) = crate::routes::split_path(&request.path);
+        if request.method == "GET" && crate::routes::is_event_stream(route) {
+            let routed = crate::routes::Request {
+                method: &request.method,
+                route,
+                query,
+                headers: &request.headers,
+                body: &request.body,
+            };
+            let _ = crate::routes::session::stream_events(&mut stream, &backend, &routed);
+            return;
+        }
+    }
+
     // `HEAD` must send the same headers as `GET` (including the real `Content-Length`) without a
     // body; the UI handler returns the GET body for HEAD so the length stays honest.
-    let (status, ct, resp_body, origin, is_head) = match read_http_request(&mut stream) {
-        Ok((method, path, origin, body_bytes)) => {
-            let (st, ct, body) = backend.dispatch_http(&method, &path, &body_bytes);
-            (st, ct, body, origin, method == "HEAD")
+    let (status, ct, resp_body, origin, is_head) = match parsed {
+        Ok(request) => {
+            let (st, ct, body) =
+                backend.dispatch_http_with_headers(&request.method, &request.path, &request.headers, &request.body);
+            let is_head = request.method == "HEAD";
+            (st, ct, body, request.origin, is_head)
         }
         Err((st, msg)) => (st, "application/json", msg.as_bytes().to_vec(), None, false),
     };

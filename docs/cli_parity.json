@@ -24,190 +24,190 @@
     "scan"
   ],
   "summary": {
-    "covered": 14,
-    "not_applicable": 39,
-    "deferred": 37
+    "covered": 17,
+    "not_applicable": 37,
+    "deferred": 36
   },
   "entries": [
     {
       "command_id": "view.front",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.top",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.right",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.iso",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.back",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.left",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.bottom",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。"
+      "reason": "GUI 视口相机朝向（标准视角）。CLI 没有视口：几何读数与相机无关，同一条 eval/steps/mass 输出在任何视角下都相同；需要固定朝向的产物走 `export hlr_svg`/`hlr_dxf`（W10.2 交付命令，按其自身验收）。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.fit",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。"
+      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.reset",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。"
+      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.zoomIn",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。"
+      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.zoomOut",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。"
+      "reason": "GUI 视口取景/缩放状态（fit/reset/zoom）。CLI 没有视口也没有像素坐标，`viewport.*` 无等价对象；几何是否完整由内核读数判定（bbox/volume/issue_count），不靠缩放肉眼确认。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.display.cycle",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.display.shaded",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.display.edges",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.display.wire",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.display.transparent",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。"
+      "reason": "GUI 渲染管线状态（着色模式循环）。CLI 输出的是 JSON 与网格二进制，不含显示态；`snapshot` 给的是真实网格字节，与用什么着色方式看它无关。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.section.toggle",
       "cli": "",
       "status": "deferred",
-      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。"
+      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。（WP-19.1 已补齐协议侧：`aether ui section --axis z --offset N [--disable]` 走 `POST /api/ui/command`；前端桥由 WP-19.2 交付后才真正可用，故仍记 deferred。）"
     },
     {
       "command_id": "view.section.flip",
       "cli": "",
       "status": "deferred",
-      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。"
+      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。（WP-19.1 已补齐协议侧：`aether ui section --axis z --offset N [--disable]` 走 `POST /api/ui/command`；前端桥由 WP-19.2 交付后才真正可用，故仍记 deferred。）"
     },
     {
       "command_id": "view.section.on",
       "cli": "",
       "status": "deferred",
-      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。"
+      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。（WP-19.1 已补齐协议侧：`aether ui section --axis z --offset N [--disable]` 走 `POST /api/ui/command`；前端桥由 WP-19.2 交付后才真正可用，故仍记 deferred。）"
     },
     {
       "command_id": "view.section.off",
       "cli": "",
       "status": "deferred",
-      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。"
+      "reason": "剖切是视口裁剪状态；真实的截交数据在内核里由 MCP 工具 aether_render_section_cut 提供（Z 平面轮廓 + 面积/周长），但 CLI 还没有 `section` 子命令（mcp-call 存在但属 W10.3，本代理未验收）。（WP-19.1 已补齐协议侧：`aether ui section --axis z --offset N [--disable]` 走 `POST /api/ui/command`；前端桥由 WP-19.2 交付后才真正可用，故仍记 deferred。）"
     },
     {
       "command_id": "view.viewcube.toggle",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 的 ViewCube 叠层控件（点击换视角）。CLI 没有视口叠层，视角概念不存在。"
+      "reason": "GUI 的 ViewCube 叠层控件（点击换视角）。CLI 没有视口叠层，视角概念不存在。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.units.mm",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 显示单位切换（mm / in）。CLI 的输出单位是契约固定的 mm（CLI_PLAN §5.4），换算是显示行为而不是数据行为。"
+      "reason": "GUI 显示单位切换（mm / in）。CLI 的输出单位是契约固定的 mm（CLI_PLAN §5.4），换算是显示行为而不是数据行为。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.units.in",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 显示单位切换（mm / in）。CLI 的输出单位是契约固定的 mm（CLI_PLAN §5.4），换算是显示行为而不是数据行为。"
+      "reason": "GUI 显示单位切换（mm / in）。CLI 的输出单位是契约固定的 mm（CLI_PLAN §5.4），换算是显示行为而不是数据行为。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.filter.face",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 指针拾取过滤（只允许选面 / 只允许选边）。CLI 用显式 id 参数表达选择（measure 的 --from/--to、anchors 的 --faces/--edges），没有指针拾取，因此不需要过滤开关。"
+      "reason": "GUI 指针拾取过滤（只允许选面 / 只允许选边）。CLI 用显式 id 参数表达选择（measure 的 --from/--to、anchors 的 --faces/--edges），没有指针拾取，因此不需要过滤开关。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.filter.edge",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 指针拾取过滤（只允许选面 / 只允许选边）。CLI 用显式 id 参数表达选择（measure 的 --from/--to、anchors 的 --faces/--edges），没有指针拾取，因此不需要过滤开关。"
+      "reason": "GUI 指针拾取过滤（只允许选面 / 只允许选边）。CLI 用显式 id 参数表达选择（measure 的 --from/--to、anchors 的 --faces/--edges），没有指针拾取，因此不需要过滤开关。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "view.fullscreen",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI 窗口全屏开关（纯窗口管理）。CLI 没有窗口。"
+      "reason": "GUI 窗口全屏开关（纯窗口管理）。CLI 没有窗口。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "panel.left.toggle",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。"
+      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "panel.right.toggle",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。"
+      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "panel.timeline.toggle",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。"
+      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "panel.commandbar.toggle",
       "cli": "",
       "status": "not_applicable",
-      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。"
+      "reason": "GUI dock 布局开关。CLI 没有可停靠面板；面板展示的信息本身来自各命令的 JSON（steps/mass/params/dfm/audit/scan），不来自布局状态。（WP-19.1：这些状态现在可以由 `aether ui camera/style/panel/...` 远程驱动**GUI 的**视口，但那不是 CLI 自己的视口——`not_applicable` 的口径仍是「CLI 侧没有等价对象」；真正落地需 WP-19.2 的前端桥，在那之前 `aether ui ...` 会得到明确的 504「未 ack」。）"
     },
     {
       "command_id": "file.open",
@@ -229,21 +229,21 @@
     },
     {
       "command_id": "edit.undo",
-      "cli": "",
-      "status": "not_applicable",
-      "reason": "GUI 编辑器对 cadStore.sourceCode 的撤销/重做栈。CLI 每次调用都是完整程序求值、没有文档历史；要回到上一步请重新给 --source（eval 幂等）。"
+      "cli": "ui undo",
+      "status": "covered",
+      "reason": "WP-19.1 补齐：`aether ui undo`（`--live ui undo` 同义）走**同一个 Rust 事务栈**——撤销的是运行中的会话文档，恢复源码后重求值并广播 `doc_updated`。旧理由「CLI 没有文档历史」已不成立。实测 `--live edit delete-feature 1` 之后 `--live ui undo` 把源码还原成原文、`undo_depth` 1→0、`redo_depth` 0→1。口径：无活会话时没有文档可撤销，此时给明确 503 而不是假装成功。"
     },
     {
       "command_id": "edit.redo",
-      "cli": "",
-      "status": "not_applicable",
-      "reason": "GUI 编辑器对 cadStore.sourceCode 的撤销/重做栈。CLI 每次调用都是完整程序求值、没有文档历史；要回到上一步请重新给 --source（eval 幂等）。"
+      "cli": "ui redo",
+      "status": "covered",
+      "reason": "WP-19.1 补齐：`aether ui redo`（`--live ui redo` 同义）与 `ui undo` 对称，重放同一事务栈的 redo 侧。实测 `ui undo` 之后 `ui redo` 把源码重新变成删除后的版本、`redo_depth` 1→0。口径同上：无活会话时给明确 503。"
     },
     {
       "command_id": "edit.deleteFeature",
-      "cli": "",
-      "status": "deferred",
-      "reason": "UI 通过重写 cadStore.sourceCode 删掉一条 DSL 语句（apply.ts）。CLI 尚未提供源码编辑命令——缺一个 `edit`/`rewrite` 子命令；内核侧也没有删除特征的路由或 MCP 工具。"
+      "cli": "edit delete-feature",
+      "status": "covered",
+      "reason": "WP-19.1 补齐：`aether edit delete-feature <step>`。headless 直接套 `BidirectionalAstRewriter::delete_feature_step`（字节级 splice、返回前自解析），打印新源码或用 `--out` 落盘；`--live` 时由运行中的 SessionHub 应用、重求值并压入统一 Undo 栈。实测 `box|>drill_hole` 删第 1 步后源码逐字节等于只留 base 的那一句、`step_count` 2→1；有下游依赖时按名字列出依赖并拒绝（409），不静默改坏程序。"
     },
     {
       "command_id": "edit.rollback",

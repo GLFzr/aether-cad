@@ -1,6 +1,6 @@
 # AETHER-CAD CLI —— `aether-app <command>`（AI 原生操作面）
 
-> **文档基线**：`aether-app` **0.1.0** · 信封 `schema_version` = **`"1.0"`** · 命令 **22** 条（`help --json` 本机实测，2026-12-12，`cargo build -p aether-app` 的 debug 构建）。
+> **文档基线**：`aether-app` **0.1.0** · 信封 `schema_version` = **`"1.0"`** · 命令 **24** 条（`help --json` 本机实测，2026-12-13，`cargo build -p aether-app` 的 debug 构建）。
 > **唯一权威**：命令面来自 `crates/aether-app/src/cli/` 下各模块的 `COMMANDS` 常量（由 `cli::commands()` 汇总）；本文件的命令表由 `help --json` 的字段**逐字**生成，不是手抄的第二份清单。
 > **机器判据**：`crates/aether-app/tests/wp_w10_cli_docs.rs`（`docs/CLI_PLAN.md` §6 的 **C8**）。命令名、`usage` 字符串、退出码表、`docs/cli_parity.json` 计数任何一处与代码/文件不一致，该测试即红灯。
 > **诚实性铁律**：本文档只描述代码**实际做到**的事；未接线、未实现、被内核拒绝的能力在 §8/§9 逐条标注，不用「计划」冒充「已实现」。
@@ -27,7 +27,7 @@
 
 ## 2. 命令表（与 `help --json` 逐字一致）
 
-读法：`phase` 是交付阶段（1 = W10.1 内核命令，2 = W10.2 交付链路，3 = W10.3 AI 工具面，4 = W10.4 选择态命令面，5 = W10.5 脚本/会话）；`usage` 与 `flags` 是 `help --json` 的原字符串（表格里 `|` 写作 `\|`，仅为 Markdown 转义，字符本身不变）。
+读法：`phase` 是交付阶段（1 = W10.1 内核命令，2 = W10.2 交付链路，3 = W10.3 AI 工具面，4 = W10.4 选择态命令面，5 = W10.5 脚本/会话，**WP-19.1 的 `edit`/`ui` 复用 5 = 实时会话**）；`usage` 与 `flags` 是 `help --json` 的原字符串（表格里 `|` 写作 `\|`，仅为 Markdown 转义，字符本身不变）。
 
 | 命令 | phase | summary | usage | flags |
 | --- | --- | --- | --- | --- |
@@ -35,6 +35,7 @@
 | `audit` | 4 | Evaluate the program, then run the geometry-health audit over the whole timeline (MCP tool aether_audit_geometry_health): issues with their step, watertight/non-manifold/sliver findings, fillet request-vs-measured checks, and the construction-tool steps that were deliberately not judged as parts. | aether-app audit (--source "<dsl>" \| --source - \| --file <path>) [--pretty\|--compact] | `--source, --file, --json, --pretty, --compact` |
 | `capabilities` | 3 | List the MCP tool menu (name + description, and input_schema with --schema). Generated from aether_mcp::tools::list_mcp_tools(), so it cannot drift from the MCP `tools/list` answer. | aether-app capabilities [--schema] [--json] [--help] [--pretty\|--compact] | `--schema, --json, --pretty, --compact, --help` |
 | `dfm` | 4 | Evaluate the program, then run the manufacturability audit (MCP tool aether_check_dfm_manufacturability) on the active step: process, per-violation rows, tolerance-band findings and an optional worst-case clearance request. | aether-app dfm (--source "<dsl>" \| --source - \| --file <path>) [--process Cnc3Axis\|InjectionMolding] [--pretty\|--compact] | `--source, --file, --process, --json, --pretty, --compact` |
+| `edit` | 5 | Rewrite the AetherScript source losslessly (delete-feature / suppress / unsuppress / set-arg / set-param / reorder). Headless: print or --out the new source. With --live: the running session applies, re-evaluates and records it on the shared undo stack. | aether-app edit <op> [args] (--source "<dsl>" \| --source - \| --file <path>) [--out <path>] [--live] [--pretty\|--compact] | `--source, --file, --out, --live, --headless, --session, --pretty, --compact` |
 | `eval` | 1 | Evaluate an AetherScript program and return the kernel response (snapshots, parameters, evaluation). The mesh is omitted unless --mesh: fetch it with `snapshot`. | aether-app eval (--source "<dsl>" \| --source - \| --file <path>) [--mesh] [--pretty\|--compact] | `--source, --file, --mesh, --no-mesh, --json, --pretty, --compact` |
 | `export` | 2 | Evaluate an AetherScript program, then export the active solid through POST /api/export/<kind> and write the bytes atomically to --out (or to --stdout). Reports kind/path/bytes/sha256/part_name. | aether-app export <kind> (--source "<dsl>" \| --source - \| --file <path>) (--out <path> \| --stdout) [--part-name <n>] [--pretty\|--compact] | `--out, --stdout, --part-name, --source, --file, --json, --pretty, --compact` |
 | `health` | 1 | Kernel self-check: GET /api/health, verbatim. | aether-app health [--json] [--pretty\|--compact] | `--json, --pretty, --compact` |
@@ -52,6 +53,7 @@
 | `serve` | 2 | Run the blocking HTTP kernel server plus the embedded Workbench UI on 127.0.0.1:<port> (default 7878). The legacy `--serve <port> [--ui] [--open]` form keeps working. | aether-app serve [--port <n>] [--ui] [--open] | `--port, --ui, --open` |
 | `snapshot` | 1 | Write the binary mesh of one evaluated step to --out (or to --stdout) and report step/bytes/sha256/out. --source/--file evaluates the program first (Phase 1 has one backend per process). | aether-app snapshot <n> --out <path> [--source "<dsl>" \| --file <path>] [--pretty\|--compact] | `--out, --stdout, --source, --file, --json, --pretty, --compact` |
 | `steps` | 1 | Evaluate, then project the constructive timeline: step_count, per-step feature/op_kind/volumes/watertight/warning/mass_kg, and the parameters. | aether-app steps (--source "<dsl>" \| --source - \| --file <path>) [--mesh] [--pretty\|--compact] | `--source, --file, --mesh, --no-mesh, --json, --pretty, --compact` |
+| `ui` | 5 | Drive/read the running workbench: state, camera, style, section, stage, panel, tab, select, exec, undo, redo, screenshot. Requires a live session (--session <pid> to pick one). | aether-app ui <subcommand> [args] [--session <pid>] [--pretty\|--compact] | `--session, --live, --headless, --out, --view, --position, --target, --axis, --offset, --pretty, --compact` |
 | `version` | 1 | Report the binary version and the JSON envelope schema version (AI discovery). | aether-app version [--json] [--pretty\|--compact] | `--json, --pretty, --compact` |
 
 补充说明（不属于 `help --json` 的字段，但影响正确使用）：
@@ -185,13 +187,13 @@ IO 失败（实测，exit 5；`--out` 的父目录不存在，`write_atomic` 不
 2. **自描述**：`help --json`（命令面）、`capabilities [--schema]`（30 个 MCP 工具，与 MCP `tools/list` 同源）、`version`（版本 + schema）足以让调用方在无文档情况下发现全部能力。
 3. **失败可自动修正**：`error.reason` + `status` + 退出码三元组足以决定下一步——改参数（3）、改命令拼写（2）、换目标路径（5）、或报告内核缺陷（4）。
 4. **幂等**：`eval` 重复执行结果一致；`export --out` 原子替换，失败不留残留文件。
-5. **状态显式**：没有隐式全局状态，只有两种**显式**作用域——① 一条命令一个进程（D-CLI-4 第 1 档）：进程结束即弃，**跨进程状态不保持**（本机实测：`anchors add` 在 A 进程写入后，B 进程 `anchors list` 读到 `anchor_count: 0`）；② `script <file.json>`（D-CLI-4 第 2 档）：一个进程里按文件顺序跑多条命令，共享**同一个**内核工作区（同文件内 `anchors add` → `anchors list` 读到 `anchor_count: 1`，实测见 §7.2）。没有常驻 daemon、没有 `--session-dir`（§9）。
+5. **状态显式**：没有隐式全局状态，只有两种**显式**作用域——① 一条命令一个进程（D-CLI-4 第 1 档）：进程结束即弃，**跨进程状态不保持**（本机实测：`anchors add` 在 A 进程写入后，B 进程 `anchors list` 读到 `anchor_count: 0`）；② `script <file.json>`（D-CLI-4 第 2 档）：一个进程里按文件顺序跑多条命令，共享**同一个**内核工作区（同文件内 `anchors add` → `anchors list` 读到 `anchor_count: 1`，实测见 §7.2）。默认没有常驻 daemon、也没有 `--session-dir`（§9）；**WP-19.1 新增第三种显式作用域**：`--live`（或 `AETHER_LIVE=1`）把一个**本来就存在**的 GUI 会话当作工作区，见 §6.3。`--headless` 强制回到前两档。
 
 ### 6.2 推荐调用序列（发现 → 建模 → 检查 → 导出 → 回读）
 
 ```bash
 # 0) 发现
-aether-app help --json                       # 22 条命令 + usage + flags + phase
+aether-app help --json                       # 24 条命令 + usage + flags + phase
 aether-app capabilities                      # 30 个 MCP 工具名 + 描述（--schema 带 inputSchema）
 aether-app version                           # 二进制版本 + schema_version
 
@@ -221,6 +223,32 @@ aether-app import step build/part.stp        # activated/summary/volume/represen
 - `eval` 默认**不带** mesh（`--mesh` 才带）；网格走 `snapshot` 的二进制通道，避免几十 MB JSON 撑爆管道（§10 R3）。
 - 失败重试的正确读法：`error.kind:"refused"` → 改参数/改源；`"usage"` → 改命令行；`"io"` → 改路径/权限；`"kernel"` → 报告缺陷或换通道。
 - 选择态命令的等价表达：GUI 的鼠标选择在 CLI 变成显式参数（`--faces 2,7`、`--edges 5`、`--from/--to`、`--id`），四条 `context.*` 因此被判 `not_applicable` 并各自带理由（§8.1）。
+
+---
+
+### 6.3 `--live`：把**正在运行的** GUI 会话当工作区（WP-19.1）
+
+默认模式一个字没变：一条命令一个进程、`dispatch_http` 进程内求值、绝不误连人桌面上开着的窗口（C1–C8 与 CI 依赖这一点）。`--live` 是**显式选择**的另一条作用域：
+
+| 形态 | 行为 |
+| --- | --- |
+| `aether-app <cmd>` | 进程内隔离求值（默认，D-CLI-2 不变） |
+| `aether-app --live <cmd>` | 通过 HTTP + 每会话随机 `X-Aether-Token` 发给活着的 SessionHub，改动实时广播给 GUI |
+| `aether-app --headless <cmd>` | 强制第一档（覆盖 `AETHER_LIVE=1`，用于脚本里"我就是要离线跑一次"） |
+| `AETHER_LIVE=1 aether-app <cmd>` | 同 `--live`，给 GUI 内置终端和 CI 脚本用 |
+| `aether-app --session <pid> <cmd>` | 同时开了多个工作台时点名一个；pid 与记录不符会按名字拒绝 |
+
+会话发现：`~/.aether/sessions/active.json`（`AETHER_SESSION_FILE` 可整体改写路径），内容 `{pid, port, token, started_at}`，由服务端在**绑定之后**写入，退出时删除；记录指向一个不监听的口会被判为 stale、删掉并明确报错，不会让调用方干等。
+
+`--live` 下走 HTTP 的一级命令：`eval`、`edit`、`rollback`、`export`、`health`（其余命令保持进程内行为——转发它们只会加延迟，不会让会话多知道任何事）。`aether ui <subcmd>` 则**总是**要活会话：它驱动的是窗口，没有窗口就明确 503。
+
+```bash
+# 人在 GUI 里点了一个圆角面，AI 在终端先读状态，再改，再撤销
+aether-app ui state                                   # 读 camera/stage/selected_tnp_ids/sketch_dof
+aether-app --live edit delete-feature 1               # 改源码 → 会话重求值 → SSE doc_updated
+aether-app --live ui undo                             # 同一个 Rust 事务栈，Ctrl+Z 等价
+aether-app --live ui camera --view iso                # 向 GUI 发 ui_command，等真实 ack（超时 5 s 报 504）
+```
 
 ---
 
@@ -297,13 +325,13 @@ stdout 仍然**恰好一个** JSON 信封（§5），`data` 是脚本报告（�
 
 ### 8.1 `docs/cli_parity.json`：90 条 vs 计划里的 76/80
 
-`docs/cli_parity.json` 的 `summary` 为 `covered = 14`、`not_applicable = 39`、`deferred = 37`（合计 **90** = `ui_static_commands` 86 + `context_commands` 4）。`docs/CLI_PLAN.md` §4.5/§9/§13 写的是「76 条静态命令」（+4 条 `context.*` = 80）——**差异不是抽取错误**，是 UI 目录自己长大了（`view.filter.*`、`view.units.*`、`model.rib` 等后加命令让静态命令从 76 变成 86）。矩阵以 `apps/workbench-ui/src/commands/catalog.ts` 为准。
+`docs/cli_parity.json` 的 `summary` 为 `covered = 17`、`not_applicable = 37`、`deferred = 36`（合计 **90** = `ui_static_commands` 86 + `context_commands` 4）。`docs/CLI_PLAN.md` §4.5/§9/§13 写的是「76 条静态命令」（+4 条 `context.*` = 80）——**差异不是抽取错误**，是 UI 目录自己长大了（`view.filter.*`、`view.units.*`、`model.rib` 等后加命令让静态命令从 76 变成 86）。矩阵以 `apps/workbench-ui/src/commands/catalog.ts` 为准。
 
 计数规则（`cli_parity.json` 的 `counting_rule` 原文要点）：按 `id: "…"` 从 `catalog.ts` 抽取并去重得 90 条 —— 79 条字面出现在 8 个 `const *_COMMANDS` 数组内；7 条由 `...STANDARD_VIEWS.map((entry) => viewportCommand({ id: entry.id }))` 展开（这 7 条的 id 字面也在文件里，不重复计数）；4 条是 `getContextCommands()` 依选中态生成的 `context.*`。C4 的断言口径因此是 `entries.len() == ui_static_commands + context_commands`，而不是计划文本里的 80。
 
-- **covered 14**：`file.open`→`eval --file`、`model.rebuild`→`eval --source`、`inspect.tree`/`inspect.watertight`→`steps`、`inspect.parameters`/`inspect.tolerance`→`params`、`inspect.massProperties`→`mass`、`inspect.dfm`→`dfm`、`inspect.measure`→`measure --from/--to`（WP-18.2 起也支持 `measure --faces <a>,<b>` 的面-面最小距离）、`inspect.designTable`→`scan --table`、`help.palette`→`help --json`、`help.about`→`version`、**`edit.rollback`→`rollback <step>`**、**`inspect.interference`→`interference [--parts a,b]`**（后两条由 K1 的内核产品通道补齐）。
-- **not_applicable 39**：GUI 专有的视口/相机/显示态/面板停靠/键位/首选项/撤销栈（`view.*` 22、`panel.*` 4、`context.*` 4、`edit.undo`/`edit.redo` 2、`file.saveCopy`、`help.shortcuts`、`settings.preferences`、`model.boolean`/`model.pattern`（纯 chooser）、`model.mate`/`model.insertComponent`（内核显式拒绝装配 DSL））。每条都带理由：CLI 没有视口/指针，等价物是显式 id 参数或内核读数。
-- **deferred 37**：分了四类，其中**仍有内核缺口**的见 §8.2。
+- **covered 17**：`file.open`→`eval --file`、`model.rebuild`→`eval --source`、`inspect.tree`/`inspect.watertight`→`steps`、`inspect.parameters`/`inspect.tolerance`→`params`、`inspect.massProperties`→`mass`、`inspect.dfm`→`dfm`、`inspect.measure`→`measure --from/--to`（WP-18.2 起也支持 `measure --faces <a>,<b>` 的面-面最小距离）、`inspect.designTable`→`scan --table`、`help.palette`→`help --json`、`help.about`→`version`、**`edit.rollback`→`rollback <step>`**、**`inspect.interference`→`interference [--parts a,b]`**（后两条由 K1 的内核产品通道补齐）、**`edit.deleteFeature`→`edit delete-feature <step>`**、**`edit.undo`→`ui undo`**、**`edit.redo`→`ui redo`**（后三条由 WP-19.1 的 SessionHub 补齐：headless 侧直接调用 WP-20.3 的 `BidirectionalAstRewriter`，`--live` 侧由运行中的会话应用/重求值/压栈；`ui undo`/`ui redo` 撤销的是**会话文档**，无活会话时给明确 503，不假装成功）。
+- **not_applicable 37**：GUI 专有的视口/相机/显示态/面板停靠/键位/首选项（`view.*` 22、`panel.*` 4、`context.*` 4、`file.saveCopy`、`help.shortcuts`、`settings.preferences`、`model.boolean`/`model.pattern`（纯 chooser）、`model.mate`/`model.insertComponent`（内核显式拒绝装配 DSL））。每条都带理由：CLI 没有视口/指针，等价物是显式 id 参数或内核读数。`view.*`/`panel.*` 的 22+4 条另加了一句口径说明：`aether ui camera/style/panel/...` 驱动的是**GUI 的**视口，不是 CLI 自己的，所以在 WP-19.2 前端桥落地前它们仍不是 `covered`。
+- **deferred 36**：分了四类，其中**仍有内核缺口**的见 §8.2。
 
 ### 8.2 `deferred` 里的内核缺口（逐条）
 
@@ -312,9 +340,9 @@ stdout 仍然**恰好一个** JSON 信封（§5），`data` 是脚本报告（�
 | `edit.rollback` | `rollback <step>` | **已具备**（K1 产品通道）：`aether_rollback_to_feature` 按该步 `source_span.end_byte` 截断源码（补 `;` 并报告 `semicolon_synthesized`）、重求值，并把 `last_final_handle` 换成该步实体。实测 `box(20,20,10) |> fillet` 回滚到 0 后 `volume_after_mm3 = 4000.0`（回滚前 3839.032…）；回滚到末步是合法无操作（`rolled_back:false`，退出码 0）；越界给范围。 |
 | `inspect.interference` | `interference [--parts a,b]` | **已具备**（K1 产品通道）：新工具 `aether_check_interference` 把每个具名 `let` 实体交给 `aether_assembly::interference::interference_report`，报告字段原样透传。实测两体重叠 10 mm → `pairs` 非空、`interference_volume_mm3 = 4000.0`；相距 100 mm → `pairs` 空且 `min_distance_mm = 80.0`、`distance_accuracy = exact_triangle_mesh`；单实体 → 显式拒绝（不返回空 `pairs`）。 |
 | `model.*`（23 条：`boolean.union\|subtract\|intersect`、`pattern.linear\|circular`、`hole`、`counterbore`、`shell`、`fillet`、`chamfer`、`mirror`、`nurbs`、`gear`、`thread`、`helix`、`box`、`cylinder`、`sphere`、`extrude`、`revolve`、`sweep`、`loft`、`rib`） | 无对应子命令；等价路径是**手写 DSL 算子**后 `eval --source` | **缺 `template`/`apply` 这类「插入算子模板」子命令**。命名参数必须写全：`box(1, 2, 3)` 会解析，但 `dx/dy/dz` 会静默回落到 100/80/50 mm 默认值 |
-| `edit.deleteFeature` | 无对应子命令 | **缺 `edit`/`rewrite` 子命令**；内核侧也没有「删除特征」的路由或 MCP 工具。UI 的做法是重写 `sourceCode` |
+| `edit.deleteFeature` | `edit delete-feature <step>` | **已具备**（WP-19.1）：headless 调 WP-20.3 的 `delete_feature_step`（字节级 splice、返回前自解析），`--live` 由会话应用+重求值+压栈。实测 `box|>drill_hole` 删第 1 步后源码逐字节等于只留 base 的语句、`step_count` 2→1；有下游依赖时列名拒绝（409） |
 | `inspect.material` | `mass --density <kg/m³>` 只按该密度**报告**，**不改**工作区材质 | **缺「设材质」入口**：把 `density_kg_m3` 挂到工作区目前只有 MCP `aether_apply_code_patch` 的参数能做（`mcp-call` 可调，但不是一等命令） |
-| `view.section.toggle\|flip\|on\|off` | 无 `section` 子命令 | 截交数据在内核里有（MCP `aether_render_section_cut` 给 Z 平面轮廓 + 面积/周长），但 CLI 没把它提升成命令；临时替代是 `mcp-call aether_render_section_cut '{}'` |
+| `view.section.toggle\|flip\|on\|off` | `ui section --axis <x\|y\|z> --offset <mm> [--disable]` | 截交数据在内核里有（MCP `aether_render_section_cut` 给 Z 平面轮廓 + 面积/周长），但 CLI 没把它提升成命令；临时替代是 `mcp-call aether_render_section_cut '{}'` |
 | `deliver.export.stp\|stl\|igs`、`deliver.export.panel`、`deliver.drawing`、`deliver.import`、`deliver.diagnostics`、`deliver.capabilities` | `export`/`import`/`capabilities` **都已实装**（§2 命令表里可见，本文件给出实测回执） | parity 里仍记 `deferred` 的原因是**跨代理验收口径**：这些由 W10.2/W10.3 交付并各自验收，parity 矩阵（W10.4）不重复判 `covered`。真正的产品缺口只有 `deliver.diagnostics`（没有把 health/选体量/水密/告警组装成一份面板摘要的命令）与 `deliver.export.panel`（要逐个 kind 调用） |
 
 ### 8.3 `dxf` 通道：内核恒不可用
@@ -390,7 +418,7 @@ export PATH="/c/Users/zsfzr/.cargo/bin:$PATH"
 export OCCT_ROOT='G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD'
 
 cargo build -p aether-app
-./target/debug/aether-app.exe help --json            # 22 条命令（本文档 §2 的来源）
+./target/debug/aether-app.exe help --json            # 24 条命令（本文档 §2 的来源）
 ./target/debug/aether-app.exe version
 ./target/debug/aether-app.exe health
 ./target/debug/aether-app.exe eval --source 'let a = '                  # exit 3
@@ -425,5 +453,10 @@ cargo test -p aether-app --test wp_w10_cli_docs      # C8：文档 ↔ 代码一
 | `crates/aether-app/src/cli/ai.rs` | `capabilities`/`mcp-call`/`mcp-stdio` |
 | `crates/aether-app/src/cli/selection.rs` | `params`/`rollback`/`measure`/`mass`/`dfm`/`interference`/`audit`/`anchors`/`scan` |
 | `crates/aether-app/src/cli/script.rs` | `script`（W10.5：文件形态、共享上下文、失败语义，§7） |
+| `crates/aether-app/src/cli/edit.rs` | `edit`（WP-19.1：WP-20.3 无损重写器的一级命令，§6.3） |
+| `crates/aether-app/src/cli/live.rs` | `--live`/`--session`/`--headless`/`AETHER_LIVE` 与会话发现（WP-19.1，§6.3） |
+| `crates/aether-app/src/cli/ui/{mod,commands}.rs` | `ui` 命令族（state/camera/style/section/stage/panel/tab/select/exec/undo/redo/screenshot） |
+| `crates/aether-app/src/{session_hub,jobs}.rs` | `SessionHub`（多文档 + 统一 Undo/Redo + SSE 总线 + GUI 镜像）与异步作业队列 |
+| `crates/aether-app/src/routes/**` | 模块化路由（`session`/`ui`/`edit`/`sketch` + 为 Phase 20–24 预留的 `assembly`/`drawing`/`sheetmetal`/`fea`/`eval`） |
 | `crates/aether-app/src/server.rs` | `dispatch_http` 接缝（`:30`）与全部路由；`serve_blocking`（`:544`） |
 | `crates/aether-app/tests/wp_w10_cli_docs.rs` | C8：本文档与 `help --json`/退出码/parity 的机器比对 |

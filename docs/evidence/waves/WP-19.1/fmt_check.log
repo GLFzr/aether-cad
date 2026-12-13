@@ -1,0 +1,5 @@
+cargo fmt --all -- --check -> exit 0
+
+(stderr+stdout empty: 0 lines of diff. Reproduce with:
+  cd G:/newcad/.worktrees/wp-19-1 && cargo fmt --all -- --check > /tmp/fmt.log 2>&1; echo $?; wc -l /tmp/fmt.log
+)

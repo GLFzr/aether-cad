@@ -1,0 +1,36 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-19-1\crates\aether-app)
+warning: method `path` is never used
+  --> crates\aether-app\tests\wp19_1_live_bus.rs:82:8
+   |
+69 | impl Scratch {
+   | ------------ method in this implementation
+...
+82 |     fn path(&self) -> &Path {
+   |        ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-app` (test "wp19_1_live_bus") generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.74s
+     Running tests\wp19_1_live_bus.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp19_1_live_bus-097f621cbb360e57.exe)
+
+running 1 test
+test the_control_routes_exist_in_the_in_process_dispatch ... FAILED
+
+failures:
+
+---- the_control_routes_exist_in_the_in_process_dispatch stdout ----
+
+thread 'the_control_routes_exist_in_the_in_process_dispatch' (42368) panicked at crates\aether-app\tests\wp19_1_live_bus.rs:387:5:
+WP-19.1 routes missing from dispatch_http: ["GET /api/session -> 404", "GET /api/session/state -> 404", "GET /api/session/history -> 404", "GET /api/session/events -> 404", "GET /api/ui/state -> 404", "POST /api/ui/state -> 404", "POST /api/sketch/solve -> 404", "POST /api/edit -> 404"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_control_routes_exist_in_the_in_process_dispatch
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-app --test wp19_1_live_bus`

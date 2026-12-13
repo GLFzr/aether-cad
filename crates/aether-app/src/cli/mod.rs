@@ -36,9 +36,16 @@ use crate::server::LiveAppBackend;
 
 pub mod ai;
 pub mod delivery;
+/// WP-19.1: `aether edit` — the lossless source-rewriting command (`edit.deleteFeature`).
+pub mod edit;
 pub mod kernel;
+/// WP-19.1: the `--live` / `--session <pid>` / `--headless` transport and the session discovery that
+/// feeds it.
+pub mod live;
 pub mod script;
 pub mod selection;
+/// WP-19.1: `aether ui <subcommand>` — read and drive the running workbench's surface.
+pub mod ui;
 
 /// JSON envelope schema version (`docs/CLI_PLAN.md` §5). Additive fields do not bump it; removing a
 /// field or changing its meaning must bump the major.
@@ -52,13 +59,17 @@ pub const SCHEMA_VERSION: &str = "1.0";
 /// need no registration, and `--name=value` is always unambiguous.
 const BOOLEAN_FLAGS: &[&str] = &[
     "all",
+    "close",
     "compact",
     "debug",
+    "disable",
     "dry-run",
     "force",
+    "headless",
     "help",
     "json",
     "keep-going",
+    "live",
     "mesh",
     "no-mesh",
     "open",
@@ -398,12 +409,17 @@ type ModuleDispatch = fn(&str, &Invocation, &mut CliContext) -> CliOutcome;
 
 /// The W10 module table. Every module is called through this table even while its `COMMANDS` is
 /// empty, so a later agent only has to fill in its own file: the router here is already wired.
-fn module_registry() -> [(&'static [CommandSpec], ModuleDispatch); 4] {
+///
+/// WP-19.1 appended `edit` (the source rewriter, `edit.deleteFeature`) and `ui` (the surface command
+/// family). Both are ordinary entries: the router needed no special case, only two more rows.
+fn module_registry() -> [(&'static [CommandSpec], ModuleDispatch); 6] {
     [
         (delivery::COMMANDS, delivery::dispatch),
         (ai::COMMANDS, ai::dispatch),
         (selection::COMMANDS, selection::dispatch),
         (script::COMMANDS, script::dispatch),
+        (edit::COMMANDS, edit::dispatch),
+        (ui::COMMANDS, ui::dispatch),
     ]
 }
 
@@ -440,6 +456,13 @@ fn dispatch(inv: &Invocation, ctx: &mut CliContext) -> CliOutcome {
         "help" => return help(inv),
         "version" => return version(),
         _ => {}
+    }
+    // WP-19.1: the live transport intercepts the commands that read or mutate the *session's*
+    // workspace (`eval`/`edit`/`rollback`/`export`/`health`) **before** the in-process modules see
+    // them. Everything not on that list keeps the in-process path unchanged, which is what
+    // `headless_eval_never_touches_a_running_hub` guards.
+    if let Some(outcome) = live::maybe_dispatch(command, inv, ctx) {
+        return outcome;
     }
     if kernel::COMMANDS.iter().any(|spec| spec.name == command) {
         return kernel::dispatch(command, inv, ctx);

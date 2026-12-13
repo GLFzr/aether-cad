@@ -1,0 +1,428 @@
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-19-1\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 43s
+     Running unittests src\lib.rs (G:/newcad/target/wt/wp-19-1\debug\deps\aether_app-119a826500202cf2.exe)
+
+running 58 tests
+test chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning ... ok
+test chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight ... ok
+test cli::live::tests::a_mismatched_pid_is_refused_by_name ... ok
+test cli::live::tests::a_record_for_a_dead_port_is_reported_as_stale_and_removed ... ok
+test cli::live::tests::discovery_reports_a_missing_session_as_a_missing_session ... ok
+test cli::live::tests::live_mode_is_opt_in_and_headless_wins ... ok
+test cli::live::tests::only_the_forwarded_commands_use_the_transport ... ok
+test cli::live::tests::the_session_file_path_honours_the_override ... ok
+test cli::ui::commands::tests::a_bad_triple_is_refused_with_its_own_text ... ok
+test cli::ui::commands::tests::camera_accepts_a_named_view_and_an_explicit_pose ... ok
+test cli::ui::commands::tests::camera_refuses_a_half_pose_and_never_guesses ... ok
+test cli::ui::commands::tests::exec_and_screenshot_state_their_payloads_exactly ... ok
+test cli::ui::commands::tests::panel_defaults_to_toggle_and_stage_needs_a_name ... ok
+test cli::ui::commands::tests::section_defaults_to_the_z_axis_and_honours_disable ... ok
+test cli::ui::commands::tests::selection_takes_every_positional_id_and_an_empty_selection_is_a_real_request ... ok
+test cli::ui::tests::hex_decoding_is_exact_and_refuses_garbage ... ok
+test jobs::tests::a_failing_step_stops_the_job_and_names_it ... ok
+test jobs::tests::a_job_runs_every_step_and_publishes_job_progress ... ok
+test jobs::tests::a_panicking_step_is_failed_and_never_completed ... ok
+test jobs::tests::a_zero_step_job_still_finishes_instead_of_hanging ... ok
+test jobs::tests::an_unknown_job_is_not_a_record ... ok
+test jobs::tests::health_style_reads_do_not_wait_for_a_running_job ... ok
+test pose_export::tests::exported_step_transform_carries_solved_pose_not_raw_placement ... ok
+test pose_export::tests::pose_euler_roundtrip_matches_step_writer_convention ... ok
+test pose_export::tests::pose_export_rejects_mismatched_instance_lists ... ok
+test server::tests::test_anchor_channel_delete_removes_one_and_404s_when_absent ... ok
+test server::tests::test_anchor_channel_duplicate_id_returns_409_and_never_overwrites ... ok
+test server::tests::test_anchor_channel_post_get_round_trip_feeds_the_mcp_tool ... ok
+test server::tests::test_anchor_channel_rejects_malformed_bodies_with_400_and_appends_nothing ... ok
+test server::tests::test_api_scan_rejects_requests_it_cannot_honour ... ok
+test server::tests::test_api_scan_returns_per_configuration_summaries ... ok
+test server::tests::test_evaluate_budget_ms_is_measured_and_enforced ... ok
+test server::tests::test_evaluate_include_mesh_false_strips_mesh_payload_but_keeps_metadata ... ok
+test server::tests::test_evaluate_reports_degradation_at_the_top_level ... ok
+test server::tests::test_fragmented_large_content_length_body_not_truncated ... ok
+test server::tests::test_invalid_json_returns_400_and_cors_restricts_origins ... ok
+test server::tests::test_snapshot_binary_endpoint_rejects_invalid_and_out_of_range_indices ... ok
+test session_hub::tests::a_cancelled_command_refuses_a_late_ack ... ok
+test session_hub::tests::a_session_record_missing_a_field_is_refused ... ok
+test session_hub::tests::an_identical_transaction_is_not_a_history_entry ... ok
+test session_hub::tests::broadcast_reaches_every_subscriber_and_skips_closed_ones ... ok
+test session_hub::tests::sse_frames_carry_id_event_and_data ... ok
+test session_hub::tests::the_session_file_is_published_and_only_removed_while_it_is_ours ... ok
+test session_hub::tests::the_ui_mirror_merges_instead_of_resetting ... ok
+test session_hub::tests::token_is_per_session_and_authorises_only_itself ... ok
+test session_hub::tests::ui_command_ack_matches_by_cmd_id_and_updates_the_mirror_first ... ok
+test session_hub::tests::undo_and_redo_are_one_stack_for_every_origin ... ok
+test session_hub::tests::undo_refuses_an_empty_stack_and_a_foreign_document ... ok
+test sha256::tests::hex_is_64_lowercase_chars_and_length_sensitive ... ok
+test sha256::tests::matches_nist_test_vectors ... ok
+test sha256::tests::message_length_boundaries_are_handled ... ok
+test ui::tests::api_paths_are_never_swallowed_by_the_ui_handler ... ok
+test ui::tests::embedded_asset_fingerprints_match_the_compiled_bytes ... ok
+test ui::tests::head_returns_the_same_bytes_as_get_so_content_length_is_honest ... ok
+test ui::tests::index_aliases_serve_the_entry_document ... ok
+test ui::tests::integrity_check_rejects_a_same_length_corruption ... ok
+test ui::tests::query_string_does_not_break_asset_lookup ... ok
+test ui::tests::real_bundle_is_embedded_and_served_at_root ... ok
+
+test result: ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.96s
+
+     Running unittests src\main.rs (G:/newcad/target/wt/wp-19-1\debug\deps\aether_app-a8782d8274c09cd0.exe)
+
+running 1 test
+test tests::non_watertight_build_fails_for_all_82_parts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\capability_boundary_eval.rs (G:/newcad/target/wt/wp-19-1\debug\deps\capability_boundary_eval-609d3b613b1c93bf.exe)
+
+running 1 test
+test run_capability_and_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.84s
+
+     Running tests\catia_volume_regression.rs (G:/newcad/target/wt/wp-19-1\debug\deps\catia_volume_regression-148be694eebcb6ce.exe)
+
+running 2 tests
+test catia_volume_baseline_gate ... ok
+test fixture_totals_and_derived_gates_are_self_consistent ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\chassis_boundary_eval.rs (G:/newcad/target/wt/wp-19-1\debug\deps\chassis_boundary_eval-d5576871bba52366.exe)
+
+running 1 test
+test run_chassis_and_suspension_boundary_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.18s
+
+     Running tests\export_roundtrip_gate.rs (G:/newcad/target/wt/wp-19-1\debug\deps\export_roundtrip_gate-53ef342039fced16.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\fsec_battery_eval.rs (G:/newcad/target/wt/wp-19-1\debug\deps\fsec_battery_eval-ebcf8755be46a605.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\golden_cad_benchmarks.rs (G:/newcad/target/wt/wp-19-1\debug\deps\golden_cad_benchmarks-e14cc54f4145ce62.exe)
+
+running 11 tests
+test gold_01_aerospace_hydraulic_servo_valve_pipeline ... ok
+test gold_02_class_a_gsd_g3_drone_wing_blending ... ok
+test gold_03_zero_tnp_extreme_topology_survival ... ok
+test gold_04_ai_spatial_mistake_and_self_healing_loop ... ok
+test gold_05_headless_4view_vlm_sheet ... ok
+test gold_06_bidirectional_ast_and_incremental_dag ... ok
+test gold_07_spatial_anchor_selector_synthesis ... ok
+test gold_08_step_dumb_solid_aag_decompile_and_recompile ... ok
+test gold_09_kinematics_clash_and_dfm_audit ... ok
+test gold_10_3d_git_volumetric_diff_and_zero_copy_binary_ipc ... ok
+test gold_11_live_http_ipc_and_exact_step_export ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests\industrial_stp_export_verification.rs (G:/newcad/target/wt/wp-19-1\debug\deps\industrial_stp_export_verification-b3d668670903b99a.exe)
+
+running 2 tests
+test test_export_iso10303_step_ap242_with_exact_analytical_surfaces_and_pmi ... ok
+test test_export_sheetmetal_flat_pattern_laser_dxf_and_iges_128 ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\occt_capability_eval.rs (G:/newcad/target/wt/wp-19-1\debug\deps\occt_capability_eval-22817ff67a04cd85.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\occt_mcp_smoke.rs (G:/newcad/target/wt/wp-19-1\debug\deps\occt_mcp_smoke-8c4c574b9d548827.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\phase6_app_wiring_eval.rs (G:/newcad/target/wt/wp-19-1\debug\deps\phase6_app_wiring_eval-69ce4efdc3eadb3d.exe)
+
+running 8 tests
+test chassis_sill_hole_count_and_radius_drive_exact_geometry ... ok
+test chassis_spec_wheelbase_and_tracks_drive_wheel_end_placements ... ok
+test exported_step_transform_proves_solver_pose_not_placement_seed ... ok
+test fan_tip_clearance_sweep_is_positive_by_default_and_detects_oversized_blade ... ok
+test front_jounce_clearance_sweep_is_non_vacuous_with_negative_control ... ok
+test jounce_sweep_with_real_damper_body_obstacle_is_the_binding_clearance ... ok
+test porsche_spec_threads_wheelbase_track_and_ride_height ... ok
+test turbofan_spec_threads_fan_diameter_and_blade_count ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests\spec_parameterization_eval.rs (G:/newcad/target/wt/wp-19-1\debug\deps\spec_parameterization_eval-7ca165118cb70a0d.exe)
+
+running 9 tests
+test chassis_sill_sweeps_stay_watertight_with_monotone_volume ... ok
+test chassis_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test chassis_tower_and_crash_box_sweeps_stay_watertight_with_monotone_volume ... ok
+test default_specs_derive_historical_constants_exactly ... ok
+test default_specs_reproduce_the_recorded_baseline_assemblies ... ok
+test porsche_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+test porsche_wheel_end_sweeps_stay_watertight_with_monotone_volume ... ok
+test turbofan_module_sweeps_stay_watertight_with_monotone_volume ... ok
+test turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 39.64s
+
+     Running tests\wp19_1_live_bus.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp19_1_live_bus-74f5c006baca8241.exe)
+
+running 14 tests
+test cli_edit_is_rolled_back_by_ui_undo_through_the_shared_stack ... ok
+test every_session_gets_its_own_token ... ok
+test headless_eval_never_touches_a_running_hub ... ok
+test health_stays_under_five_milliseconds_while_a_job_runs ... ok
+test live_edit_and_live_ui_undo_close_the_loop_across_processes ... ok
+test live_eval_reaches_the_running_hub_and_is_pushed_over_sse ... ok
+test live_rollback_and_live_export_run_on_the_sessions_kernel ... ok
+test live_ui_camera_prints_the_real_client_ack ... ok
+test serve_zero_publishes_the_ephemeral_port_it_bound ... ok
+test session_events_is_a_real_event_stream_and_pushes_doc_updated ... ok
+test sketch_solve_answers_under_ten_milliseconds ... ok
+test the_control_routes_exist_in_the_in_process_dispatch ... ok
+test ui_camera_command_waits_for_a_real_client_ack_and_updates_ui_state ... ok
+test ui_command_without_ack_times_out_with_an_explicit_error ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.12s
+
+     Running tests\wp_d1_mass_properties.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_d1_mass_properties-987d53d2d6e7132f.exe)
+
+running 4 tests
+test analytic_backend_inertia_is_none_with_reason ... ok
+test box_100x80x50_density7850_mass_3p14kg ... ok
+test default_material_density_is_disclosed_as_an_assumption ... ok
+test density_argument_and_null_reset_are_honoured ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_d4_drawing_export.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_d4_drawing_export-5ebdd7c8863f016a.exe)
+
+running 4 tests
+test drawing_channel_refuses_without_a_dimension_source ... ok
+test drawing_dimension_source_includes_sketch_constraints ... ok
+test drawing_dims_match_3d_1e6_via_http ... ok
+test dxf_has_dimension_and_text_via_http ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\wp_d5_step_import.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_d5_step_import-9af6cf79c1cf3940.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_d6_dxf_iges_import-eb3fa0a9a0bdb623.exe)
+
+running 6 tests
+test drawing_import_does_not_replace_the_workspace_body ... ok
+test dxf_json_forms_and_argument_errors_are_explicit ... ok
+test import_dxf_profile ... ok
+test import_iges_curves ... ok
+test own_iges_export_is_refused_as_surface_only ... ok
+test unreadable_dxf_iges_is_explicit ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_i5_offline_ui.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_i5_offline_ui-0a4ee42fd9da9f02.exe)
+
+running 8 tests
+test asset_integrity_check_goes_red_on_a_corrupted_byte ... ok
+test committed_dist_assets_match_the_build_time_fingerprints ... ok
+test committed_prebuilt_integrity_manifest_binds_the_embedded_bundle ... ok
+test integrity_manifest_check_goes_red_on_tampered_entries ... ok
+test packaged_app_runs_offline ... ok
+test packaged_ui_has_no_external_cdn_dependency ... ok
+test ui_handler_stays_out_of_the_api_namespace ... ok
+test ui_is_served_from_embedded_bytes_only ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests\wp_k11_delivery_consistency.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_k11_delivery_consistency-2e1bcda4ba9f2e3e.exe)
+
+running 2 tests
+test open_delivery_mesh_is_disclosed_not_silent ... ok
+test snapshot_mesh_and_stl_are_the_same_geometry ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests\wp_k11_nary_boolean.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_k11_nary_boolean-b31ee7f974115eb9.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k5_baseline_ledger.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_k5_baseline_ledger-53a23428dc1b3c4f.exe)
+
+running 1 test
+test baseline_changes_ledger_complete ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k5_default_occt.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_k5_default_occt-a5f15bd960115886.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_k9_tolerance_product-bb2426559153192a.exe)
+
+running 4 tests
+test shipped_pocket_fixture_reports_the_boolean_rule ... ok
+test tolerance_is_reported_on_the_evaluate_snapshot ... ok
+test tolerance_propagates_through_a_boolean_step_on_the_product_path ... ok
+test tolerance_report_does_not_disturb_the_delivery ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_s1_status_honesty.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_s1_status_honesty-989a30debfc50ec4.exe)
+
+running 3 tests
+test evaluate_failure_is_not_200 ... ok
+test export_igs_empty_payload_is_error ... ok
+test stale_snapshot_not_exportable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\wp_s7_degenerate_rejection.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_s7_degenerate_rejection-217ba6a7fa462144.exe)
+
+running 3 tests
+test degenerate_and_negative_geometry_is_rejected ... ok
+test empty_solid_never_exports ... ok
+test zero_gap_intersect_exports_nothing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\wp_slie_lie_fixes.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_slie_lie_fixes-97686c53b22be42d.exe)
+
+running 8 tests
+test aggregate_export_is_disclosed_not_silent ... ok
+test comments_only_program_is_refused_not_reported_successful ... ok
+test explicit_union_consumes_roots_and_is_not_aggregated ... ok
+test huge_dimension_is_refused_with_reason_and_no_stale_snapshots ... ok
+test multi_let_program_reports_every_body_with_degraded_aggregate ... ok
+test s16_clean_fillet_on_product_default_is_exact_and_not_mislabelled ... ok
+test single_root_program_is_unchanged ... ok
+test tiny_dimension_is_refused_with_reason_and_no_stale_snapshots ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests\wp_w10_cli_ai.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_w10_cli_ai-82cd2d31b0b5136f.exe)
+
+running 9 tests
+test capabilities_reports_exactly_the_mcp_tool_menu ... ok
+test capabilities_schema_carries_every_tools_input_schema ... ok
+test compact_is_one_line_and_pretty_is_multi_line ... ok
+test help_json_lists_the_ai_commands ... ok
+test mcp_call_reads_args_file_and_rejects_two_payloads ... ok
+test mcp_call_returns_the_json_rpc_result_verbatim ... ok
+test mcp_call_unknown_tool_is_refused_with_the_kernels_own_sentence ... ok
+test mcp_call_with_malformed_json_is_a_usage_error ... ok
+test mcp_stdio_help_does_not_start_the_blocking_loop ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\wp_w10_cli_contract.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_w10_cli_contract-ca02f8614086aa61.exe)
+
+running 6 tests
+test an_unsupported_kernel_answer_is_refused_by_both_modules ... ok
+test c1_cli_eval_equals_the_http_route_for_every_source ... ok
+test c5_a_failed_export_never_leaves_a_file_behind ... ok
+test c5_failures_are_non_zero_and_carry_the_kernel_sentence ... ok
+test c6_the_cli_runs_offline_with_an_empty_path ... ok
+test c7_two_identical_runs_are_identical_apart_from_timing ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests\wp_w10_cli_core.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_w10_cli_core-bb8a139a38a4f366.exe)
+
+running 11 tests
+test eval_returns_the_kernel_snapshots ... ok
+test health_reports_the_kernel_response_verbatim ... ok
+test help_json_lists_the_phase1_commands ... ok
+test invocation_parsing_rules_are_pinned ... ok
+test missing_source_file_is_a_usage_error ... ok
+test pretty_indents_and_compact_does_not ... ok
+test snapshot_writes_the_binary_atomically_and_reports_sha256 ... ok
+test stdout_carries_exactly_one_json_document ... ok
+test syntax_error_is_refused_with_the_kernel_sentence_verbatim ... ok
+test unknown_command_is_a_usage_error ... ok
+test version_reports_binary_and_schema_version ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\wp_w10_cli_delivery.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_w10_cli_delivery-cdb571e80d950cb4.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\wp_w10_cli_docs.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_w10_cli_docs-36ada086f5116ed9.exe)
+
+running 5 tests
+test every_command_appears_in_the_table ... ok
+test exit_codes_in_the_table_match_out_kind_and_the_real_process ... ok
+test parity_summary_matches_the_matrix ... ok
+test the_document_mentions_no_ghost_command ... ok
+test usage_strings_match_the_binary_verbatim_once_each ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests\wp_w10_cli_script.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_w10_cli_script-637bc9026cca9988.exe)
+
+running 15 tests
+test a_failure_on_the_last_command_stops_nothing ... ok
+test a_json_document_of_the_wrong_shape_is_a_usage_error ... ok
+test a_malformed_script_file_names_the_expected_shape ... ok
+test a_missing_script_file_is_a_usage_error ... ok
+test a_modelling_program_can_be_evaluated_and_measured_in_one_script ... ok
+test a_nested_script_entry_is_a_usage_error_and_never_recurses ... ok
+test a_raw_stdout_command_is_a_usage_error_inside_the_report ... ok
+test a_rollback_inside_one_script_changes_what_the_next_command_measures ... ok
+test a_scripted_envelope_is_deep_equal_to_the_one_shot_envelope ... ok
+test a_usage_failure_in_the_first_command_becomes_exit_2 ... ok
+test an_empty_command_list_succeeds_with_zero_executed ... ok
+test keep_going_runs_every_command_and_still_reports_the_first_failure ... ok
+test object_items_and_number_tokens_are_accepted ... ok
+test one_process_shares_the_kernel_workspace_between_commands ... ok
+test the_default_stops_at_the_first_failure ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests\wp_w10_cli_selection.rs (G:/newcad/target/wt/wp-19-1\debug\deps\wp_w10_cli_selection-66118741973deeb8.exe)
+
+running 20 tests
+test a_single_body_interference_is_refused_not_reported_clear ... ok
+test anchors_list_is_an_honest_empty_list_and_add_writes_the_contract ... ok
+test dfm_and_audit_return_real_kernel_fields ... ok
+test eval_file_and_version_back_the_file_open_and_help_about_mappings ... ok
+test face_pair_measurement_is_refused_instead_of_approximated ... ok
+test help_json_lists_every_selection_command ... ok
+test interference_reports_a_real_interfering_pair ... ok
+test interference_reports_the_measured_clearance_for_separated_bodies ... ok
+test mass_density_argument_is_reported_as_an_argument ... ok
+test mass_matches_the_mcp_tool_on_the_same_program ... ok
+test measure_returns_the_exact_distance_between_two_points ... ok
+test measure_without_points_is_a_usage_error ... ok
+test params_lists_the_declared_parameters_with_their_values ... ok
+test parity_matrix_matches_the_ui_catalog_exactly ... ok
+test rollback_out_of_range_is_refused_with_the_valid_range ... ok
+test rollback_to_the_last_step_is_a_legal_no_op ... ok
+test rollback_truncates_the_timeline_and_reports_the_step_volume ... ok
+test scan_sweeps_a_design_table_and_refuses_an_empty_sweep ... ok
+test steps_backs_the_watertight_and_tree_mappings ... ok
+test unknown_part_names_are_listed_in_the_interference_refusal ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+   Doc-tests aether_app
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
