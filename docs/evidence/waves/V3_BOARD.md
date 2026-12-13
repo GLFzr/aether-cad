@@ -29,7 +29,7 @@
 | WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | 已删 | 已回收 | 已回收 | `merged e00604f`（kernel 207 + app 218 + spec_eval 9；disc32 0.22 s） | `可信 f21bc3b` + `增量复核 0915f72` | ✅ **closed** |
 | WP-18.3 | TNP 进 Trait + OCCT 空腔 + AAG 真几何 | `task/wp-18-3` | `.worktrees/wp-18-3` | `target/wt/wp-18-3` | `merged 5346695`（kernel 218/218 双构建；26 bound/0 lost） | `running (review-18-3)` | `in_review` |
 | WP-21.1 | HLR 原生曲线 + 阶梯剖/局部放大 | `task/wp-21-1` | `.worktrees/wp-21-1` | `target/wt/wp-21-1` | `merged 07b3f22`（kernel 223/223 双构建；DXF 原生 ARC/ELLIPSE/SPLINE） | `running (review-21-1)` | `in_review` |
-| WP-20.3 | 双向 AST 重写器 v2 + DSL v2 | `task/wp-20-3` | `.worktrees/wp-20-3` | `target/wt/wp-20-3` | `merged b561272`（lang 112/112 双构建；10 条 proven-red） | `running (review-20-3)` | `in_review` |
+| WP-20.3 | 双向 AST 重写器 v2 + DSL v2 | 已删 | 已回收 | 已回收 | `merged c8a7d31`（lang **118/118 双构建**；10 条 proven-red；`RewriteOutcome` 只增不改） | `可信 e8be6e0` + `核销 39fab65` + `核销2 8eb8c9e` | ✅ **closed**（1 处已声明的收紧：`upsert_sketch_block` 对开放轮廓由 Ok 变 Err） |
 | WP-18.2 | M17 七通道打通（Path A） | 已删 | 已回收 | 已回收 | `merged 3678fdf`（kernel 216 / app 218 / mcp 78；四通道 exit 0；契约 +266/−0） | `可信 bc8254a` + `核销 a1bca3f` + `门禁修复 81809b1` | ✅ **closed** |
 | WP-20.2 | `.aether` 草图语言 + AST Span + `solve_sketch_json` | 已删 | 已回收 | 已回收 | `merged 89586a9`（lang **92 passed**；环域 rel 1.7e-15；棱台 rel 1.2e-16） | `可信 15810c0` + `核销 834feaa` | ✅ **closed** |
 | WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1`（已删） | 已回收 | 已回收 | `merged bf3bc38` | `可信 f02f7fe` + `复审判可信 ae152cb` | ✅ **closed**（34 passed / panic 0） |
