@@ -380,3 +380,62 @@ $ cargo test -j 1 -p aether-kernel --features occt --lib wp_18_2          →  1
 | 复跑 | fmt 0 / clippy 0、0 / kernel 216 / mcp 78 / app 218 / occt-lib 14 |
 
 **签发：可信。** 无阻塞项；P1–P4 建议在下一个 WP 或 `OPEN-TESS-01` 修复时一并收口。
+
+---
+
+## 核销（closure）— 2026-12-13，对象 `57a6dd5`
+
+原结论**不变**（可信，0 阻塞）。本节记录对 P1–P5 的复核结果，全部在 `task/wp-18-2 @ 57a6dd5` 上实测
+（工作树干净；`git log --oneline e00604f..HEAD` = `57a6dd5` / `bc8254b` / `f250b4d` / `48ca502`）。
+
+### C1. P1 契约文档：**已关闭**
+
+`crates/aether-contracts/src/lib.rs`（`DraftingBrepContract::rebuilt_volume_mm3`）现在同时具备六项：
+①点名 `OPEN-TESS-01`；②两点实测 `1.20 %` / `8.74 %`（表格给出双方体积原值）；③声明
+`backend_volume_mm3` 是权威值、重建体积只用于让差值**可测**；④`20 %` 明确写成「temporary gross-failure
+guard, **not a precision promise**」；⑤修好后收紧到 `1e-6`；⑥drawing / HLR / IGES / section **不读**该体积。
+不再出现 `up to 1.2 %`（`grep -n "up to 1.2" → 空`）。契约累计 diff 变为 **+266 / −0**（`30 + 236`；多出的 22 行
+是文档变长，签名与字段仍一字未动）。**判：诚实。**
+
+### C2. P4 `exact` 语义收紧：**已关闭**（不是只改文档）
+
+代码：`exact = planar_a && planar_b && linear_trim_a && linear_trim_b`，`linear_trims` 逐 coedge 检查
+`ExactCurve3D::Line`（`selected_face_triangles` 第三返回值）。审查方用**自己的探针**（跑完即删）构造反例：
+
+| 反例 | backend | 距离 | `exact` | `error_bound_mm` |
+|---|---|---|---|---|
+| 40×40×10 板 + r5 通孔（analytic 布尔） | `Analytic` | 10.000000000 | **false** | **0.05** |
+| 40×40×10 板（竖边先 R2 倒角→OCCT）再布尔减 r5 通孔 | **`Occt`** | 10.000000000 | **false** | **0.05** |
+
+OCCT 反例的顶层平面在重建 B-Rep 里确实是「外环 4 直线 + 4 圆弧、内环 1 圆」——
+`bounds[0].coedges = [line, circle, line, circle, line, circle, line, circle]`、`bounds[1] = [circle]`，
+`exact` 因此降级。**圆弧裁剪的平面不再自称精确。** 同时，线裁剪平面仍 `exact=true, bound=0`（斜交用例
+与盒体用例），语义双向自洽。**判：兑现。**
+
+### C3. 斜交用例 oracle 独立性：**是**（审查方独立复算）
+
+独立推导（与实现无关）：A = `[0,20]³`，其顶面 `z=20`；B = 同尺寸盒绕 +X 旋转 37° 后 `+30 mm`，
+B 底面点 `(x, y, 0)` 映射为 `(x, y·cos37, 30 + y·sin37)`，`y∈[0,20]` ⇒ 最低边 `(x, 0, 30)`；
+该边垂足 `(x, 0, 20)` 落在 A 顶面闭包内 ⇒ **解析值 10.0 mm**（边-面距离，不是包围盒差）。
+审查方另写探针实测：`distance = 10.000000000000`、`exact = true`、`bound = 0`、
+`point_a = [0,0,20]`、`point_b = [0,0,30]`，与解析值一致（rel = 0）。用例里还有 37°±1e-6 的法向夹角控制断言。
+**判：解析值独立，不是拿实现反推。**
+
+### C4. P2 / P3 / P5：主口径已改，残留 3 处旧数字（**非阻塞**）
+
+- **P2 已改**：`REPORT.md` §2 #12 与「真圆角弧的判据」两处均改为 **131 = 100×`A0.500,0.500` + 31×`A0.500,0.289`**，
+  与审查方实测一致。
+  残留：`REPORT.md:126` 的用例表仍写「**"137 处 `A` 是真圆角弧"**的可证伪判据」；`:150` 仍写「所以 `137`
+  这个数字只作为旁证」。
+- **P3 已改**：「三层证据」第 3 条已如实标注端点检查是**自洽校验**、半径才是独立证据。
+  残留：`:148` 的「判据口径」仍把「端点落在该曲线上」列为判准之一，与上条标注不一致。
+- **P5 已改**：§2 #6b 现为 **15 passed**（`--features occt --lib wp_18_2`），审查方实测亦 15。
+  残留：`:163` 的 D2b 行仍写「还原后 … = **14 passed**」。
+
+### C5. 核销复跑（`57a6dd5`，干净树）
+
+`fmt=0`、`clippy(default)=0`、`clippy(--no-default-features)=0`、`kernel=216/0`、`mcp=78/0`、`app=218/0`、
+`--features occt --lib wp_18_2=15/0`。探针残留 0（`zz_review_probe_tmp.rs` 已删除，`git status` 干净）。
+
+**核销结论：已关闭。** P1、P4 关闭；P2/P3/P5 主口径到位，余 3 处旧数字建议随下一次文档提交顺手清掉。
+
