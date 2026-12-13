@@ -197,3 +197,22 @@ cargo test -j 1 -p aether-app --test golden_cad_benchmarks    11 passed / 0 fail
 1. 求值闸对"原模型本就不求值"的模块自动放行——这是刻意的免罪设计，但也意味着**已损坏模型上的编辑不再被校验**。建议将来在返回结构里带一个显式标记（如 `validated: false`），把"放行"和"验证通过"区分开，而不是都表现为 `Ok`。
 2. `import` 现在把 `@param` 也计入"不可携带"（读 `parser::unsupported_import_declarations` 的 `params` 分支可知），比 F3 要求更严；语义自洽（宏引用导入文件的参数本就求不出值），但属**行为收紧**，建议在 REPORT §4.2 的行为变更清单里补一行。
 3. `format_literal_inside` 的候选阶梯以"最短往返形式 `{value}`"兜底；极少数取值会写成长字面量（如 `3.9370078740157483in`），正确性不受影响，仅是美观问题。
+
+---
+
+## 核销（closure 2）· 被审 HEAD = `e291045`
+
+三点全部现场核过（探针跑完即删，提交时工作树干净）。
+
+**① 薄壳与零行为变化：3/4 成立，`upsert_sketch_block` 是**有意的行为收紧**。**
+`rewrite_param_value` / `rewrite_step_argument` / `upsert_feature_args` 三处是纯壳（`checked(...).map(plain)`），实测 `plain == checked.source`。**`upsert_sketch_block` 不是**：本提交把结尾的 `Ok(out)` 换成 `finish_evaluable(src, out)`，实测把一个轮廓不闭合、但仍能解析且条目数不变的草图块写回去，现在返回
+`Err("the rewrite produced a module that does not evaluate …")`，而在 `baf7411` 上同一路径只做"重新解析 + 条目数核对"就 `Ok` 返回。这属于收紧而非暗改——§4.2 行为变更第 2 条本来就把 `upsert_sketch_block` 列入求值闸覆盖，此前代码其实没跟上，本提交补上了。
+`aether-app` / `aether-mcp` / `aether-contracts` 在 `8cbc5bb..e291045` 全区间**零改动**（`git diff --name-only` 无输出），下游 golden 11/0。
+
+**② `validated` 不是恒 false。** 健康模型上四个 `*_checked` 入口全部 `validated = true`、`validation_note = None`（param / step-arg / upsert-args / upsert-sketch 逐条实测）；坏的输入模型（`base = GhostPart` 未解析引用）→ `validated = false` 且 note 原文 `the input module did not evaluate before the edit, so the edit was not validated`。
+
+**③ `import` 拒收类别表与代码一致（6 类）。** `parser::unsupported_import_declarations` 恰好六个分支：`@param` / sketch / surface / feature pipeline / PMI / 装配（parts + mates），与 §4.2 第 4 条列的六类逐一对应。行为上实测到三类：只有 `@param` 的库 → `declares 1 …`；sketch + pipeline 的库 → `1 sketch block(s) (p); 1 feature pipeline(s) (body)`；装配 + pipeline 的库 → `declares 2 …`。`surface` 与 PMI 我没构造出合法夹具，只做代码级确认。
+
+**`e291045` 机器门**：`fmt` exit 0、`clippy -D warnings` exit 0、`cargo test -p aether-lang` **118/118**、`--no-default-features` **118/118**、golden **11/0**。
+
+**结论：核销 2 关闭，WP-20.3 至此关账。** 唯一需要调用方记住的一点：`upsert_sketch_block` 的 `String` 版不再保证"总能拿到文本"，依赖这一点的调用方应改用 `*_checked` 并检查 `validated`。
