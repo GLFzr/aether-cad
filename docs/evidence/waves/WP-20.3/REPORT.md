@@ -46,14 +46,14 @@
 
 | # | 判据 | 命令 | 实测 | 结论 |
 |---|---|---|---|---|
-| 1 | `ast_rewriter_delete_suppress_reorder_roundtrip` | `cargo test -j 1 -p aether-lang --test wp203_acceptance`（13 条） | **pass**。删除：`594 → 512`（delta 82），区间前逐字节相同、`\n    \|> fillet` 起的尾部逐字节相同、`// bore` 尾注存活；抑制：`+1` 字节且 `unsuppress` 后 `restored == source`；重排：顺序 `[extrude,drill_hole,drill_hole,fillet]`、4/4 span 精确、体积 204897.778649697051 vs 原 204897.778649696993、区间外逐字节相同；定点：delete→parse→suppress→parse→unsuppress 回到同一串，`upsert` 写同值 0 字节变化 | 通过 |
+| 1 | `ast_rewriter_delete_suppress_reorder_roundtrip` | `cargo test -j 1 -p aether-lang --test wp203_acceptance`（15 条） | **pass**。删除：`594 → 512`（delta 82），区间前逐字节相同、`\n    \|> fillet` 起的尾部逐字节相同、`// bore` 尾注存活；抑制：`+1` 字节且 `unsuppress` 后 `restored == source`；重排：顺序 `[extrude,drill_hole,drill_hole,fillet]`、4/4 span 精确、体积 204897.778649697051 vs 原 204897.778649696993、区间外逐字节相同；定点：delete→parse→suppress→parse→unsuppress 回到同一串，`upsert` 写同值 0 字节变化 | 通过 |
 | 2 | `dsl_v2_fn_for_if_import_and_cache_hits` | 同上 | **pass**。`features = [base, pin_0, pin_1, pin_2]`、`scalars = [half, root, flag]`、`macros = [pad]`、`imports = 1`；体积 2200.0 / 16 / 32 / 48；**`cache_hits` 0→4、`kernel_calls` 4→0**；`body=60mm` override 后 base 2200→3200 | 通过 |
 | 3 | 格式门 | `cargo fmt --all -- --check` | exit 0（`fmt_check.log` 为空） | 通过 |
 | 4 | clippy 门 | `cargo clippy -j 2 -p aether-lang --all-targets -- -D warnings` | exit 0（`clippy.log`） | 通过 |
-| 5 | `aether-lang` 全量 | `RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang` | **116 passed / 0 failed / 0 ignored**（lib 24 + wp202_acceptance 16 + wp202_proven_red 6 + **wp203_proven_red 10** + **wp203_acceptance 13** + **wp203_measurements 1** + 既有 integration 46 + doctests 0；`lang_full.log`） | 通过 |
-| 6 | 同一套 `--no-default-features`（W2 教训：analytic 构建不许变红） | `cargo test -j 1 -p aether-lang --no-default-features` | **116 passed / 0 failed**（`lang_no_default_features.log`）。本 WP 未引入任何 OCCT 依赖，`[features] default` 为空，两条构建是同一条代码路径。**口径声明**：该日志用 `--lib --test <18 个已提交 target>` 显式列出目标，因为审查代理当时在同一工作树里放了未跟踪的探针 `tests/zz_review_probe.rs`（其 `probe_cache` 与本次改动无关），显式列目标可让证据只反映本 WP 的代码 | 通过 |
+| 5 | `aether-lang` 全量 | `RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang` | **118 passed / 0 failed / 0 ignored**（lib 24 + wp202_acceptance 16 + wp202_proven_red 6 + **wp203_proven_red 10** + **wp203_acceptance 15** + **wp203_measurements 1** + 既有 integration 46 + doctests 0；`lang_full.log`） | 通过 |
+| 6 | 同一套 `--no-default-features`（W2 教训：analytic 构建不许变红） | `cargo test -j 1 -p aether-lang --no-default-features` | **118 passed / 0 failed**（`lang_no_default_features.log`）。本 WP 未引入任何 OCCT 依赖，`[features] default` 为空，两条构建是同一条代码路径。**口径声明**：该日志用 `--lib --test <18 个已提交 target>` 显式列出目标，因为审查代理当时在同一工作树里放了未跟踪的探针 `tests/zz_review_probe.rs`（其 `probe_cache` 与本次改动无关），显式列目标可让证据只反映本 WP 的代码 | 通过 |
 | 7 | 下游零回归 | `cargo test -j 1 -p aether-app --test golden_cad_benchmarks` | **11 passed / 0 failed**，exit 0（`downstream_golden.log`）。其中 `gold_06_bidirectional_ast_and_incremental_dag` 与 `gold_07` 直接跑 `rewrite_step_argument` / `append_feature_pipe` | 通过 |
-| 8 | 新增测试数 ≥ 覆盖 K 数 | — | 新增 **24** 条（proven-red 10 + acceptance 13 + measurements 1），K = 12（5 重写动作 + 6 DSL 项 + 1 缓存） | 通过 |
+| 8 | 新增测试数 ≥ 覆盖 K 数 | — | 新增 **26** 条（proven-red 10 + acceptance 15 + measurements 1），K = 12（5 重写动作 + 6 DSL 项 + 1 缓存） | 通过 |
 
 **"无损"判据的实测方式**（不是"看起来没变"；下面是**唯一一份**夹具 `tests/support/wp203_fixtures.rs`、**594 字节**，`wp203_acceptance` 与 `wp203_measurements` 共用它，所以数字只有一套）：
 
@@ -140,7 +140,7 @@ dsl: math sqrt(400.0)=20 sin(30deg)=0.49999999999999994 atan2(1,1)=0.78539816339
 | `crates/aether-lang/src/evaluator.rs` | `+212/−0`：标量绑定注入 env（重名/非有限值拒绝）、`Expr::Call` 求值、`eval_math_function` / `is_math_function` / `math_argument_in_base_units`、抑制步跳过 |
 | `crates/aether-lang/src/rewriter.rs` | `+626/−?`：5 个新函数、`finish` 自解析闸、注释优先的删除区间、单位换算与"只 clamp 已声明界"的修复；`rewrite_step_argument` 的 `{:.3}` mm 格式保持不变（`aether-mcp` 自愈环断言 `radius = 2.000mm`） |
 | `crates/aether-lang/tests/wp203_proven_red.rs` | **新增** 10 条（基线可编译的行为红） |
-| `crates/aether-lang/tests/wp203_acceptance.rs` | **新增** 13 条（含两条计划判据 + 审查 F1/F3 的两条） |
+| `crates/aether-lang/tests/wp203_acceptance.rs` | **新增** 15 条（含两条计划判据、审查 F1/F3 两条、收口 ①② 的两条） |
 | `crates/aether-lang/tests/wp203_measurements.rs` | **新增** 1 条：`measurements.log` 的**生产者**（打印 + 断言，可复跑） |
 | `crates/aether-lang/tests/support/wp203_fixtures.rs` | **新增**：唯一一份 594 字节夹具，验收与测量两处共用（F2 的"三处数字互不相同"由此根治） |
 
@@ -155,6 +155,13 @@ pub fn unsuppress_feature_step(&str, &ModuleAst, step_index: usize) -> Result<St
 pub fn reorder_feature_steps(&str, &ModuleAst, var_name: &str, order: &[usize]) -> Result<String, String>;
 pub fn upsert_feature_args(&str, &ModuleAst, step_index: usize, args: &[(&str, &str)]) -> Result<String, String>;
 pub fn upsert_sketch_block(&str, &ModuleAst, name: &str, block: &str) -> Result<String, String>;
+
+// 写值类的"带裁决"变体（`POST /api/edit` 应该用这些）：
+pub struct RewriteOutcome { pub source: String, pub validated: bool, pub validation_note: Option<String> }
+pub fn rewrite_param_value_checked(…) -> Result<RewriteOutcome, String>;
+pub fn rewrite_step_argument_checked(…) -> Result<RewriteOutcome, String>;
+pub fn upsert_feature_args_checked(…) -> Result<RewriteOutcome, String>;
+pub fn upsert_sketch_block_checked(…) -> Result<RewriteOutcome, String>;
 ```
 
 **新增（`aether_lang::parser` / `aether_lang::evaluator`）**
@@ -169,9 +176,11 @@ pub fn math_argument_in_base_units(name: &str, index: usize, arg: &Expr, value: 
 **行为变更**
 
 1. `rewrite_param_value` / `rewrite_step_argument`：入参口径固定为"长度用 mm、角度用 deg"，落盘前换算成字面量自己的单位；**只对 `@param` 显式声明的界做 clamp**。mm 参数的行为逐字节不变（既有 3 条 rewriter 单测与 `aether-app`/`aether-mcp` 的 mm 用例全绿）。
-2. **写值类重写在返回前会实跑一次求值**（`finish_evaluable`）：`rewrite_param_value` / `rewrite_step_argument` / `upsert_feature_args` / `upsert_sketch_block` 只要产出"能解析但不能求值"的模块就返回 `Err`（例如写出的值落在参数包络之外、或草图被写成不可用状态）。判定口径：先把**原**模块也求值一次，原模块本来就求不了值（装配模块、内核造不出的特征）时不归咎于本次编辑。
+2. **写值类重写在返回前会实跑一次求值**（`finish_evaluable`）：`rewrite_param_value` / `rewrite_step_argument` / `upsert_feature_args` / `upsert_sketch_block` 只要产出"能解析但不能求值"的模块就返回 `Err`（例如写出的值落在参数包络之外、或草图被写成不可用状态）。判定口径：先把**原**模块也求值一次，原模块本来就求不了值（装配模块、内核造不出的特征、未解析引用）时不归咎于本次编辑。
+   - **`validated` 标记（审查收口 ①）**：上述四个函数新增 `*_checked` 变体返回 `RewriteOutcome { source, validated, validation_note }`。正常路径 `validated = true`；"原模型本就不求值、编辑被放行"这条路径 `validated = false` 且 `validation_note = "the input module did not evaluate before the edit, so the edit was not validated"` —— 调用方（`POST /api/edit`）从此不会把"没验证过的 Ok"读成"已验证"。原有返回 `String` 的函数保留为 `*_checked.map(|o| o.source)` 的薄壳，`aether-app` / `aether-mcp` 既有调用零改动。
+   - 用例：`an_edit_on_a_model_that_never_evaluated_says_it_was_not_validated`（坏模型+合法编辑 → `Ok` 且 `validated == false` 带原因；健康模型 → `Ok` 且 `validated == true`、`validation_note == None`）、`a_value_that_cannot_evaluate_is_refused_not_written`。
 3. `rewrite_param_value` / `rewrite_step_argument` 写出的字面量**按"向已声明区间内取整 + 逐候选回读"选精度**（mm 仍是 3 位、其它单位 6 位起，必要时 9/12 位或最短往返形式），保证写出的值不会被 `@param` 包络拒绝。
-4. `import` 现在对**无法携带**的声明类型（`@param` / sketch / surface / feature / PMI / 装配）显式 `Err` 并点名类别与名字；此前是静默丢弃（审查 F3）。
+4. `import` 现在对**无法携带**的声明类型显式 `Err` 并点名类别与名字；此前是静默丢弃（审查 F3）。**包含 `@param`**：`import` **不携带 `@param` 声明**，被导入模块里只要有一个 `@param` 就 `Err`（参数属于导入方的参数环境，带进来会与导入方的 `@param` / 设计表 / override 口径冲突）。拒收类别：`@param` / sketch / surface / feature pipeline / PMI / 装配声明。用例：`import_refuses_declarations_it_cannot_carry`、`import_refuses_parameter_declarations`。
 5. `append_feature_pipe` 现在会拒绝 `derived`（宏/`for` 产物）管道；除此之外行为不变。
 3. AST 新增变体/字段：`Expr::Call` 是**新增枚举变体**，`aether-assembly` / `aether-mcp` 对 `Expr` 的 match 都有 `_` 兜底，`cargo test`/`cargo check` 零改动通过；新字段全部 `#[serde(default)]`，反序列化旧 JSON 不变。
 4. 编译期错误面新增：未知数学函数、`if/for` 条件读 `@param`、重复/未定义的宏参数、循环 import、import 重名、抑制链首步、在宏/`for` 产物上做结构编辑、upsert 出非法源码。
@@ -224,7 +233,7 @@ pub fn math_argument_in_base_units(name: &str, index: usize, arg: &Expr, value: 
 | `proven_red_run1.log` | 基线跑红：`0 passed; 10 failed`（含每条 panic 原文） |
 | `proven_red_after.log` | 修复后：`10 passed; 0 failed` |
 | `acceptance_baseline_compile.log` | 基线 src 上 `--test wp203_acceptance` 的 **30 条编译错误**（能力不存在的证据） |
-| `acceptance.log` | 验收套件：`13 passed; 0 failed`（本轮刷新） |
+| `acceptance.log` | 验收套件：`15 passed; 0 failed`（本轮刷新） |
 | `open_dsl_01_refusals.log` | `OPEN-DSL-01` 的两条拒绝原文（`if` 条件 / `for` 边界，`--nocapture`） |
 | `measurements.log` | `--nocapture` 实测（生产者 `tests/wp203_measurements.rs`，**已提交**）：夹具 594 字节、删除/抑制/重排的字节与体积、依赖审计原文、F1 包络修复前后、DSL 各项体积、`cache_hits`、override 效果、数学函数值 |
 | `fmt_check.log` / `clippy.log` | 空 / `Finished`：两道机器门 exit 0 |

@@ -30,6 +30,12 @@ mod fixtures;
 
 use fixtures::WORKSHOP;
 
+/// The same sketch, unchanged: the edit is a no-op for the sketch, so only the *input* model's
+/// health decides the verdict.
+fn broken_sketch_block() -> &'static str {
+    "sketch bad {\n    point p0 = [0.0, 0.0];\n    point p1 = [10.0, 0.0];\n    line l0(p0, p1);\n    distance(p0, p1, 10.0);\n    distance(p0, p1, 20.0);\n}"
+}
+
 fn parse(source: &str) -> ModuleAst {
     parse_aether_module(source).unwrap_or_else(|error| panic!("the fixture must parse: {error}"))
 }
@@ -814,6 +820,101 @@ let lib_body = extrude(width = 10.0mm, depth = 5.0mm, distance = 2.0mm);\n",
         "the imported macro with an imported constant",
     );
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Review closure ①: when the **input** module did not evaluate before the edit, the edit is still
+/// accepted (someone else's old breakage is not this edit's fault) but the answer says so —
+/// `validated == false` plus the reason. A healthy model answers `validated == true`.
+#[test]
+fn an_edit_on_a_model_that_never_evaluated_says_it_was_not_validated() {
+    // Parses, and does not evaluate: `GhostPart` names no parameter and no emitted solid.
+    let broken = "\
+let Housing = extrude(width = 100.0mm, depth = 80.0mm, distance = 20.0mm);
+let Pocket = boolean_subtract(base = GhostPart, center = [50.0mm, 40.0mm, 0.0mm], diameter = 10.0mm, depth = 20.0mm);
+";
+    let module = parse(broken);
+    let outcome = Rw::rewrite_step_argument_checked(broken, &module, 0, "distance", 25.0)
+        .expect("a legal edit on an already-broken model is still accepted");
+    assert!(
+        !outcome.validated,
+        "an edit that could not be evaluated must say so, not report a bare success"
+    );
+    let note = outcome.validation_note.expect("the reason must travel with the answer");
+    assert!(
+        note.contains("did not evaluate") && note.contains("was not validated"),
+        "the note must say the edit was not validated and why: {note}"
+    );
+    assert!(
+        outcome.source.contains("distance = 25.000mm"),
+        "the edit itself must really be in the returned source: {}",
+        outcome.source
+    );
+
+    // The same shape of edit on a healthy model is validated.
+    let healthy = "\
+let Housing = extrude(width = 100.0mm, depth = 80.0mm, distance = 20.0mm);
+";
+    let healthy_module = parse(healthy);
+    let good = Rw::rewrite_step_argument_checked(healthy, &healthy_module, 0, "distance", 25.0)
+        .expect("a legal edit on a healthy model");
+    assert!(good.validated, "a healthy model must be reported as validated");
+    assert_eq!(good.validation_note, None);
+    assert_rel(
+        volume_of(&good.source),
+        100.0 * 80.0 * 25.0,
+        1e-9,
+        "the validated edit really is in the model",
+    );
+
+    // `upsert_*` carry the same verdict.
+    let noop =
+        Rw::upsert_feature_args_checked(healthy, &healthy_module, 0, &[]).expect("an empty upsert is a no-op edit");
+    assert!(noop.validated);
+    assert_eq!(noop.source, healthy);
+
+    let broken_sketch = "\
+sketch bad {\n\
+    point p0 = [0.0, 0.0];\n\
+    point p1 = [10.0, 0.0];\n\
+    line l0(p0, p1);\n\
+    distance(p0, p1, 10.0);\n\
+    distance(p0, p1, 20.0);\n\
+}\n\
+let body = extrude(sketch = bad, distance = 2.0mm);\n";
+    let broken_module = parse(broken_sketch);
+    let sketch_outcome = Rw::upsert_sketch_block_checked(broken_sketch, &broken_module, "bad", broken_sketch_block())
+        .expect("an edit on an already-broken sketch model is accepted");
+    assert!(
+        !sketch_outcome.validated,
+        "an over-constrained sketch model never evaluated, so the edit cannot be validated"
+    );
+}
+
+/// Review closure ②: `import` refuses `@param` declarations too (not only sketches and pipelines).
+#[test]
+fn import_refuses_parameter_declarations() {
+    let dir = scratch_dir();
+    let library = dir.join("params_lib.aether");
+    std::fs::write(
+        &library,
+        "@param(group = \"Lib\", min = 1mm, max = 10mm)\nparam lib_wall = 2.0mm;\n\
+fn shell(d = lib_wall) = extrude(width = d, depth = 10.0mm, distance = 1.0mm);\n",
+    )
+    .expect("write the parameter library");
+    let source = format!("import \"{}\";\nlet body = shell();\n", library.display());
+    let error = format!(
+        "{}",
+        parse_aether_module(&source).expect_err("an imported @param cannot be carried")
+    );
+    assert!(
+        error.contains("@param") && error.contains("lib_wall"),
+        "the refusal must name the @param class and the parameter: {error}"
+    );
+    assert!(
+        error.contains("cannot carry"),
+        "the refusal must say the declaration cannot be carried: {error}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
