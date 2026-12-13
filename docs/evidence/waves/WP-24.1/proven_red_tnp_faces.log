@@ -1,0 +1,24 @@
+   Compiling aether-fea v0.1.0 (G:\newcad\.worktrees\wp-24-1\crates\aether-fea)
+error[E0432]: unresolved imports `aether_fea::fem::solve_linear_static_faces`, `aether_fea::fem::FaceBoundaryConditions`, `aether_fea::fem::FaceTopology`, `aether_fea::fem::PersistentFace`
+  --> crates\aether-fea\tests\wp24_1_tnp_faces.rs:13:5
+   |
+13 |     solve_linear_static_faces, FaceBoundaryConditions, FaceTopology, PersistentFace,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^  ^^^^^^^^^^^^^^ no `PersistentFace` in `fem`
+   |     |                          |                       |
+   |     |                          |                       no `FaceTopology` in `fem`
+   |     |                          no `FaceBoundaryConditions` in `fem`
+   |     no `solve_linear_static_faces` in `fem`
+   |
+help: a similar name exists in the module
+   |
+13 -     solve_linear_static_faces, FaceBoundaryConditions, FaceTopology, PersistentFace,
+13 +     solve_linear_static, FaceBoundaryConditions, FaceTopology, PersistentFace,
+   |
+help: a similar name exists in the module
+   |
+13 -     solve_linear_static_faces, FaceBoundaryConditions, FaceTopology, PersistentFace,
+13 +     solve_linear_static_faces, BoundaryConditions, FaceTopology, PersistentFace,
+   |
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `aether-fea` (test "wp24_1_tnp_faces") due to 1 previous error
