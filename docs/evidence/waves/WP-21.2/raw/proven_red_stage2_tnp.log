@@ -1,0 +1,240 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+error[E0432]: unresolved imports `aether_kernel::hlr_drafting::DimensionBinding`, `aether_kernel::hlr_drafting::DimensionMeasure`
+  --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:19:28
+   |
+19 |     match_dimension_seeds, DimensionBinding, DimensionMeasure, DimensionSeed, DrawingDimensionKind,
+   |                            ^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^ no `DimensionMeasure` in `hlr_drafting`
+   |                            |
+   |                            no `DimensionBinding` in `hlr_drafting`
+
+error[E0599]: no method named `with_kind` found for struct `DimensionSeed` in the current scope
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:102:14
+    |
+101 | /         DimensionSeed::parameter("bore_left", left_value)
+102 | |             .with_kind(DrawingDimensionKind::Diameter)
+    | |             -^^^^^^^^^ method not found in `DimensionSeed`
+    | |_____________|
+    |
+
+error[E0599]: no method named `with_kind` found for struct `DimensionSeed` in the current scope
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:106:14
+    |
+105 | /         DimensionSeed::parameter("bore_right", right_value)
+106 | |             .with_kind(DrawingDimensionKind::Diameter)
+    | |             -^^^^^^^^^ method not found in `DimensionSeed`
+    | |_____________|
+    |
+
+error[E0609]: no field `lost_targets` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:134:57
+    |
+134 |         report_a.unmatched_seeds.is_empty() && report_a.lost_targets.is_empty(),
+    |                                                         ^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `lost_targets` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:137:18
+    |
+137 |         report_a.lost_targets
+    |                  ^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0599]: no method named `topology_bound` found for struct `DimensionMatchReport` in the current scope
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:139:25
+    |
+139 |     assert_eq!(report_a.topology_bound(), 2, "both must be bound by topology");
+    |                         ^^^^^^^^^^^^^^ method not found in `DimensionMatchReport`
+
+error[E0609]: no field `binding` on type `&MatchedDimension`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:150:23
+    |
+150 |     assert_eq!(left_a.binding, DimensionBinding::Topology);
+    |                       ^^^^^^^ unknown field
+    |
+    = note: available fields are: `label`, `kind`, `value_mm`, `measured_value_mm`, `residual_mm` ... and 5 others
+
+error[E0609]: no field `persistent_id` on type `&MatchedDimension`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:151:23
+    |
+151 |     assert_eq!(left_a.persistent_id, Some(id_left));
+    |                       ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `label`, `kind`, `value_mm`, `measured_value_mm`, `residual_mm` ... and 5 others
+
+error[E0609]: no field `persistent_id` on type `&MatchedDimension`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:152:24
+    |
+152 |     assert_eq!(right_a.persistent_id, Some(id_right));
+    |                        ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `label`, `kind`, `value_mm`, `measured_value_mm`, `residual_mm` ... and 5 others
+
+error[E0609]: no field `persistent_id` on type `&MatchedDimension`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:195:16
+    |
+195 |         left_b.persistent_id,
+    |                ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `label`, `kind`, `value_mm`, `measured_value_mm`, `residual_mm` ... and 5 others
+
+error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:215:24
+    |
+215 |         report_b_stale.stale_dimensions.contains(&"bore_left".to_string()),
+    |                        ^^^^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:217:24
+    |
+217 |         report_b_stale.stale_dimensions
+    |                        ^^^^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `persistent_id` on type `&MatchedDimension`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:220:24
+    |
+220 |     assert_eq!(right_b.persistent_id, Some(id_right));
+    |                        ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `label`, `kind`, `value_mm`, `measured_value_mm`, `residual_mm` ... and 5 others
+
+error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:233:25
+    |
+233 |         !report_b_stale.stale_dimensions.contains(&"bore_right".to_string()),
+    |                         ^^^^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:235:24
+    |
+235 |         report_b_stale.stale_dimensions
+    |                        ^^^^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:242:18
+    |
+242 |         report_b.stale_dimensions.is_empty(),
+    |                  ^^^^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:244:18
+    |
+244 |         report_b.stale_dimensions
+    |                  ^^^^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0599]: no method named `with_kind` found for struct `DimensionSeed` in the current scope
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:273:53
+    |
+273 |         DimensionSeed::parameter("bore_left", 16.0).with_kind(DrawingDimensionKind::Diameter),
+    |                                                     ^^^^^^^^^ method not found in `DimensionSeed`
+
+error[E0599]: no method named `with_kind` found for struct `DimensionSeed` in the current scope
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:274:54
+    |
+274 |         DimensionSeed::parameter("bore_right", 16.0).with_kind(DrawingDimensionKind::Diameter),
+    |                                                      ^^^^^^^^^ method not found in `DimensionSeed`
+
+error[E0609]: no field `binding` on type `&MatchedDimension`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:281:40
+    |
+281 |             .all(|dimension| dimension.binding == DimensionBinding::Value && dimension.persistent_id.is_none()),
+    |                                        ^^^^^^^ unknown field
+    |
+    = note: available fields are: `label`, `kind`, `value_mm`, `measured_value_mm`, `residual_mm` ... and 5 others
+
+error[E0609]: no field `persistent_id` on type `&MatchedDimension`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:281:88
+    |
+281 |             .all(|dimension| dimension.binding == DimensionBinding::Value && dimension.persistent_id.is_none()),
+    |                                                                                        ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `label`, `kind`, `value_mm`, `measured_value_mm`, `residual_mm` ... and 5 others
+
+error[E0609]: no field `lost_targets` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:314:16
+    |
+314 |         report.lost_targets.len(),
+    |                ^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `lost_targets` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:317:16
+    |
+317 |         report.lost_targets
+    |                ^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `lost_targets` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:320:18
+    |
+320 |         (&report.lost_targets[0], "bore_left", id_left),
+    |                  ^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `lost_targets` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:321:18
+    |
+321 |         (&report.lost_targets[1], "bore_right", id_right),
+    |                  ^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0599]: no method named `with_kind` found for struct `DimensionSeed` in the current scope
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:346:72
+    |
+346 |     let value_only = vec![DimensionSeed::parameter("bore_right", 16.0).with_kind(DrawingDimensionKind::Diameter)];
+    |                                                                        ^^^^^^^^^ method not found in `DimensionSeed`
+
+error[E0599]: no method named `with_kind` found for struct `DimensionSeed` in the current scope
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:369:10
+    |
+368 |       let seed = DimensionSeed::parameter("plate_length", 120.0)
+    |  ________________-
+369 | |         .with_kind(DrawingDimensionKind::Horizontal)
+    | |         -^^^^^^^^^ method not found in `DimensionSeed`
+    | |_________|
+    |
+
+error[E0609]: no field `persistent_id` on type `MatchedDimension`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:387:39
+    |
+387 |     assert_eq!(report_b.dimensions[0].persistent_id, Some(id_top));
+    |                                       ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `label`, `kind`, `value_mm`, `measured_value_mm`, `residual_mm` ... and 5 others
+
+error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:389:18
+    |
+389 |         report_b.stale_dimensions.contains(&"plate_length".to_string()),
+    |                  ^^^^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`
+   --> crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:391:18
+    |
+391 |         report_b.stale_dimensions
+    |                  ^^^^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `dimensions`, `unmatched_seeds`, `candidate_count`, `tolerance_mm`
+
+Some errors have detailed explanations: E0432, E0599, E0609.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_21_2_tnp_dimensions") due to 30 previous errors

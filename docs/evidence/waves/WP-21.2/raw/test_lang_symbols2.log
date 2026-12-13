@@ -1,0 +1,11 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-lang)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.77s
+     Running tests\wp_21_2_tolerance_symbols.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_tolerance_symbols-75ae2575dc99577c.exe)
+
+running 3 tests
+test an_untabulated_iso_class_is_an_error_naming_itself ... ok
+test the_ap242_channel_refuses_an_invented_characteristic ... ok
+test the_four_symbol_families_survive_the_module_boundary ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

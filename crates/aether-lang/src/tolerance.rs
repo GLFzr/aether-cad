@@ -34,6 +34,10 @@
 
 use aether_contracts::{PhysicalUnit, SourceSpanContract};
 use aether_kernel::exact_brep::StepPmiAnnotation;
+use aether_kernel::hlr_drafting::{
+    GdtFeatureControlFrame, GeometricCharacteristic, IsoToleranceBand, MaterialCondition, SurfaceRoughness, WeldType,
+    WeldingSymbol,
+};
 use aether_math::units::{Dimension, Quantity};
 use serde::{Deserialize, Serialize};
 
@@ -410,6 +414,15 @@ pub fn pmi_from_module(module: &ModuleAst) -> Result<PmiMapping, String> {
                     ));
                     continue;
                 };
+                // WP-21.2: the kind is a member of the ISO 1101 symbol library, not a free string.
+                // Before this check any text was written into `GEOMETRIC_TOLERANCE(...)` — a STEP file
+                // could claim a characteristic that does not exist (review B3 of WP-I2).
+                if let Err(reason) = GeometricCharacteristic::from_code(&kind) {
+                    return Err(format!(
+                        "`@geometric_tolerance(kind = \"{kind}\")` at line {}: {reason}",
+                        tag.span.start_line
+                    ));
+                }
                 let zone = numeric_arg(tag, "zone").ok_or_else(|| {
                     format!(
                         "`@geometric_tolerance(kind = \"{}\")` at line {} has no numeric `zone`: a \
@@ -451,6 +464,255 @@ pub fn pmi_from_module(module: &ModuleAst) -> Result<PmiMapping, String> {
         }
     }
     Ok(mapping)
+}
+
+/// Drafting symbols the drawing layer can place on a sheet (WP-21.2).
+///
+/// This is the DSL-side half of the WP-21.2 symbol library: the same ISO 1101 characteristics,
+/// ISO 1302 surface texture, ISO 2553 welds and ISO 286 tolerance classes the kernel writer renders,
+/// validated against the model's own declarations. A declaration this module cannot express is put
+/// in [`Self::ignored`] with a reason — never silently dropped, never fabricated.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DraftingSymbols {
+    /// GD&T feature control frames, in declaration order.
+    pub frames: Vec<GdtFeatureControlFrame>,
+    /// Surface-texture requirements.
+    pub roughness: Vec<SurfaceRoughness>,
+    /// Welding symbols.
+    pub welds: Vec<WeldingSymbol>,
+    /// ISO 286 tolerance classes (`24 H7`).
+    pub bands: Vec<IsoToleranceBand>,
+    /// Declarations that produced no symbol, with the reason.
+    pub ignored: Vec<String>,
+}
+
+impl DraftingSymbols {
+    /// Every symbol that made it into the set (the number a drawing will carry).
+    pub fn len(&self) -> usize {
+        self.frames.len() + self.roughness.len() + self.welds.len() + self.bands.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// Extract the drafting symbols of a parsed module.
+///
+/// Unlike [`pmi_from_module`] — which keeps "what the model declared" for the AP242 channel — this
+/// entry point enforces the ISO 1101 / ISO 1302 / ISO 2553 / ISO 286 rules a **drawing** must satisfy,
+/// because a printed frame is a manufacturing requirement:
+///
+/// * a form tolerance (straightness / flatness / circularity / cylindricity) takes no datum;
+/// * an orientation / location / runout tolerance needs at least one datum reference;
+/// * a zone must be a finite positive length;
+/// * a roughness `Ra` must be a finite positive number of micrometres;
+/// * a weld size / length / pitch must be finite and positive, and a pitch needs a length;
+/// * a tolerance class is looked up in the ISO 286-2 tables (no interpolation).
+///
+/// A malformed declaration is an `Err`; a declaration of a kind this module does not model lands in
+/// [`DraftingSymbols::ignored`].
+pub fn drafting_symbols_from_module(module: &ModuleAst) -> Result<DraftingSymbols, String> {
+    let mut symbols = DraftingSymbols::default();
+    for tag in &module.pmi_tags {
+        match tag.kind.as_str() {
+            "geometric_tolerance" => symbols.frames.push(frame_from_tag(tag)?),
+            "surface_roughness" => symbols.roughness.push(roughness_from_tag(tag)?),
+            "welding" => symbols.welds.push(weld_from_tag(tag)?),
+            "tolerance_band" => symbols.bands.push(band_from_tag(tag)?),
+            // `@datum` is interpreted by `pmi_from_module` (it becomes a DATUM_FEATURE entity); it is
+            // not a drawing symbol of its own.
+            "datum" => {}
+            other => symbols.ignored.push(format!(
+                "`@{other}` at line {} is not a drafting symbol this module models (geometric_tolerance, \
+                 surface_roughness, welding, tolerance_band); it stays source metadata",
+                tag.span.start_line
+            )),
+        }
+    }
+    Ok(symbols)
+}
+
+fn frame_from_tag(tag: &PmiAnnotationDecl) -> Result<GdtFeatureControlFrame, String> {
+    let kind = string_arg(tag, "kind").ok_or_else(|| {
+        format!(
+            "`@geometric_tolerance` at line {} names no `kind`; a feature control frame without a \
+             characteristic is not a symbol",
+            tag.span.start_line
+        )
+    })?;
+    let characteristic = GeometricCharacteristic::from_code(&kind)
+        .map_err(|reason| format!("`@geometric_tolerance` at line {}: {reason}", tag.span.start_line))?;
+    let zone = numeric_arg(tag, "zone").ok_or_else(|| {
+        format!(
+            "`@geometric_tolerance(kind = \"{kind}\")` at line {} has no numeric `zone`",
+            tag.span.start_line
+        )
+    })?;
+    let mut frame = GdtFeatureControlFrame::new(characteristic, zone)?;
+    if let Some(diameter) = bool_arg(tag, "diameter") {
+        frame = frame.with_diameter_zone(diameter);
+    }
+    if let Some(material) = string_arg(tag, "material") {
+        let condition = match material.trim().to_ascii_uppercase().as_str() {
+            "MMC" | "MAXIMUM" => MaterialCondition::Maximum,
+            "LMC" | "LEAST" => MaterialCondition::Least,
+            "RFS" | "REGARDLESS" => MaterialCondition::Regardless,
+            other => {
+                return Err(format!(
+                    "`@geometric_tolerance(kind = \"{kind}\")` at line {}: `{other}` is not a material \
+                     condition (MMC / LMC / RFS)",
+                    tag.span.start_line
+                ))
+            }
+        };
+        frame = frame.with_material_condition(condition);
+    }
+    let mut datums: Vec<String> = Vec::new();
+    if let Some(single) = string_arg(tag, "datum") {
+        datums.push(single);
+    }
+    if let Some(list) = string_arg(tag, "datums") {
+        datums.extend(list.split(',').map(|item| item.trim().to_string()));
+    }
+    datums.retain(|datum| !datum.is_empty());
+    if !datums.is_empty() {
+        let refs: Vec<&str> = datums.iter().map(String::as_str).collect();
+        frame = frame.with_datums(&refs)?;
+    }
+    frame.validate()?;
+    Ok(frame)
+}
+
+fn roughness_from_tag(tag: &PmiAnnotationDecl) -> Result<SurfaceRoughness, String> {
+    // `ra_um` is micrometres by definition; a unit-carrying literal would be read as millimetres by
+    // the generic reader, so it is refused instead of being silently 1000x wrong.
+    let ra = unitless_number_arg(tag, "ra_um").ok_or_else(|| {
+        format!(
+            "`@surface_roughness` at line {} needs a unit-less `ra_um` (micrometres), e.g. \
+             `@surface_roughness(ra_um = 1.6);`",
+            tag.span.start_line
+        )
+    })?;
+    let mut roughness = SurfaceRoughness::ra(ra)?;
+    if let Some(rz) = unitless_number_arg(tag, "rz_um") {
+        roughness = roughness.with_rz(rz)?;
+    }
+    if let Some(removal) = bool_arg(tag, "material_removal") {
+        roughness = roughness.with_material_removal(removal);
+    }
+    if let Some(note) = string_arg(tag, "note") {
+        roughness = roughness.with_note(&note);
+    }
+    roughness.validate()?;
+    Ok(roughness)
+}
+
+fn weld_from_tag(tag: &PmiAnnotationDecl) -> Result<WeldingSymbol, String> {
+    let weld = string_arg(tag, "type").ok_or_else(|| {
+        format!(
+            "`@welding` at line {} names no `type` (FILLET / V-BUTT / …)",
+            tag.span.start_line
+        )
+    })?;
+    let weld =
+        WeldType::from_code(&weld).map_err(|reason| format!("`@welding` at line {}: {reason}", tag.span.start_line))?;
+    let size = numeric_arg(tag, "size").ok_or_else(|| {
+        format!(
+            "`@welding(type = \"{}\")` at line {} has no numeric `size`; a welding symbol without a \
+             weld size states nothing",
+            weld.iso_code(),
+            tag.span.start_line
+        )
+    })?;
+    let mut symbol = WeldingSymbol::new(weld, size)?;
+    if let Some(length) = numeric_arg(tag, "length") {
+        symbol = symbol.with_length(Some(length))?;
+    }
+    if let Some(pitch) = numeric_arg(tag, "pitch") {
+        symbol = symbol.with_pitch(Some(pitch))?;
+    }
+    if let Some(all_around) = bool_arg(tag, "all_around") {
+        symbol = symbol.with_all_around(all_around);
+    }
+    if let Some(field) = bool_arg(tag, "field") {
+        symbol = symbol.with_field_weld(field);
+    }
+    if let Some(tail) = string_arg(tag, "tail") {
+        symbol = symbol.with_tail(&tail);
+    }
+    symbol.validate()?;
+    Ok(symbol)
+}
+
+fn band_from_tag(tag: &PmiAnnotationDecl) -> Result<IsoToleranceBand, String> {
+    if let Some(class) = string_arg(tag, "class") {
+        return IsoToleranceBand::parse(&class)
+            .map_err(|reason| format!("`@tolerance_band` at line {}: {reason}", tag.span.start_line));
+    }
+    let letter = string_arg(tag, "letter").ok_or_else(|| {
+        format!(
+            "`@tolerance_band` at line {} needs `class = \"24 H7\"` or `letter` + `grade` + `nominal`",
+            tag.span.start_line
+        )
+    })?;
+    let grade = numeric_arg(tag, "grade").ok_or_else(|| {
+        format!(
+            "`@tolerance_band` at line {} has a `letter` but no numeric `grade`",
+            tag.span.start_line
+        )
+    })?;
+    let nominal = numeric_arg(tag, "nominal").ok_or_else(|| {
+        format!(
+            "`@tolerance_band` at line {} has a `letter` but no numeric `nominal` size",
+            tag.span.start_line
+        )
+    })?;
+    let letter = letter.trim().chars().next().ok_or_else(|| {
+        format!(
+            "`@tolerance_band` at line {} names an empty class letter",
+            tag.span.start_line
+        )
+    })?;
+    let band = IsoToleranceBand {
+        letter,
+        grade: grade as u8,
+        nominal_mm: nominal,
+    };
+    band.deviations_um()
+        .map_err(|reason| format!("`@tolerance_band` at line {}: {reason}", tag.span.start_line))?;
+    Ok(band)
+}
+
+/// A boolean-valued named argument (`true` / `false`).
+fn bool_arg(tag: &PmiAnnotationDecl, name: &str) -> Option<bool> {
+    tag.args.iter().find_map(|arg| {
+        if arg.name != name {
+            return None;
+        }
+        match &arg.value {
+            Expr::Ident(text, _) if text.eq_ignore_ascii_case("true") => Some(true),
+            Expr::Ident(text, _) if text.eq_ignore_ascii_case("false") => Some(false),
+            _ => None,
+        }
+    })
+}
+
+/// A numeric argument that must **not** carry a unit (its unit is implied by the argument name).
+fn unitless_number_arg(tag: &PmiAnnotationDecl, name: &str) -> Option<f64> {
+    tag.args.iter().find_map(|arg| {
+        if arg.name != name {
+            return None;
+        }
+        match &arg.value {
+            Expr::Number {
+                value,
+                unit: PhysicalUnit::Dimensionless,
+                ..
+            } => Some(*value),
+            _ => None,
+        }
+    })
 }
 
 fn kind_label(tag: &PmiAnnotationDecl) -> String {
@@ -710,6 +972,121 @@ mod tests {
         assert!(mapping.annotations.is_empty());
         assert_eq!(mapping.ignored.len(), 1);
         assert!(mapping.ignored[0].contains("@diameter"));
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // WP-21.2: GD&T / surface-texture / weld / ISO 286 symbol library (drawing side)
+    // ---------------------------------------------------------------------------------------
+
+    #[test]
+    fn drafting_symbols_carry_the_four_symbol_families() {
+        let module = parse_aether_module(
+            "@geometric_tolerance(kind = \"position\", zone = 0.2mm, diameter = true, material = \"MMC\", \
+             datums = \"A,B\");\n\
+             @surface_roughness(ra_um = 1.6, material_removal = true, note = \"mill finish\");\n\
+             @welding(type = \"FILLET\", size = 3mm, length = 20mm, pitch = 50mm, all_around = true);\n\
+             @tolerance_band(class = \"24 H7\");\n\
+             let b = box(dx = 100mm, dy = 80mm, dz = 50mm);",
+        )
+        .expect("parse");
+        let symbols = drafting_symbols_from_module(&module).expect("symbols");
+        assert!(
+            symbols.ignored.is_empty(),
+            "every declaration must map: {:?}",
+            symbols.ignored
+        );
+        assert_eq!(symbols.len(), 4);
+        let frame = &symbols.frames[0];
+        assert_eq!(frame.characteristic, GeometricCharacteristic::Position);
+        assert!((frame.tolerance_mm - 0.2).abs() < 1e-12);
+        assert!(frame.diameter_zone);
+        assert_eq!(frame.material_condition, Some(MaterialCondition::Maximum));
+        assert_eq!(frame.datums, vec!["A".to_string(), "B".to_string()]);
+        assert_eq!(frame.format_text(), "[\u{2316}|\u{2300}0.2 \u{24c2}|A|B]");
+        let roughness = &symbols.roughness[0];
+        assert!((roughness.ra_um - 1.6).abs() < 1e-12);
+        assert!(roughness.material_removal);
+        assert_eq!(roughness.note.as_deref(), Some("mill finish"));
+        assert_eq!(roughness.format_text(), "Ra 1.6");
+        let weld = &symbols.welds[0];
+        assert_eq!(weld.weld, WeldType::Fillet);
+        assert!((weld.size_mm - 3.0).abs() < 1e-12);
+        assert!(weld.all_around);
+        assert_eq!(symbols.bands[0].format_text(), "24 H7");
+        assert_eq!(
+            symbols.bands[0].format_with_deviations().expect("band"),
+            "24 H7 (+0.021/0)",
+            "ISO 286-2 IT7 for 18..30 mm is 21 um and H has EI = 0"
+        );
+    }
+
+    #[test]
+    fn iso_286_bands_are_table_lookups_not_guesses() {
+        let cases = [("24 H7", 21.0, 0.0), ("24 h6", 0.0, -13.0), ("24 g6", -7.0, -20.0)];
+        for (text, upper, lower) in cases {
+            let band = IsoToleranceBand::parse(text).expect("tabulated class");
+            let (u, l) = band.deviations_um().expect("deviations");
+            assert!((u - upper).abs() < 1e-12, "{text}: upper {u} != {upper}");
+            assert!((l - lower).abs() < 1e-12, "{text}: lower {l} != {lower}");
+        }
+        // Outside the tables: an explicit Err, never an interpolated band.
+        let error = IsoToleranceBand::parse("24 Z9").expect_err("an untabulated class must be refused");
+        assert!(
+            error.contains("Z9") || error.contains("not tabulated"),
+            "unexpected error: {error}"
+        );
+        let error = IsoToleranceBand::parse("600 H7").expect_err("a size outside 0..500 mm is refused");
+        assert!(
+            error.contains("outside the ISO 286-2 tables"),
+            "unexpected error: {error}"
+        );
+        let error = IsoToleranceBand::parse("24 H14").expect_err("IT14 is not carried");
+        assert!(error.contains("IT14"), "unexpected error: {error}");
+    }
+
+    #[test]
+    fn gdt_datums_are_validated_against_the_characteristic() {
+        // A form tolerance takes no datum.
+        let module = parse_aether_module("@geometric_tolerance(kind = \"FLATNESS\", zone = 0.05mm, datum = \"A\");")
+            .expect("parse");
+        let error = drafting_symbols_from_module(&module).expect_err("flatness takes no datum");
+        assert!(error.contains("form tolerance"), "unexpected error: {error}");
+        // An orientation tolerance requires one.
+        let module =
+            parse_aether_module("@geometric_tolerance(kind = \"PERPENDICULARITY\", zone = 0.05mm);").expect("parse");
+        let error = drafting_symbols_from_module(&module).expect_err("perpendicularity needs a datum");
+        assert!(
+            error.contains("requires at least one datum"),
+            "unexpected error: {error}"
+        );
+        // An unknown characteristic is named, not accepted.
+        let module = parse_aether_module("@geometric_tolerance(kind = \"WAVINESS\", zone = 0.05mm);").expect("parse");
+        let error = drafting_symbols_from_module(&module).expect_err("an invented characteristic is refused");
+        assert!(error.contains("WAVINESS"), "unexpected error: {error}");
+    }
+
+    #[test]
+    fn surface_roughness_and_weld_values_are_validated() {
+        let module = parse_aether_module("@surface_roughness(ra_um = 0.0);").expect("parse");
+        let error = drafting_symbols_from_module(&module).expect_err("Ra = 0 is not a requirement");
+        assert!(error.contains("positive"), "unexpected error: {error}");
+        let module = parse_aether_module("@surface_roughness(ra = 1.6mm);").expect("parse");
+        let error = drafting_symbols_from_module(&module).expect_err("a unit-carrying roughness is refused");
+        assert!(error.contains("ra_um"), "unexpected error: {error}");
+        let module = parse_aether_module("@welding(type = \"BUTT-JOINT\", size = 3mm);").expect("parse");
+        let error = drafting_symbols_from_module(&module).expect_err("an unknown weld type is named");
+        assert!(error.contains("BUTT-JOINT"), "unexpected error: {error}");
+        let module = parse_aether_module("@welding(type = \"FILLET\", size = 3mm, pitch = 50mm);").expect("parse");
+        let error = drafting_symbols_from_module(&module).expect_err("a pitch needs a length");
+        assert!(error.contains("pitch"), "unexpected error: {error}");
+    }
+
+    #[test]
+    fn unknown_pmi_kind_is_refused_on_the_ap242_channel() {
+        // WP-21.2 closes review B3 of WP-I2: the characteristic is a library member, not free text.
+        let module = parse_aether_module("@geometric_tolerance(kind = \"WOBBLE\", zone = 0.05mm);").expect("parse");
+        let error = pmi_from_module(&module).expect_err("an invented characteristic must not reach STEP");
+        assert!(error.contains("WOBBLE"), "unexpected error: {error}");
     }
 
     #[test]

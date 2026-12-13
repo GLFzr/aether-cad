@@ -1,0 +1,25 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.27s
+     Running tests\wp_21_2_drawing_symbols.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_drawing_symbols-696dd06d022614b3.exe)
+
+running 4 tests
+test chamfer_counterbore_angular_and_weld_symbols_are_geometry ... FAILED
+test every_sheet_size_and_standard_draws_its_own_frame ... ok
+test gdt_roughness_title_block_and_bom_in_dxf_svg ... ok
+test unsupported_annotations_and_impossible_boms_are_refused_by_name ... ok
+
+failures:
+
+---- chamfer_counterbore_angular_and_weld_symbols_are_geometry stdout ----
+
+thread 'chamfer_counterbore_angular_and_weld_symbols_are_geometry' (24416) panicked at crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:653:5:
+the fillet weld symbol has a right angle, measured [NaN, 8.537736462515939e-7, NaN]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    chamfer_counterbore_angular_and_weld_symbols_are_geometry
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_2_drawing_symbols`

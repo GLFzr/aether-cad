@@ -1,0 +1,11 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.16s
+     Running tests\wp_21_2_tnp_dimensions.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_tnp_dimensions-7508bbabc19364c8.exe)
+
+running 3 tests
+test a_face_target_measures_the_face_itself_after_a_plate_resize ... ok
+test drawing_dimensions_rebind_by_tnp_not_scalar_collision ... ok
+test tnp_target_that_disappears_is_reported_not_remapped ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

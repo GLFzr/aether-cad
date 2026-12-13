@@ -1,0 +1,34 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.28s
+     Running tests\wp_21_2_tnp_dimensions.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_tnp_dimensions-7508bbabc19364c8.exe)
+
+running 3 tests
+test a_face_target_measures_the_face_itself_after_a_plate_resize ... FAILED
+test drawing_dimensions_rebind_by_tnp_not_scalar_collision ... ok
+test tnp_target_that_disappears_is_reported_not_remapped ... FAILED
+
+failures:
+
+---- a_face_target_measures_the_face_itself_after_a_plate_resize stdout ----
+
+thread 'a_face_target_measures_the_face_itself_after_a_plate_resize' (35292) panicked at crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:352:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- tnp_target_that_disappears_is_reported_not_remapped stdout ----
+
+thread 'tnp_target_that_disappears_is_reported_not_remapped' (42036) panicked at crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:303:5:
+assertion `left == right` failed: exactly the deleted bore must be reported lost: [LostDimensionTarget { label: "bore_left", persistent_id: Some(PersistentId(6013468685665989138)), reason: "TNP face id 537421e8ad0e7212 is not present in the rebuilt solid (the topology changed); refusing to re-bind the dimension by value" }, LostDimensionTarget { label: "bore_right", persistent_id: Some(PersistentId(1441432591111584141)), reason: "TNP face id 1400ff4df8e0798d is not present in the rebuilt solid (the topology changed); refusing to re-bind the dimension by value" }]
+  left: 2
+ right: 1
+
+
+failures:
+    a_face_target_measures_the_face_itself_after_a_plate_resize
+    tnp_target_that_disappears_is_reported_not_remapped
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_2_tnp_dimensions`

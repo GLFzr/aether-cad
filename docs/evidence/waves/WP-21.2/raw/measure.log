@@ -1,0 +1,52 @@
+== DXF census ==
+bytes: 36702
+  BLOCK      4
+  CIRCLE     1
+  DIMENSION  4
+  ENDBLK     4
+  LINE       325
+  TEXT       44
+  layer census: {'ANNOTATIONS': 2, 'BOM': 30, 'CENTER_AXIS': 13, 'DIMENSIONS': 4, 'DRAWING_LABELS': 6, 'FRAME': 4, 'GD_T': 7, 'HIDDEN_DASHED': 111, 'SECTION_HATCH': 41, 'SECTION_LINE': 3, 'SECTION_VIEW': 88, 'SURFACE_FINISH': 5, 'TITLE_BLOCK': 17, 'VISIBLE_OUTLINE': 38}
+== frame ==
+  4 LINE on FRAME, bbox=(19.050,12.700)..(581.300,407.300)
+== title block ==
+  ( 406.500, 47.700) h=4.50 PART NAME: WP-21.2-PLATE
+  ( 406.500, 37.700) h=3.20 MATERIAL: S355JR
+  ( 406.500, 27.700) h=3.20 DRAWING NO: AETHER-WP212-001
+  ( 406.500, 17.700) h=3.20 DATE: 2026-12-13
+  ( 504.290, 47.700) h=4.50 SCALE: 1:1
+  ( 504.290, 37.700) h=3.20 REV: B
+  ( 504.290, 27.700) h=3.20 UNITS: mm / THIRD ANGLE
+  ( 504.290, 17.700) h=2.40 ASME Y14.1 A2
+  ( 504.290, 14.300) h=2.00 DIMENSIONS FROM MODEL SOURCE
+== BOM ==
+  12 LINE, bbox=(403.500,52.700)..(581.300,84.700) height=32.000
+  texts: [('ITEM', 404.7, 79.1), ('PART NAME', 416.7, 79.1), ('QTY', 486.7, 79.1), ('MATERIAL', 500.7, 79.1), ('NOTE', 550.7, 79.1), ('1', 404.7, 71.1), ('HOUSING', 416.7, 71.1), ('1', 486.7, 71.1), ('S355JR', 500.7, 71.1), ('2', 404.7, 63.1), ('COVER PLATE', 416.7, 63.1), ('2', 486.7, 63.1), ('S355JR', 500.7, 63.1), ('SEALED', 550.7, 63.1), ('3', 404.7, 55.1), ('M6x20 HEX BOLT', 416.7, 55.1), ('8', 486.7, 55.1), ('8.8', 500.7, 55.1)]
+== GD&T ==
+  5 LINE, bbox=(40.000,120.000)..(59.600,126.000) height=6.000
+  cells: ['FLT', '0.05']
+== surface texture ==
+  texts: ['Ra 1.6', 'MILLED']
+  vertex=(40.000,100.000) strokes 2.500000/5.000000 mm
+  included angle 59.999994 deg, long/short ratio 2.000000
+  segments on SURFACE_FINISH: 3 (3 = material removal closes the strokes)
+== annotations ==
+  texts: ['24 H7 (+0.021/0)']
+== dimension texts ==
+  '120'                    box=(245.425,54.200)..(252.175,57.200)
+  '90'                     box=(165.425,170.100)..(168.425,174.600)
+  '40'                     box=(156.425,86.900)..(159.425,91.400)
+  '%%c16'                  box=(271.425,170.100)..(278.175,173.100)
+  overlapping pairs: 0
+  DIMENSION entities: 4; measurements(42) = [120.0, 90.0, 40.0, 16.0]
+== SVG ==
+  bytes: 25735
+  viewBox: 0 0 594 420
+  contains 'ASME Y14.1 A2': True
+  contains 'Ra 1.6': True
+  contains '24 H7 (+0.021/0)': True
+  contains 'HOUSING': True
+  contains 'FLT': False
+  contains '⏥': True
+  text elements: 41
+  saw flatness glyph: True

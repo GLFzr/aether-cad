@@ -1,0 +1,42 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 01s
+     Running tests\wp_21_2_tnp_dimensions.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_tnp_dimensions-7508bbabc19364c8.exe)
+
+running 3 tests
+test a_face_target_measures_the_face_itself_after_a_plate_resize ... FAILED
+test drawing_dimensions_rebind_by_tnp_not_scalar_collision ... FAILED
+test tnp_target_that_disappears_is_reported_not_remapped ... FAILED
+
+failures:
+
+---- a_face_target_measures_the_face_itself_after_a_plate_resize stdout ----
+
+thread 'a_face_target_measures_the_face_itself_after_a_plate_resize' (39252) panicked at crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:381:5:
+assertion `left == right` failed
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- drawing_dimensions_rebind_by_tnp_not_scalar_collision stdout ----
+
+thread 'drawing_dimensions_rebind_by_tnp_not_scalar_collision' (35520) panicked at crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:139:5:
+assertion `left == right` failed: both must be bound by topology
+  left: 0
+ right: 2
+
+---- tnp_target_that_disappears_is_reported_not_remapped stdout ----
+
+thread 'tnp_target_that_disappears_is_reported_not_remapped' (29904) panicked at crates\aether-kernel\tests\wp_21_2_tnp_dimensions.rs:313:5:
+assertion `left == right` failed: both names must be reported lost, got []
+  left: 0
+ right: 2
+
+
+failures:
+    a_face_target_measures_the_face_itself_after_a_plate_resize
+    drawing_dimensions_rebind_by_tnp_not_scalar_collision
+    tnp_target_that_disappears_is_reported_not_remapped
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_2_tnp_dimensions`

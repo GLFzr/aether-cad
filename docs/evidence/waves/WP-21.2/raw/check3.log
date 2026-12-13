@@ -1,0 +1,17 @@
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+warning: unused import: `BRepEdge`
+  --> crates\aether-kernel\src\hlr_drafting.rs:23:38
+   |
+23 | use crate::brep::{AnalyticalSurface, BRepEdge, BRepFace, BRepSolid};
+   |                                      ^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `PersistentId` and `SolidPersistentIds`
+  --> crates\aether-kernel\src\hlr_drafting.rs:27:28
+   |
+27 | use crate::persistent_id::{PersistentId, SolidPersistentIds};
+   |                            ^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^
+
+warning: `aether-kernel` (lib) generated 2 warnings (run `cargo fix --lib -p aether-kernel` to apply 2 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.44s

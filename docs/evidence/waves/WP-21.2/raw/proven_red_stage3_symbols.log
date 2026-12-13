@@ -1,0 +1,135 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+error[E0432]: unresolved imports `aether_kernel::hlr_drafting::AngularCallout`, `aether_kernel::hlr_drafting::AnnotationContent`, `aether_kernel::hlr_drafting::AssemblyBom`, `aether_kernel::hlr_drafting::BomItem`, `aether_kernel::hlr_drafting::ChamferCallout`, `aether_kernel::hlr_drafting::CounterboreCallout`, `aether_kernel::hlr_drafting::DraftingAnnotation`, `aether_kernel::hlr_drafting::DrawingExtras`, `aether_kernel::hlr_drafting::GdtFeatureControlFrame`, `aether_kernel::hlr_drafting::GeometricCharacteristic`, `aether_kernel::hlr_drafting::IsoToleranceBand`, `aether_kernel::hlr_drafting::SheetFormat`, `aether_kernel::hlr_drafting::SheetSize`, `aether_kernel::hlr_drafting::SheetStandard`, `aether_kernel::hlr_drafting::SurfaceRoughness`, `aether_kernel::hlr_drafting::WeldType`, `aether_kernel::hlr_drafting::WeldingSymbol`
+  --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:13:26
+   |
+13 |     AnalyticalHlrEngine, AngularCallout, AnnotationContent, AssemblyBom, BomItem, ChamferCallout, CounterboreCallout,
+   |                          ^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^  ^^^^^^^  ^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^ no `CounterboreCallout` in `hlr_drafting`
+   |                          |               |                  |            |        |
+   |                          |               |                  |            |        no `ChamferCallout` in `hlr_drafting`
+   |                          |               |                  |            no `BomItem` in `hlr_drafting`
+   |                          |               |                  no `AssemblyBom` in `hlr_drafting`
+   |                          |               no `AnnotationContent` in `hlr_drafting`
+   |                          no `AngularCallout` in `hlr_drafting`
+14 |     DimensionSeed, DraftingAnnotation, DrawingExtras, DrawingLayoutOptions, DrawingSpec, GdtFeatureControlFrame,
+   |                    ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^                                     ^^^^^^^^^^^^^^^^^^^^^^ no `GdtFeatureControlFrame` in `hlr_drafting`
+   |                    |                   |
+   |                    |                   no `DrawingExtras` in `hlr_drafting`
+   |                    no `DraftingAnnotation` in `hlr_drafting`
+15 |     GeometricCharacteristic, IsoToleranceBand, SheetFormat, SheetSize, SheetStandard, SurfaceRoughness, WeldType,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^  ^^^^^^^^^^^  ^^^^^^^^^  ^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^  ^^^^^^^^
+   |     |
+   |     no `GeometricCharacteristic` in `hlr_drafting`
+16 |     WeldingSymbol,
+   |     ^^^^^^^^^^^^^
+   |
+help: a similar name exists in the module
+   |
+14 -     DimensionSeed, DraftingAnnotation, DrawingExtras, DrawingLayoutOptions, DrawingSpec, GdtFeatureControlFrame,
+14 +     DimensionSeed, DraftingAnnotation, DrawingExport, DrawingLayoutOptions, DrawingSpec, GdtFeatureControlFrame,
+   |
+
+error[E0599]: no method named `with_kind` found for struct `DimensionSeed` in the current scope
+  --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:56:50
+   |
+56 |         DimensionSeed::parameter("bore_d", 16.0).with_kind(aether_kernel::hlr_drafting::DrawingDimensionKind::Diameter),
+   |                                                  ^^^^^^^^^ method not found in `DimensionSeed`
+
+error[E0560]: struct `DrawingLayoutOptions` has no field named `sheet`
+   --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:263:9
+    |
+263 |         sheet,
+    |         ^^^^^ `DrawingLayoutOptions` does not have this field
+    |
+    = note: all struct fields are already assigned
+
+error[E0599]: no associated function or constant named `export_drawing_dxf_with_extras` found for struct `AnalyticalHlrEngine` in the current scope
+    --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:290:30
+     |
+ 290 |         AnalyticalHlrEngine::export_drawing_dxf_with_extras(&solid, &plate_seeds(), &spec(), &options, &extras)
+     |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+     |
+help: there is an associated function `export_drawing_dxf` with a similar name
+    --> crates\aether-kernel\src\hlr_drafting.rs:5120:5
+     |
+5120 |     pub fn export_drawing_dxf(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no associated function or constant named `export_drawing_svg_with_extras` found for struct `AnalyticalHlrEngine` in the current scope
+    --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:538:36
+     |
+ 538 |     let svg = AnalyticalHlrEngine::export_drawing_svg_with_extras(&solid, &plate_seeds(), &spec(), &options, &extras)
+     |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+     |
+help: there is an associated function `export_drawing_svg` with a similar name
+    --> crates\aether-kernel\src\hlr_drafting.rs:5138:5
+     |
+5138 |     pub fn export_drawing_svg(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no associated function or constant named `export_drawing_dxf_with_extras` found for struct `AnalyticalHlrEngine` in the current scope
+    --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:606:39
+     |
+ 606 |     let export = AnalyticalHlrEngine::export_drawing_dxf_with_extras(
+     |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+     |
+help: there is an associated function `export_drawing_dxf` with a similar name
+    --> crates\aether-kernel\src\hlr_drafting.rs:5120:5
+     |
+5120 |     pub fn export_drawing_dxf(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no associated function or constant named `export_drawing_dxf_with_extras` found for struct `AnalyticalHlrEngine` in the current scope
+    --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:742:38
+     |
+ 742 |     let error = AnalyticalHlrEngine::export_drawing_dxf_with_extras(&solid, &[], &spec(), &options, &unsupported)
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+     |
+help: there is an associated function `export_drawing_dxf` with a similar name
+    --> crates\aether-kernel\src\hlr_drafting.rs:5120:5
+     |
+5120 |     pub fn export_drawing_dxf(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0560]: struct `DrawingLayoutOptions` has no field named `sheet`
+   --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:778:9
+    |
+778 |         sheet: small,
+    |         ^^^^^ `DrawingLayoutOptions` does not have this field
+    |
+    = note: all struct fields are already assigned
+
+error[E0599]: no associated function or constant named `export_drawing_dxf_with_extras` found for struct `AnalyticalHlrEngine` in the current scope
+    --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:780:38
+     |
+ 780 |     let error = AnalyticalHlrEngine::export_drawing_dxf_with_extras(&solid, &[], &spec(), &options, &extras)
+     |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+     |
+help: there is an associated function `export_drawing_dxf` with a similar name
+    --> crates\aether-kernel\src\hlr_drafting.rs:5120:5
+     |
+5120 |     pub fn export_drawing_dxf(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0560]: struct `DrawingLayoutOptions` has no field named `sheet`
+   --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:809:17
+    |
+809 |                 sheet,
+    |                 ^^^^^ `DrawingLayoutOptions` does not have this field
+    |
+    = note: all struct fields are already assigned
+
+error[E0599]: no associated function or constant named `export_drawing_dxf_with_extras` found for struct `AnalyticalHlrEngine` in the current scope
+    --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:811:47
+     |
+ 811 |             let export = AnalyticalHlrEngine::export_drawing_dxf_with_extras(
+     |                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+     |
+help: there is an associated function `export_drawing_dxf` with a similar name
+    --> crates\aether-kernel\src\hlr_drafting.rs:5120:5
+     |
+5120 |     pub fn export_drawing_dxf(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Some errors have detailed explanations: E0432, E0560, E0599.
+For more information about an error, try `rustc --explain E0432`.
+error: could not compile `aether-kernel` (test "wp_21_2_drawing_symbols") due to 11 previous errors

@@ -1,0 +1,88 @@
+{
+  "wp": "WP-21.2",
+  "baseline_commit": "d31ecfe",
+  "implementation_commit": "75a96c3",
+  "method": "The WP-21.2 test files were written first, then the baseline implementation was restored with `git checkout d31ecfe -- crates/aether-kernel/src/hlr_drafting.rs crates/aether-lang/src/tolerance.rs` (the tests stay in the tree) and the tests were run against it. Stage 1 is a BEHAVIOUR red (the test only uses public API that already existed on the baseline, so it compiles and fails on its own assertion). Stages 2-4 are CAPABILITY reds (the API under test did not exist, so the test target does not compile). Every command ran with CARGO_TARGET_DIR=G:/newcad/target/wt/wp-21-2, OCCT_ROOT=<occt-8_0_1_rev4 prebuilt>, RUST_TEST_THREADS=1 and `cargo -j 1`; output redirected to a file and read back (no tee).",
+  "stages": [
+    {
+      "stage": 1,
+      "kind": "behaviour",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_21_2_value_collision",
+      "exit_code": 101,
+      "log": "raw/proven_red_stage1_collision.log",
+      "test": "value_collision_between_a_bore_and_the_plate_thickness_is_refused",
+      "verbatim": "a seed whose value collides across two different kinds of quantity must not bind: got [(\"hole_d\", Vertical, 40.0)]",
+      "reading": "On the baseline a seed \u00d840 on a 40 mm thick plate bound to the plate THICKNESS in the front view (kind Vertical, 40.0) with residual 0 \u2014 the bore diameter was drawn as the plate thickness and nothing said so. The same call on 75a96c3 returns no dimension and names the seed in unmatched_seeds."
+    },
+    {
+      "stage": 2,
+      "kind": "capability",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_21_2_tnp_dimensions",
+      "exit_code": 101,
+      "log": "raw/proven_red_stage2_tnp.log",
+      "error_tags": 30,
+      "verbatim": [
+        "error[E0432]: unresolved imports `aether_kernel::hlr_drafting::DimensionBinding`, `aether_kernel::hlr_drafting::DimensionMeasure`",
+        "error[E0599]: no method named `with_kind` found for struct `DimensionSeed` in the current scope",
+        "error[E0609]: no field `lost_targets` on type `DimensionMatchReport`",
+        "error[E0609]: no field `stale_dimensions` on type `DimensionMatchReport`",
+        "error[E0609]: no field `persistent_id` on type `&MatchedDimension`",
+        "error[E0599]: no method named `topology_bound` found for struct `DimensionMatchReport` in the current scope"
+      ]
+    },
+    {
+      "stage": 3,
+      "kind": "capability",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_21_2_drawing_symbols",
+      "exit_code": 101,
+      "log": "raw/proven_red_stage3_symbols.log",
+      "error_tags": 11,
+      "verbatim": [
+        "error[E0432]: unresolved imports ... AssemblyBom, BomItem, ChamferCallout, CounterboreCallout, DraftingAnnotation, DrawingExtras, GdtFeatureControlFrame, GeometricCharacteristic, IsoToleranceBand, SheetFormat, SheetSize, SheetStandard, SurfaceRoughness, WeldType, WeldingSymbol, AngularCallout, AnnotationContent",
+        "error[E0560]: struct `DrawingLayoutOptions` has no field named `sheet`",
+        "error[E0599]: no associated function or constant named `export_drawing_dxf_with_extras` found for struct `AnalyticalHlrEngine`"
+      ]
+    },
+    {
+      "stage": 4,
+      "kind": "capability",
+      "command": "cargo test -j 1 -p aether-lang --test wp_21_2_tolerance_symbols",
+      "exit_code": 101,
+      "log": "raw/proven_red_stage4_lang.log",
+      "error_tags": 3,
+      "verbatim": [
+        "error[E0432]: unresolved imports `aether_kernel::hlr_drafting::GeometricCharacteristic`, `aether_kernel::hlr_drafting::MaterialCondition`",
+        "error[E0432]: unresolved import `aether_lang::tolerance::drafting_symbols_from_module`",
+        "error[E0425]: cannot find type `DraftingSymbols` in module `aether_lang::tolerance`"
+      ]
+    }
+  ],
+  "destructive_probes": [
+    {
+      "probe": "D1",
+      "what": "match_dimension_seeds: clear every seed's TNP target so all seeds fall back to value matching (`let seed = &DimensionSeed { target: None, ..seed.clone() };`)",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_21_2_tnp_dimensions",
+      "exit_code": 101,
+      "log": "raw/probe_d1_value_only.log",
+      "verbatim": [
+        "drawing_dimensions_rebind_by_tnp_not_scalar_collision: assertion `left == right` failed: both must be bound by topology (left: 0, right: 2)",
+        "tnp_target_that_disappears_is_reported_not_remapped: both names must be reported lost, got [] (left: 0, right: 2)",
+        "a_face_target_measures_the_face_itself_after_a_plate_resize: assertion `left == right` failed (left: 0, right: 1)"
+      ],
+      "reading": "A value-only implementation cannot pass this criterion: it loses the topology binding (0 of 2) and cannot report a lost name, which is what 'the other dimension must not follow the edit' means."
+    },
+    {
+      "probe": "D2",
+      "what": "force every dimension text onto one point (AETHER_WP212_COLLIDE_TEXTS) and disable the anti-overlap pass (AETHER_WP212_DISABLE_OVERLAP_RESOLVER)",
+      "command": "AETHER_WP212_COLLIDE_TEXTS=1 AETHER_WP212_DISABLE_OVERLAP_RESOLVER=1 cargo test -j 1 -p aether-kernel --test wp_21_2_drawing_symbols gdt_roughness",
+      "exit_code": 101,
+      "log": "raw/probe_d2_overlap_red.log",
+      "verbatim": "the anti-overlap pass must leave no conflicting dimension text (left: 2, right: 0)",
+      "reading": "The file-level overlap checker is not vacuous: a forced collision is detected and reported as a non-zero conflict count. On the committed code (no probe) the same sheet reports 0."
+    }
+  ],
+  "notes": [
+    "Both probe patches were removed with `git checkout HEAD -- crates/aether-kernel/src/hlr_drafting.rs` and are not part of 75a96c3; the working tree is clean.",
+    "The baseline run reverted only the two implementation files; the new test files stayed in place, which is why stages 2-4 fail as missing API rather than as a missing test."
+  ]
+}

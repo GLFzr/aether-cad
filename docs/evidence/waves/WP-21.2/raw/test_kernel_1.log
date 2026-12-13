@@ -1,0 +1,32 @@
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling bytemuck v1.25.2
+   Compiling safe_arch v0.7.4
+   Compiling wide v0.7.33
+   Compiling zmij v1.0.23
+   Compiling num-complex v0.4.6
+   Compiling approx v0.5.1
+   Compiling num-integer v0.1.47
+   Compiling rawpointer v0.2.1
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling serde_json v1.0.154
+   Compiling matrixmultiply v0.3.11
+   Compiling num-rational v0.4.2
+   Compiling simba v0.9.1
+   Compiling typenum v1.20.1
+   Compiling nalgebra v0.33.3
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-contracts)
+   Compiling cfg-if v1.0.5
+   Compiling crc32fast v1.5.6
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+error[E0063]: missing field `sheet` in initializer of `DrawingLayoutOptions`
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:719:19
+    |
+719 |     let options = aether_kernel::hlr_drafting::DrawingLayoutOptions {
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `sheet`
+
+For more information about this error, try `rustc --explain E0063`.
+error: could not compile `aether-kernel` (test "wp_21_1_views") due to 1 previous error

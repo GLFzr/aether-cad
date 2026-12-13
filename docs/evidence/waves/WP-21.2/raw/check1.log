@@ -1,0 +1,14 @@
+    Checking aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+error: mismatched closing delimiter: `}`
+    --> crates\aether-kernel\src\hlr_drafting.rs:1491:22
+     |
+1489 |         if let (Some(length), Some(pitch)) = (self.length_mm, self.pitch_mm) {
+     |                                                                              - closing delimiter possibly meant for this
+1490 |             text.push_str(&format!("-{}", format_iso_zone(length)));
+1491 |             text.push('(';
+     |                      ^ unclosed delimiter
+...
+1494 |         } else if let Some(length) = self.length_mm {
+     |         ^ mismatched closing delimiter
+
+error: could not compile `aether-kernel` (lib) due to 1 previous error

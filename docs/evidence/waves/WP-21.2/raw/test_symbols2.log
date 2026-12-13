@@ -1,0 +1,40 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+warning: unused variable: `k`
+   --> crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:621:18
+    |
+621 |             for (k, c) in weld_lines.iter().enumerate().skip(j + 1) {
+    |                  ^ help: if this is intentional, prefix it with an underscore: `_k`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aether-kernel` (test "wp_21_2_drawing_symbols") generated 1 warning (run `cargo fix --test "wp_21_2_drawing_symbols" -p aether-kernel` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.77s
+     Running tests\wp_21_2_drawing_symbols.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_drawing_symbols-696dd06d022614b3.exe)
+
+running 4 tests
+test chamfer_counterbore_angular_and_weld_symbols_are_geometry ... FAILED
+test every_sheet_size_and_standard_draws_its_own_frame ... ok
+test gdt_roughness_title_block_and_bom_in_dxf_svg ... FAILED
+test unsupported_annotations_and_impossible_boms_are_refused_by_name ... ok
+
+failures:
+
+---- chamfer_counterbore_angular_and_weld_symbols_are_geometry stdout ----
+
+thread 'chamfer_counterbore_angular_and_weld_symbols_are_geometry' (35824) panicked at crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:640:5:
+the fillet weld symbol has a right angle, measured [NaN, 8.537736462515939e-7, NaN]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- gdt_roughness_title_block_and_bom_in_dxf_svg stdout ----
+
+thread 'gdt_roughness_title_block_and_bom_in_dxf_svg' (32600) panicked at crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:430:5:
+ISO 1302 strokes meet at 60 deg, measured 59.999994487255336
+
+
+failures:
+    chamfer_counterbore_angular_and_weld_symbols_are_geometry
+    gdt_roughness_title_block_and_bom_in_dxf_svg
+
+test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_2_drawing_symbols`

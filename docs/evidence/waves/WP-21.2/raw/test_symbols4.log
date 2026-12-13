@@ -1,0 +1,12 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.43s
+     Running tests\wp_21_2_drawing_symbols.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_drawing_symbols-696dd06d022614b3.exe)
+
+running 4 tests
+test chamfer_counterbore_angular_and_weld_symbols_are_geometry ... ok
+test every_sheet_size_and_standard_draws_its_own_frame ... ok
+test gdt_roughness_title_block_and_bom_in_dxf_svg ... ok
+test unsupported_annotations_and_impossible_boms_are_refused_by_name ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
