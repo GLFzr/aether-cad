@@ -69,6 +69,9 @@
 | Wave 2 门禁 | **回归** | `TEST_ANALYTIC=101`：`wp_w10_cli_selection.rs:708`「有几何+合法面对→exit 0」在 `--no-default-features` 下失败（该测试假设了 OCCT 精确 B-Rep 能力） | 退回 `wp-18-2`：按构建能力拆两分支——occt 分支量出真值、analytic 分支**显式点名拒绝且不得给 `distance_mm`**；两段都要有断言；两条命令日志都要进 REPORT | `fixing` |
 | Wave 2 门禁 | 基线对照 | Gate-S fast：cases 141→**255**、pass 67→**192**、lie 60→**26**、S 类 30→**4**、unknown 12→16（`GATE_S_EXIT=1`，因 lie>0） | **判定：非回归，是仪器全面改善**。`ALL_GATES=0` 由"Gate-S 非零退出"与上述回归共同造成；Gate-S 归零本就是 **WP-18.5** 的判据（Wave 7），W2 只做读数与对照 | `recorded` |
 | Wave 2 门禁 | 路由 | Gate-S 26 条 lie 中 `WP-K5-M17-occt-owned-iges-refusal`、`WP-K5-M17-occt-owned-section-refusal` 两条的**期望值已因 WP-18.2 解禁而过时**（它们断言 M17 必拒） | 不得在 W2 改（`tools/gate_s/**` 是 WP-18.5 写域）：**路由 WP-18.5** 更新这两条用例 | `open (WP-18.5)` |
+| WP-20.3 审查 | **F1 必修** | `rewrite_param_value("2.0in", max=100mm, 100.0)` 写出 `3.937008in` = 100.0000032 mm，**超出已声明上界**，产出"可解析但不可求值"的模块 | 写回值必须保证落在 `[min,max]` 内（向安全侧取整）+ 返回前自求值，不可求值返 `Err`；补用例 | `fixing` |
+| WP-20.3 审查 | **F3 必修** | `import` 实际**静默丢弃** `features`/`sketches` 且无 error，但 REPORT §5 写成"显式拒绝" | 二选一：对无法携带的声明类型显式 `Err` 并点名类别（推荐），或真的带过来；REPORT 按实际行为重写 | `fixing` |
+| WP-20.3 审查 | **F2/F4 必修** | §2 引文 `431→356/75` 与 `measurements.log` 的 `427→342/85`、夹具 `594B` 三处不符；`acceptance.log` 陈旧且生产者 `tests/wp203_measure.rs` 未提交 | 以最新复跑为准统一；提交测量用例并刷新日志 | `fixing` |
 | WP-20.3 交付 | 裁决 | `if/for` 只接受编译期常量，读 `@param` 显式拒绝（真参数化控制流需逐语句执行 + 改 `app`/`mcp` 的 features 读取面） | **维持拒绝**，判为诚实拒绝（解析期定分支会固化第一个参数值）。立 **`OPEN-DSL-01`**；要求 REPORT §5.1 写清拒绝原文、点名是哪个 `@param`、以及真做需要的改造 | `open (未排期)` |
 | WP-20.3 交付 | **发现** | 既有重写器三条**真实算术谎言**：`2.0in→25.4mm` 实得 `129032`（应 `5080`，差 25.4×）；`in` 参数编辑实得 `19999.96`；裸 `param` 的 `500mm` 被静默夹成 `170mm` | 已随 WP 修复；审查将回 `8cbc5bb` 复现基线以验证 | `in_review` |
 | WP-18.2 审查 | **P1 必修** | `aether-contracts/src/lib.rs:889` 公开契约文档仍写 "up to 1.2 %"，实测 8.74%，且未提 `OPEN-TESS-01` | 改成实测范围（12×R1 1.20 % / 12×R2 8.74 %）+ 缺陷性质 + "20 % 是临时失效护栏非精度承诺" | `follow-up running` |
