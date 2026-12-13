@@ -123,7 +123,7 @@
 | 测试 | 断言 |
 |---|---|
 | `an_occt_handle_exposes_an_exact_verified_drafting_brep` | OCCT 句柄拿到精确 drafting B-Rep；圆角面仍是圆柱面；调用两次是**同一个 Arc**（缓存）；报告 `source = occt_step_ap214`、OCCT 判自身有效、报告面数 = 精确面数、圆柱面数与 OCCT 分类一致 |
-| `the_fillet_rims_project_as_exact_arcs_of_the_model_radius` | **"137 处 `A` 是真圆角弧"的可证伪判据**：R2 滚动球圆角的边缘是半径**恰好 2 mm** 的圆（所在平面垂直于被倒边），所以正视图里必须出现 `semi_major == semi_minor == 2.0`（1e-9）的 `Arc`；且每个弧的起点必须落在自己的圆锥曲线上（\|p−c\| == semi_major，1e-9）。折线或直线都不可能满足 |
+| `the_fillet_rims_project_as_exact_arcs_of_the_model_radius` | **"真圆角弧"的可证伪判据（几何判准，不是 `A` 计数）**：R2 滚动球圆角的边缘是半径**恰好 2 mm** 的圆（所在平面垂直于被倒边），所以正视图里必须出现 `semi_major == semi_minor == 2.0`（1e-9）的 `Arc`——半径必须等于模型的圆角半径，是**独立证据**。同测例另有"弧起点落在 `\|p−c\| == semi_major`"（1e-9）的检查，按审查意见如实标注为**自洽校验**（同一参数式重算端点），不计作第二条独立证据。折线或直线都不可能满足"必须是 `Arc`"这一层 |
 | `the_five_channel_entries_answer_for_an_occt_owned_handle` | `section_cut` 精确总长 **360.000000 mm**（100×80 盒中截面）；`surface_analysis` 在 R2 圆角面上 \|k\|=**0.5** 且凸性为正；`min_distance_subshapes` 顶/底面 = **50.0**、`exact`、误差 0、最近点分别落在 z=50 / z=0；`export_iges_bytes` 回读有 126/128/144；`extract_drafting_brep` 的载体以 `ISO-10303-21;` 开头 |
 | `an_oblique_plane_pair_is_measured_exactly_or_not_at_all` | **斜交平面（37°，非平行非垂直）的面-面测距**：A=20³ 盒顶面 `z=20`，B=同盒绕 +X 转 37° 再 `+30 mm`，其低边落在 `z=30` 且投影在 A 的 0..20 footprint 内 ⇒ 独立解析值 **10.0 mm**；实测 **10.000000000**，`relative ≤ 1e-12`；两侧最近点分别断言在 `z=20` / `z=30` 且 x∈[0,20]；`exact = true`、`error_bound_mm = 0`。附加控制：两面法向夹角实测 **37°**（1e-6） |
 | `with_drafting_solid_answers_for_occt_and_keeps_with_analytic_solid_refusing` | 新通道对 OCCT 句柄跑闭包；`with_analytic_solid` 对同一句柄**仍然**答 `None`（D10 invariant 3 未被削弱） |
@@ -145,9 +145,10 @@
    重算端点），只能抓"参数式与写出的端点不一致"，**不能当作第二条独立证据**。折线路径（`L`）没有 `Arc` 变体，直线
    边缘不会进入 `projected_conic`（对 `ExactCurve3D::Line` 直接返回 `None`），所以"必须是 `Arc`"这一层由类型系统保证。
 
-> **判据口径（重要）**：本 WP 认定"真圆角弧"的**判准是几何**——`semi_major == semi_minor == 2.0`（1e-9）且端点落在
-> 该曲线上（同一测例），而**不是** SVG 里 `A` 命令的数量。**仅统计 `A` 的数量不足以证明真弧**：任何一条直线都可以
-> 被写成退化的 `A`（rx/ry 任意），所以 `137` 这个数字只作为"文件里确有弧实体"的旁证，几何判准以上述断言为准。
+> **判据口径（重要）**：本 WP 认定"真圆角弧"的**判准是半径的几何量**——`semi_major == semi_minor == 2.0`（1e-9，
+> 即投影圆的半轴必须等于模型的圆角半径 R2），而**不是** SVG 里 `A` 命令的数量。**仅统计 `A` 的数量不足以证明真弧**：
+> 任何一条直线都可以被写成退化的 `A`（rx/ry 任意），所以 `131` 这个数字只作为"文件里确有弧实体"的旁证。
+> 端点检查（`\|p−c\| == semi_major`）**只是自洽校验**，不列入判准（它用同一参数式重算端点，抓不到"参数式本身错"）。
 
 ---
 
@@ -160,7 +161,7 @@
 |---|---|---|
 | D1 | `min_distance_subshapes` → `Err` | `wp_w10_cli_selection::face_pair_measurement_is_refused_instead_of_approximated` **exit 101 红**（`a legal face pair must be measured` left 3 / right 0）；还原后 exit 0 绿 |
 | D2a | `drafting_solid` → `Err` | `wp_k5_default_occt::occt_owned_handle_channel_refusal_is_explicit` **红**（`/api/export/igs` got 501）与 `occt_mcp_smoke::occt_mode_reports_analytic_only_export_channels_as_explicit_errors` **红**（`hlr_svg` got 501）；还原后两条都绿 |
-| D2b | **只**把 `extract_drafting_brep` → `Err` | 上面两条 app 用例**仍然绿**（drawing/HLR 走 `drafting_solid`，不消费 `extract_drafting_brep`——这是正确分层，不是漏测）；红的是内核侧 3 条：`an_occt_handle_exposes_an_exact_verified_drafting_brep` / `known_fillet_tessellation_defect_is_still_bounded_and_tracked` / `the_five_channel_entries_answer_for_an_occt_owned_handle`（11 passed / 3 failed）；还原后 `--features occt --lib wp_18_2` = **14 passed / 0 failed** |
+| D2b | **只**把 `extract_drafting_brep` → `Err` | 上面两条 app 用例**仍然绿**（drawing/HLR 走 `drafting_solid`，不消费 `extract_drafting_brep`——这是正确分层，不是漏测）；红的是内核侧 3 条：`an_occt_handle_exposes_an_exact_verified_drafting_brep` / `known_fillet_tessellation_defect_is_still_bounded_and_tracked` / `the_five_channel_entries_answer_for_an_occt_owned_handle`（11 passed / 3 failed）；还原后 `--features occt --lib wp_18_2` = **15 passed / 0 failed**（当时为 14；其后新增了斜交平面用例） |
 | D3 | 把 K5 的 IGES 断言改回 501 | **101 红**（left 200 / right 501）；还原后绿 |
 
 > 结论：四条通道各有一条"实现一坏就红"的绊线；`extract_drafting_brep` 的消费面被如实划清（报告型通道 vs
