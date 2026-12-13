@@ -1,0 +1,7 @@
+fixture: wp_21_1_drawing::fixture_plate (front view)
+in curves = 5 (Circle, Arc, Circle, Polyline, Spline)
+         detail centre = (33, 5) radius = 2 mm scale = 2
+out curves = 2 (all Arc)
+         arc sweeps = [28.955024371860414, 28.955024371860375] deg
+total sweep = 57.910049 deg
+in minus out = 3 (counting difference: the arcs come from the radius-4 circle)

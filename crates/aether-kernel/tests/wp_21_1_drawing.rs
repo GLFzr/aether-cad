@@ -10,7 +10,10 @@ use aether_kernel::brep::{extrude_polygon_brep, BRepSolid};
 use aether_kernel::exact_brep::{
     Axis2Placement3D, ExactCurve3D, ExactManifoldSolidBRep, TopoEdge, TopoShell, TopoVertex,
 };
-use aether_kernel::hlr_drafting::{AnalyticalHlrEngine, DrawingSpec, HlrCurve2D, OrthoProjectionView, ViewBasis};
+use aether_kernel::hlr_drafting::{
+    AnalyticalHlrEngine, DetailViewSpec, DrawingSpec, HlrCurve2D, OrthoProjectionView, ViewBasis,
+};
+use nalgebra::Point2;
 use std::collections::BTreeMap;
 
 // ---------------------------------------------------------------------------
@@ -587,4 +590,134 @@ fn spline_group_codes_follow_the_dxf_spec() {
             );
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Review B7 (closing item): the report claimed "5 parent curves -> 2 arcs" for the `fixture_plate`
+// front view without a test behind it. This is that test, and it also covers the detail view's
+// "fully outside -> dropped" branch, which nothing else exercised.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn detail_view_over_the_five_curve_plate_drops_what_lies_outside() {
+    let solid = fixture_plate();
+    let front = AnalyticalHlrEngine::project_view(&solid, OrthoProjectionView::Front);
+    let kinds: Vec<&str> = front
+        .curves
+        .iter()
+        .map(|c| match c {
+            HlrCurve2D::Circle { .. } => "Circle",
+            HlrCurve2D::Ellipse { .. } => "Ellipse",
+            HlrCurve2D::Arc { .. } => "Arc",
+            HlrCurve2D::Spline { .. } => "Spline",
+            HlrCurve2D::Polyline { .. } => "Polyline",
+        })
+        .collect();
+    assert_eq!(
+        kinds.len(),
+        5,
+        "control: the plate's front view carries five curves ({}), got {kinds:?}",
+        kinds.join(", ")
+    );
+    // A detail circle around the radius-4 circle at (30, 5): it must keep the clipped arcs and drop
+    // the curves that lie entirely outside it (the radius-3 circle at x = 10, the quarter arc at
+    // x = 20, the edge-on ellipse segment and the B-spline at x <= 22).
+    let spec = DetailViewSpec {
+        parent: OrthoProjectionView::Front,
+        center: Point2::new(33.0, 5.0),
+        radius_mm: 2.0,
+        scale: 2.0,
+        label: "DETAIL D".to_string(),
+    };
+    let detail = AnalyticalHlrEngine::detail_view(&front, &spec).expect("the detail view must build");
+    let arcs = detail
+        .curves
+        .iter()
+        .filter(|c| matches!(c, HlrCurve2D::Arc { .. }))
+        .count();
+    let mut sweeps: Vec<f64> = Vec::new();
+    for curve in &detail.curves {
+        if let HlrCurve2D::Arc {
+            start_angle_rad,
+            end_angle_rad,
+            ..
+        } = curve
+        {
+            sweeps.push((end_angle_rad - start_angle_rad).to_degrees().abs());
+        }
+    }
+    let total: f64 = sweeps.iter().sum();
+    assert_eq!(
+        detail.curves.len(),
+        arcs,
+        "nothing but clipped arcs of the radius-4 circle may survive this detail circle"
+    );
+    assert!(
+        arcs >= 1,
+        "the radius-4 circle must be clipped into at least one arc, got {arcs}"
+    );
+    assert!(
+        detail.curves.len() < kinds.len(),
+        "the curves outside the detail circle must be dropped: {} in, {} out",
+        kinds.len(),
+        detail.curves.len()
+    );
+    // The radius-3 circle lies entirely outside this detail circle: if it survived, the
+    // "drop what is outside" branch is broken.
+    assert!(
+        !detail
+            .curves
+            .iter()
+            .any(|c| matches!(c, HlrCurve2D::Arc { semi_major, .. } if (semi_major - 3.0).abs() < 1e-9)),
+        "the radius-3 circle is outside the detail circle and must not appear as an arc"
+    );
+    // Every surviving piece still lies inside the detail circle (memory side; the DXF side is
+    // covered by `detail_view_dxf_keeps_every_curve_inside_its_boundary_circle`).
+    for curve in &detail.curves {
+        if let HlrCurve2D::Arc {
+            center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            start_angle_rad,
+            end_angle_rad,
+            ..
+        } = curve
+        {
+            assert!(
+                (semi_major - 4.0).abs() < 1e-9 && (semi_minor - 4.0).abs() < 1e-9,
+                "the surviving arcs are arcs of the model radius-4 circle, got {semi_major}/{semi_minor}"
+            );
+            for phi in [*start_angle_rad, *end_angle_rad] {
+                let point = HlrCurve2D::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, phi);
+                let distance = (point - spec.center).norm();
+                assert!(
+                    distance <= spec.radius_mm + 1e-9,
+                    "an arc end lies {distance} mm from the detail centre, outside {} mm",
+                    spec.radius_mm
+                );
+            }
+        }
+    }
+    let summary = format!(
+        "fixture: wp_21_1_drawing::fixture_plate (front view)
+in curves = {} ({})
+         detail centre = ({}, {}) radius = {} mm scale = {}
+out curves = {} (all Arc)
+         arc sweeps = {:?} deg
+total sweep = {:.6} deg
+in minus out = {} (counting difference: the arcs come from the radius-4 circle)
+",
+        kinds.len(),
+        kinds.join(", "),
+        spec.center.x,
+        spec.center.y,
+        spec.radius_mm,
+        spec.scale,
+        detail.curves.len(),
+        sweeps,
+        total,
+        kinds.len() - detail.curves.len()
+    );
+    write_evidence("detail_view_five_curve_fixture.log", &summary);
 }
