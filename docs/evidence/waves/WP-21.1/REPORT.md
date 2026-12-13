@@ -4,9 +4,9 @@
 > `G:/newcad/target/wt/wp-21-1`｜`OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`
 > ｜`RUST_TEST_THREADS=1`、`cargo -j 1`（clippy `-j 2`）｜全部命令输出先落文件再读（本机无 `tee`）。
 >
-> **诚实三数：`fixed` = 8，`resolved` = 11，`not_covered` = 6**（§4.0 / §4.4 / §5）。
+> **诚实三数：`fixed` = 8，`resolved` = 12，`not_covered` = 6**（§4.0 / §4.4 / §5）。
 > `fixed` = 被消除的 8 条既有缺陷（其中 #7/#8 是独立审查 B1/B2 抓到的**产品级**缺陷：SPLINE 组码错位、
-> 局部放大 DXF 两套坐标系）；`resolved` = 本机实测通过的 11 条验收项（三条判据 + 六项能力 + 两构建门禁 + 下游检查）；
+> 局部放大 DXF 两套坐标系）；`resolved` = 本机实测通过的 12 条验收项（三条判据 + 七项能力/证据 + 两构建门禁 + 下游检查）；
 > `not_covered` = §5 的 6 条未做/未做全的项（#1 = 未接入 `DrawingSpec`/CLI，已裁决路由 WP-21.3）。
 
 ---
@@ -97,11 +97,13 @@ SPLINE](https://help.autodesk.com/view/OARX/2023/ENU/?guid=GUID-E1F884F8-AA90-48
 | 7 | 一/三角投影切换 | 三角：TOP.y > FRONT.y 且 RIGHT.x > FRONT.x；一角：TOP.y < FRONT.y 且 RIGHT.x < FRONT.x；两角 TOP/FRONT 同列、RIGHT/FRONT 同行（1e-9）；四视图全部在 420×297 框内 | `wp_21_1_views` | **通过** |
 | 8 | 半剖 | 全剖 **1680.000000** = 正半 **900.000000**（X ≥ 30 的右块）+ 负半 **780.000000**（左两块，20+6 宽），1e-9；两侧点分别满足 `u ≥ 30` / `u ≤ 30` | `wp_21_1_views` | **通过** |
 | 9 | 中心线与简化螺纹线 | 中心线：每个投影圆 2 条，过圆心（1e-9），半长 = `r × 1.08`；螺纹侧视：两条线距轴线 `0.85 × 5 = 4.25`（1e-9）、长 20、关于轴对称；端视：小径弧半径 4.25、扫角 270° | `wp_21_1_views` | **通过** |
-| 10 | 两构建门禁 | `cargo fmt --all -- --check` **exit 0**；`clippy -p aether-kernel --all-targets -D warnings` **exit 0**；`clippy … --no-default-features` **exit 0**；`cargo test -p aether-kernel` **225 passed / 0 failed**；`… --no-default-features` **225 passed / 0 failed** | `raw/gate_*.log` | **通过** |
+| 10 | 两构建门禁 | `cargo fmt --all -- --check` **exit 0**；`clippy -p aether-kernel --all-targets -D warnings` **exit 0**；`clippy … --no-default-features` **exit 0**；`cargo test -p aether-kernel` **226 passed / 0 failed**；`… --no-default-features` **226 passed / 0 failed** | `raw/gate_*.log` | **通过** |
 | 11 | 下游不被破坏 | `cargo check -j 2 --workspace --all-targets` **exit 0**（新增的 `HlrCurve2D::Spline` 变体与 `HlrSegment2D` 的 `PartialEq` 没有打断 `aether-app` / `aether-mcp` / `aether-lang` 等下游） | `raw/workspace_check.log` | **通过** |
+| 12 | **`detail_view_over_the_five_curve_plate_drops_what_lies_outside`**（审查 B7 收口） | `fixture_plate` 正视图 **5 条曲线**（`Circle, Arc, Circle, Polyline, Spline`）→ 放大圆 centre (33,5)、半径 2、比例 2，裁后 **2 段弧**（各 **28.955024°**、合计 **57.910049°**）；半径 3 的圆整条在外，断言输出里**没有** `r ≈ 3` 的弧（「完全在外 ⇒ 丢弃」这一分支此前无用例）；用例自己写出 `raw/detail_view_five_curve_fixture.log` | `cargo test … --test wp_21_1_drawing` | **通过** |
 
-**新增测试 9 条**（本机实跑通过，216 → 225）：`wp_21_1_drawing`：`dxf_has_native_arc_ellipse_spline`、
-`spline_group_codes_follow_the_dxf_spec`、`dedupe_merges_coincident_curves_of_every_kind`；`wp_21_1_views`：
+**新增测试 10 条**（本机实跑通过，216 → 226）：`wp_21_1_drawing`：`dxf_has_native_arc_ellipse_spline`、
+`spline_group_codes_follow_the_dxf_spec`、`dedupe_merges_coincident_curves_of_every_kind`、
+`detail_view_over_the_five_curve_plate_drops_what_lies_outside`；`wp_21_1_views`：
 `stepped_section_and_detail_view_valid`、`detail_view_dxf_keeps_every_curve_inside_its_boundary_circle`、
 `assembly_section_alternates_hatch_angles`、`projection_angle_places_the_views_on_opposite_sides`、
 `half_section_shows_the_cut_on_one_side_only`、`center_marks_and_simplified_threads_are_geometric`。
@@ -145,7 +147,7 @@ SPLINE](https://help.autodesk.com/view/OARX/2023/ENU/?guid=GUID-E1F884F8-AA90-48
 |---|---|---|
 | **B1** | 按规范重排组码后，用 Python 规范解析器复读 `raw/wp_21_1_drawing.dxf` | 4 条 `SPLINE` 全部 `SPEC-CONSISTENT`：`70=0 / 71=3 / 72=9 / 73=5 / 74=0`，`len(40)=9`、无 `41`、5 个控制点（`raw/spec_readback.log`） |
 | **B2** | 导出文件复读边界圆与 2 段 `ARC` 端点 | 圆心 (120.000000, 120.000000)、半径 4.000000；端点距圆心最大 **4.000000**（上限 4.000001）⇒ 全部在内（旧实现为 5.85 / 9.55） |
-| **B3** | 重新测量局部放大夹具的曲线条数 | 父视图 **2 条**（`Circle` + `Spline`）+ 8 条直线段 → 裁后 **2 段弧**，各 36.336058°（`raw/detail_view_counts.log`）；旧报告把另一个 5 边夹具的 `5 → 2` 写成了判据夹具的数，已按夹具分开注明 |
+| **B3** | 重新测量局部放大夹具的曲线条数 | 父视图 **2 条**（`Circle` + `Spline`）+ 8 条直线段 → 裁后 **2 段弧**，各 36.336058°（`raw/detail_view_counts.log`）；旧报告把另一个 5 边夹具的 `5 → 2` 写成了判据夹具的数。现在**两套数各有出处**：判据夹具 2 → 2（§2 #3），`fixture_plate` 5 → 2 段弧（各 28.955024°、合计 57.910049°，§2 #12 + `raw/detail_view_five_curve_fixture.log`，日志由用例自己写出） |
 | **B4** | 复现审查的两个变异并在修好的断言上重跑 | 两段都用**第一段平面（Z=15）** → `got [600.0, -0.0]` **红**（第 2 段应为 900）；两段都用**最后一段平面（Z=5）**（即审查的 D5）→ `got [780.0, 900.0]` **红**（第 1 段应为 600）。日志 `raw/mutation_stepped_all_first_plane.log` / `raw/mutation_stepped_all_last_plane.log` |
 | **B5** | 把"文件级 1e-9"改为分层口径 | 内存 1e-9 / 文件 6 位小数（2.69e-7），§2 表头统一注明 |
 
@@ -192,10 +194,10 @@ SPLINE](https://help.autodesk.com/view/OARX/2023/ENU/?guid=GUID-E1F884F8-AA90-48
 - `--no-default-features`（analytic）与默认（含 occt）两个构建**各自全绿**：本 WP 的所有新代码都不依赖 OCCT，
   依赖 OCCT 的那条桥（WP-18.2 的 `drafting_solid_from_step`）未被改动 ⇒ 复发 W2"analytic 变红"的风险为 0。
 
-### 4.4 `resolved`（11 条本机实测通过的验收项）
+### 4.4 `resolved`（12 条本机实测通过的验收项）
 
-§2 表 #1–#11。日志：`raw/gate_fmt.log`、`raw/gate_clippy_default.log`、`raw/gate_clippy_no_default.log`、
-`raw/gate_test_kernel_default.log`（**225 / 0**）、`raw/gate_test_kernel_analytic.log`（**225 / 0**）、
+§2 表 #1–#12。日志：`raw/gate_fmt.log`、`raw/gate_clippy_default.log`、`raw/gate_clippy_no_default.log`、
+`raw/gate_test_kernel_default.log`（**226 / 0**）、`raw/gate_test_kernel_analytic.log`（**226 / 0**）、
 `raw/workspace_check.log`、`raw/spec_readback.log`、`raw/detail_view_counts.log`、`raw/mutation_stepped_*.log`。
 
 ---
@@ -216,6 +218,16 @@ SPLINE](https://help.autodesk.com/view/OARX/2023/ENU/?guid=GUID-E1F884F8-AA90-48
 `cli/delivery.rs`、`cli/ui/drawing.rs`、`export drawing_pdf`）本来就归 WP-21.3；② `aether-app`/`aether-mcp` 的
 `DrawingSpec{…}` 是共享面，本波另有两路代理在跑，现在动它只制造合并面；③ "库级可用 / 产品未接线"是
 `CAPABILITY_SCOPE` 已认可的状态区分，如实标注即不构成谎言。
+
+### 5.2 两条已核实的既有状态（**不必修，勿误判为本次引入**；不计入 `not_covered`）
+
+1. **测试运行会往 `raw/` 写 `*.dxf` 与一份计数日志**：`wp_21_1_drawing` / `wp_21_1_views` 会把导出的
+   `raw/wp_21_1_drawing.dxf`、`raw/wp_21_1_detail.dxf`（以及 `raw/detail_view_five_curve_fixture.log`）落到这里。
+   这是**有意的证据落盘**——独立审查 B1/B2 正是靠「用自己的解析器读真实文件」抓到问题的，所以导出物必须能被
+   人读、能被人复算。写出内容是确定性的（同样的模型 ⇒ 同样的字节），重跑测试不产生差异，`git status` 保持干净。
+2. **R2000 的 `100 AcDb…` 子类标记从基线起就缺**：`write_dxf_preamble` 写的是本模块自有的 DXF 子集——
+   没有 group `100`（`AcDbEntity` / `AcDbSpline` …），也没有 `5` 句柄与 `330` owner 引用。这是**既有状态**，
+   不是本 WP 引入的；补全它们属于 DXF 完整化（另一条包），本 WP 不动。
 
 ### 5.1 §5 #1 交接说明（WP-21.3 可直接照此接手）
 
