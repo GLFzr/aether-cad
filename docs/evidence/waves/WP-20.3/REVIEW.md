@@ -161,3 +161,39 @@ REPORT §2 写 `delete: len 431 -> 356 (delta 75)`；随包 `measurements.log` �
 4. **F4/F5**：刷新 `acceptance.log`；把 `wp203_measure.rs` 提交进仓库（或删掉该 log 改用可复现的验收输出）。
 
 复跑命令与退出码见 §8；三条算术谎言、无损重写、依赖审计、自解析守卫、缓存真实性**全部经独立实测确认**，无阻塞项。
+
+---
+
+## 核销（closure）· 被审 HEAD = `baf7411`
+
+以下每条都是本人在 `baf7411` 上现场实测（探针跑完即删，提交时工作树干净）。原 §1–§12 的结论原样保留。
+
+**F1 已关闭。**
+- 我给的入参 `(2.0in, max=100mm, 100.0)`：写入 `param len_in = 3.937007874in`，反读 `3.937007874000 ≤ max 3.937007874015748`，求值 **100.000000000 mm**，体积 `19999.99999992`（rel 4e-12）。
+- **求值闸是真的，且不限于我报的那一例**：`rewrite_step_argument(diameter = -4.0)` → `Err("… does not evaluate …: must be a finite positive dimension")`；`distance = 0.0` → `Err`；`upsert_feature_args(distance = "-1.0mm")` → `Err`。同一 API 的合法编辑（`distance = 6.0`）正常通过并求值。
+- **免罪条款与它宣称的一致**：原模型本就不求值（`diameter = -4.0mm`：解析过、求值被拒）时，编辑返回 `Ok("param w = 30.000mm;")`，不把已有错误算到编辑头上；而同一类不可求值编辑落在健康模型上仍然 `Err`。两侧都实测。
+
+**F2 已关闭。** 唯一夹具 `tests/support/wp203_fixtures.rs` = **594 B**；`delete: 594 -> 512 (delta 82)`、`prefix identical = true`、`tail identical = true`；REPORT §2、`measurements.log`、我本机复跑**三处同数**；旧 `431 → 356` 已在报告里显式标注作废。
+
+**F3 已关闭（选 a：显式 Err，且不是一刀切）。**
+- 几何库导入被拒并点名：`… declares 2 that this import cannot carry … 1 sketch block(s) (p); 1 feature pipeline(s) (body) …`。
+- **纯宏 + 标量库的正对照仍然成功**：`features=["pin"] scalars=["k"]`，体积 **128**（= 8×8×2）。没有用"拒绝一切 import"换绿。
+
+**F4 已关闭。** `cargo test -p aether-lang --test wp203_measurements` 已提交、可复跑、exit 0，输出与 `measurements.log` 逐行同数（含 `F1 envelope` 一行）；`acceptance.log` 刷新为 **13 passed / 0 failed**。
+
+**复核后的机器门（`baf7411`，探针已删）**
+
+```
+cargo fmt --all -- --check                                   exit 0
+cargo clippy -j 2 -p aether-lang --all-targets -- -D warnings exit 0
+cargo test -j 1 -p aether-lang                               116 passed / 0 failed
+cargo test -j 1 -p aether-lang --no-default-features         116 passed / 0 failed
+cargo test -j 1 -p aether-app --test golden_cad_benchmarks    11 passed / 0 failed
+```
+
+**结论更新**：原 §12 的四条签发条件**全部满足**。审查意见由「有条件可信」更新为「**可信**（限本 WP 判据范围；§5 的 5 项 not_covered 仍是已知边界，按 `OPEN-DSL-01` 等跟踪项管理）」。
+
+**残余观察（不阻塞，供下一波参考）**
+1. 求值闸对"原模型本就不求值"的模块自动放行——这是刻意的免罪设计，但也意味着**已损坏模型上的编辑不再被校验**。建议将来在返回结构里带一个显式标记（如 `validated: false`），把"放行"和"验证通过"区分开，而不是都表现为 `Ok`。
+2. `import` 现在把 `@param` 也计入"不可携带"（读 `parser::unsupported_import_declarations` 的 `params` 分支可知），比 F3 要求更严；语义自洽（宏引用导入文件的参数本就求不出值），但属**行为收紧**，建议在 REPORT §4.2 的行为变更清单里补一行。
+3. `format_literal_inside` 的候选阶梯以"最短往返形式 `{value}`"兜底；极少数取值会写成长字面量（如 `3.9370078740157483in`），正确性不受影响，仅是美观问题。
