@@ -1,0 +1,22 @@
+   Compiling aether-fea v0.1.0 (G:\newcad\.worktrees\wp-24-1\crates\aether-fea)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.82s
+     Running tests\wp24_1_face_binding_edit.rs (G:/newcad/target/wt/wp-24-1\debug\deps\wp24_1_face_binding_edit-17588b3985ce8b6f.exe)
+
+running 1 test
+test stored_end_face_binding_survives_a_length_parameter_edit ... FAILED
+
+failures:
+
+---- stored_end_face_binding_survives_a_length_parameter_edit stdout ----
+
+thread 'stored_end_face_binding_survives_a_length_parameter_edit' (40520) panicked at crates\aether-fea\tests\wp24_1_face_binding_edit.rs:82:10:
+the stored end-face binding must survive the parameter edit: InvalidInput("surface traction on the +X plane at 100 mm matched no boundary face of the mesh; a load that applies nothing is refused instead of silently producing a zero-stress result")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    stored_end_face_binding_survives_a_length_parameter_edit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-fea --test wp24_1_face_binding_edit`

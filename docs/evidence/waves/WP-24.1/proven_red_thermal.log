@@ -1,0 +1,40 @@
+   Compiling aether-fea v0.1.0 (G:\newcad\.worktrees\wp-24-1\crates\aether-fea)
+error[E0432]: unresolved imports `aether_fea::fem::solve_linear_static_faces`, `aether_fea::fem::solve_steady_conduction`, `aether_fea::fem::solve_thermoelastic_static`, `aether_fea::fem::solve_transient_conduction`, `aether_fea::fem::FaceBoundaryConditions`, `aether_fea::fem::FaceTopology`, `aether_fea::fem::InitialTemperature`, `aether_fea::fem::PersistentFace`, `aether_fea::fem::ThermalBoundaryConditions`, `aether_fea::fem::ThermalMaterial`, `aether_fea::fem::ThermoelasticMaterial`, `aether_fea::fem::TransientSettings`, `aether_fea::fem::VolumetricHeatSource`
+  --> crates\aether-fea\tests\wp24_1_thermal.rs:18:5
+   |
+18 |     solve_linear_static_faces, solve_steady_conduction, solve_thermoelastic_static, solve_transient_conduction,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^ no `solve_transient_conduction` in `fem`
+   |     |                          |                        |
+   |     |                          |                        no `solve_thermoelastic_static` in `fem`
+   |     |                          no `solve_steady_conduction` in `fem`
+   |     no `solve_linear_static_faces` in `fem`
+19 |     FaceBoundaryConditions, FaceTopology, InitialTemperature, PersistentFace, ThermalBoundaryConditions,
+   |     ^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^ no `ThermalBoundaryConditions` in `fem`
+   |     |                       |             |                   |
+   |     |                       |             |                   no `PersistentFace` in `fem`
+   |     |                       |             no `InitialTemperature` in `fem`
+   |     |                       no `FaceTopology` in `fem`
+   |     no `FaceBoundaryConditions` in `fem`
+20 |     ThermalMaterial, ThermoelasticMaterial, TransientSettings, VolumetricHeatSource,
+   |     ^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^
+   |     |
+   |     no `ThermalMaterial` in `fem`
+   |
+help: a similar name exists in the module
+   |
+18 -     solve_linear_static_faces, solve_steady_conduction, solve_thermoelastic_static, solve_transient_conduction,
+18 +     solve_linear_static, solve_steady_conduction, solve_thermoelastic_static, solve_transient_conduction,
+   |
+help: a similar name exists in the module
+   |
+19 -     FaceBoundaryConditions, FaceTopology, InitialTemperature, PersistentFace, ThermalBoundaryConditions,
+19 +     BoundaryConditions, FaceTopology, InitialTemperature, PersistentFace, ThermalBoundaryConditions,
+   |
+help: a similar name exists in the module
+   |
+19 -     FaceBoundaryConditions, FaceTopology, InitialTemperature, PersistentFace, ThermalBoundaryConditions,
+19 +     FaceBoundaryConditions, FaceTopology, InitialTemperature, PersistentFace, BoundaryConditions,
+   |
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `aether-fea` (test "wp24_1_thermal") due to 1 previous error

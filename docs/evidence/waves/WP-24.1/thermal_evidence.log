@@ -1,0 +1,29 @@
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16m 34s
+     Running tests\wp24_1_thermal.rs (G:/newcad/target/wt/wp-24-1\debug\deps\wp24_1_thermal-6f27d1523c436f96.exe)
+
+running 7 tests
+test large_time_steps_remain_stable_and_monotone ... large-dt stability: temperature range [300.000000, 400.000000] K over 200 s
+ok
+test steady_conduction_matches_the_linear_closed_form_on_two_meshes ... steady-linear: refine=0 layers=4 nodes=28 worst |T-FE - T-analytic| = 1.927e-11 K (rel 1.927e-13, 1x1 scalar nonzeros 246)
+steady-linear: refine=1 layers=8 nodes=145 worst |T-FE - T-analytic| = 4.898e-9 K (rel 4.898e-11, 1x1 scalar nonzeros 1601)
+ok
+test steady_conduction_with_a_cosine_source_converges_to_the_closed_form ... steady-cosine: layers=8 nodes=52 worst |dT| = 6.522339e0 K, scale 83.937217 K, rel 7.770497e-2
+steady-cosine: layers=16 nodes=100 worst |dT| = 1.067638e0 K, scale 85.316673 K, rel 1.251383e-2
+steady-cosine: layers=32 nodes=196 worst |dT| = 1.708693e-1 K, scale 85.316673 K, rel 2.002766e-3
+steady-cosine convergence: rel errors [0.07770496627418043, 0.012513827813158704, 0.002002765507914819], ratios 6.21 and 6.25
+ok
+test thermal_mistakes_are_explicit_errors ... ok
+test thermoelastic_axial_restraint_matches_minus_e_alpha_delta_t ... axial restraint: sigma_xx = -251.999999998 MPa vs -252.000000000 MPa (rel 2.631e-11); max |lateral stress| rel 2.854e-11; u_y at y=10 mm = 0.015600000 mm vs 0.015600000 mm (rel 1.584e-11)
+ok
+test thermoelastic_free_expansion_matches_the_closed_form ... free expansion: worst displacement rel error 2.980e-12; max |stress| 1.036e-8 MPa (E*alpha*dT = 252.000 MPa); tip u_x = 0.120000000 mm vs 0.120000000 mm
+ok
+test transient_slab_matches_the_series_solution_and_converges ... transient: layers=16 dt=0.25 steps=200 nodes=100 iterations=3600 worst |dT| = 2.898918e-1 K (rel 2.898918e-3)
+transient: layers=32 dt=1 steps=50 nodes=196 iterations=1900 worst |dT| = 2.220265e-1 K (rel 2.220265e-3)
+transient: layers=32 dt=0.5 steps=100 nodes=196 iterations=3100 worst |dT| = 9.490822e-2 K (rel 9.490822e-4)
+transient: layers=32 dt=0.25 steps=200 nodes=196 iterations=5000 worst |dT| = 3.605738e-2 K (rel 3.605738e-4)
+transient convergence: spatial 16->32 layers ratio 8.04, time-doubling ratio 2.34 (first order: ~2)
+ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
