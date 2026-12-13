@@ -6,10 +6,11 @@
   "expectation": {
     "removed_fraction_center": 0.03046,
     "tolerance": 0.005,
-    "note": "this constant pins the INCOMPLETE body (8 of 9 bevels). The complete body removes 0.03624380, which falls outside the band. The constant must move when OPEN-BEVEL-01 closes; the band must not widen."
+    "note": "passes on BOTH backends but pins two different solids: it equals the incomplete analytic body (0.03046236) and merely tolerates the complete OCCT body (0.02840836, 41% of the way to the band edge). Not a cross-backend invariant - see open_defect.cross_backend."
   },
   "red": {
-    "how": "the real case, run 12 times against the untouched base, no code change",
+    "how": "the real case, run 12 times against the untouched base on the analytic build, no code change",
+    "build": "analytic (--no-default-features)",
     "runs": 12,
     "pass": 6,
     "fail": 6,
@@ -40,7 +41,7 @@
       "a 3-line sketch therefore emits the same triangle rotated by 0, 1 or 2 corners",
       "the rotation renumbers every downstream vertex (ordered_vertex_hash changes, vertex_hash/face_hash do not)",
       "edge ids, the classify_bevel_edges order and the BSP intermediates all follow that numbering",
-      "with one numbering the ninth bevel survives the watertight gate (branch B), with another it does not (branch A)"
+      "with one numbering the ninth analytic bevel survives the watertight gate (branch B), with another it does not (branch A)"
     ],
     "measured_base_solid_orders": [
       {"ordered_vertex_hash": "c45ae79449deb2c1", "start": "20.000/30.000/0.000", "bevel_order": [4, 7, 1, 2, 8, 9, 3, 5, 6], "removed_fraction": 0.03046236},
@@ -55,55 +56,74 @@
   "fix": {
     "files": ["crates/aether-lang/src/sketch.rs"],
     "public_api_changed": false,
+    "backend_independent": true,
     "change": [
       "added fn sorted_ids(table: &HashMap<String, usize>) -> Vec<usize> (ascending solver id == declaration order)",
       "extract_profile iterates sorted_ids(&names.circles), sorted_ids(&names.arcs), sorted_ids(&names.lines)"
     ],
     "rejected_shortcuts": ["retry until green", "fixed hash seed", "loosened is_watertight", "skip the offending bevel"],
-    "does_not_fix": "the ninth bevel is still rejected; the result is now reproducibly incomplete (branch A) instead of randomly complete or incomplete. See OPEN-BEVEL-01."
+    "does_not_fix": "the analytic ninth bevel is still rejected; that backend now reproducibly produces the incomplete body instead of randomly complete or incomplete. OCCT was never on the incomplete branch. See open_defect."
   },
   "green": {
-    "in_process_repeat_after_fix": {"iterations": 16, "distinct_frac": ["0.03046236"], "counts": {"0.03046236": 16}},
+    "in_process_repeat_after_fix": {"iterations": 16, "distinct_frac": ["0.03046236"], "counts": {"0.03046236": 16}, "build": "analytic"},
     "two_processes": {
+      "build": "analytic",
       "procA": "before=12000.000000 after=11634.451736 frac=0.03046236",
       "procB": "before=12000.000000 after=11634.451736 frac=0.03046236"
     },
-    "real_case_twelve_runs": {"runs": 12, "pass": 12, "fail": 0},
+    "real_case_twelve_runs": {"build": "analytic", "runs": 12, "pass": 12, "fail": 0},
+    "occt_determinism": {"command": "cargo test -j 1 -p aether-mcp --features occt --test wp_s9_determinism -- --nocapture", "line": "determinism probe: before=12000.000000 after=11659.099729 frac=0.02840836", "result": "1 passed"},
     "claims": {
-      "determinism": "PROVED - same input, same output in one process, across processes, across repeated runs",
-      "correctness": "NOT CLAIMED - the delivered body still drops one selected bevel"
+      "determinism": "PROVED on both backends - same input, same output in one process, across processes, across repeated runs",
+      "correctness": "NOT CLAIMED for the analytic backend - it still drops one selected bevel. OCCT applies all nine."
     },
     "evidence": ["raw/probe_fix16.log", "raw/two_process_frac.log", "raw/green_fixed_runs.log"]
   },
   "open_defect": {
     "id": "OPEN-BEVEL-01",
-    "summary": "edges(convex) selects 9 convex edges and R2 is requested on all of them; the delivered body carries 8 R2 blends on 13 faces because one cut is rejected by the watertight gate",
-    "delivered_vs_complete": {
-      "delivered": {"r2_blends": 8, "faces": 13, "blend_area_mm2": 746.62, "mesh_vertices": 1302, "removed_fraction": 0.03046236},
-      "complete": {"r2_blends": 9, "faces": 14, "blend_area_mm2": 802.93, "mesh_vertices": [1662, 1692], "removed_fraction": 0.03624380}
+    "backend": "analytic only",
+    "summary": "edges(convex) selects 9 convex edges and R2 is requested on all of them; on the analytic backend the delivered body carries 8 R2 blends on 13 faces because one cut is rejected by the watertight gate. The OCCT product path applies all nine.",
+    "by_build": {
+      "analytic": {"r2_blends": 8, "faces": 13, "blend_area_mm2": 746.624, "mesh_vertices": 1302, "volume_after_mm3": 11634.451736, "removed_fraction": 0.03046236},
+      "occt": {"r2_blends": 9, "faces": 20, "blend_area_mm2": 773.855, "mesh_vertices": 1686, "volume_after_mm3": 11659.099729, "removed_fraction": 0.02840836}
     },
-    "measured_by": "crates/aether-mcp/tests/wp_s9_open_bevel_01.rs (prints faces=13 r2_blends=8 of 9 selected, blend_area=746.624 mm^2, mesh_verts=1302)",
+    "analytic_complete_reference": {"r2_blends": 9, "faces": 14, "blend_area_mm2": 802.93, "mesh_vertices": [1662, 1692], "volume_after_mm3": 11565.074348, "removed_fraction": 0.03624380},
+    "measured_by": "crates/aether-mcp/tests/wp_s9_open_bevel_01.rs, run on both builds",
     "rejection_evidence": {
       "file": "raw/fp/run1.log",
       "trace": "nine booleans issued, one rejected: tri_boundary=3, 13 faces, 223 verts, signed_vol=11634.45, wt=false",
       "mirror_twin": "the next attempt shares the same base and its cutter differs by 2.3e-13 mm^3 (13th significant digit); it is watertight and accepted",
-      "file_level_verification": "raw/fp/r2.fp independently records f=14 on branch B"
+      "file_level_verification": "raw/fp/r2.fp independently records f=14 on the complete branch"
     },
-    "judgement": "the gate is honest - the rejected mesh really had 3 boundary triangle edges. The defect is a level down: the BSP/ear-clip triangulation of a mirror-symmetric cut closes cleanly on one side and leaves a three-edge hole on the other. A genuinely infeasible fillet would fail on both sides. The verdict is correct about a mesh that should not have had a hole.",
-    "second_gap": "the audit still reports the step as verified (radius_identity=pass, measured_radius_mm=2.0) although one requested blend is missing; nothing compares the produced blend count against the selection",
-    "tripwire": "crates/aether-mcp/tests/wp_s9_open_bevel_01.rs::ninth_bevel_is_still_dropped_and_that_is_tracked must FAIL on the day the ninth blend is applied",
+    "judgement": "the gate is honest - the rejected mesh really had 3 boundary triangle edges. The defect is a level down: the analytic BSP/ear-clip triangulation of a mirror-symmetric cut closes cleanly on one side and leaves a three-edge hole on the other. A genuinely infeasible fillet would fail on both sides. The verdict is correct about a mesh that should not have had a hole. OCCT does not route this operation through that boolean.",
+    "cross_backend": {
+      "question": "does wp_s9_honesty's 0.03046 hold on both builds?",
+      "answer": "it passes on both, but it is not an invariant",
+      "analytic": {"removed_fraction": 0.03046236, "distance_from_center": 0.0000024, "result": "9 passed"},
+      "occt": {"removed_fraction": 0.02840836, "distance_from_center": 0.00205, "result": "9 passed"},
+      "reading": "one constant, two different solids; OCCT sits 41% of the way to the band edge. The tripwire therefore asserts a per-backend removed_fraction with a 5e-4 band rather than reusing this constant."
+    },
+    "second_gap": "the audit reports the step as verified (radius_identity=pass, measured_radius_mm=2.0) on BOTH builds while on analytic one requested blend is missing; nothing compares the produced blend count against the selection",
+    "tripwire": {
+      "file": "crates/aether-mcp/tests/wp_s9_open_bevel_01.rs",
+      "test": "ninth_bevel_is_still_dropped_and_that_is_tracked",
+      "occt_branch": "asserts 9/9 blends, 20 faces, 773.855 mm^2, 1686 verts, 0.02840836 +- 5e-4, and that the feature selector refuses (contract D7.1) instead of inventing a face set",
+      "analytic_branch": "asserts 8/9 blends (defect OPEN), 13 faces, 746.626 mm^2, 1302 verts, 0.03046236 +- 5e-4, and that the selector agrees with the snapshot",
+      "must_fail_when": "the analytic branch must go red the day the analytic boolean stops losing the ninth bevel"
+    },
     "closing_checklist": [
-      "re-pin the tripwire to the complete body (14 faces, 9 blends, ~802.93 mm^2, 0.03624)",
-      "change wp_s9_honesty.rs:242 from 0.03046 to ~0.03624 - a constant change, never a wider interval",
+      "re-pin the analytic branch to the complete body (14 faces, 9 blends, ~802.93 mm^2, 0.03624380)",
+      "change wp_s9_honesty.rs:242 from 0.03046 to the complete value - a constant change, never a wider interval",
       "close OPEN-BEVEL-01 in the report that lands the fix"
     ],
     "not_covered": "the kernel's per-edge accept/reject decisions are not exposed on the MCP surface, so the tripwire asserts the resulting counts/areas/volume and the audit record only; the per-cut trace lives in raw/fp/run1.log"
   },
   "suites": {
-    "1_wp_s9_honesty": {"command": "cargo test -j 1 -p aether-mcp --no-default-features --test wp_s9_honesty", "binaries": 1, "passed": 9, "failed": 0},
-    "2_mcp_crate": {"command": "cargo test -j 1 -p aether-mcp --no-default-features", "binaries": 11, "passed": 79, "failed": 0},
+    "1_wp_s9_honesty_analytic": {"command": "cargo test -j 1 -p aether-mcp --no-default-features --test wp_s9_honesty", "binaries": 1, "passed": 9, "failed": 0},
+    "2_mcp_crate_analytic": {"command": "cargo test -j 1 -p aether-mcp --no-default-features", "binaries": 11, "passed": 79, "failed": 0},
     "3_workspace_nodefault": {"command": "cargo test -j 1 --workspace --no-default-features", "binaries": 163, "passed": 842, "failed": 0},
     "4_workspace_default": {"command": "cargo test -j 1 --workspace", "binaries": 163, "passed": 1066, "failed": 0},
+    "5_mcp_crate_occt": {"command": "cargo test -j 1 -p aether-mcp --features occt", "binaries": 12, "passed": 85, "failed": 0, "note": "run after the tripwire was added; suites 3 and 4 predate it"},
     "verbatim_lines": "raw/all_test_result_lines.log"
   },
   "regression_tests_added": [
@@ -114,6 +134,6 @@
     "introduced_by": {"commit": "20e84ca", "subject": "fix(wp-20.2): sketch language honesty, full AST spans and pure-Rust solve_sketch_json", "wave": "Wave 2 (WP-20.2)"},
     "failing_test_added_by": {"commit": "4aad691", "subject": "fix(mcp): geometric fillet request verification replaces bbox-only audit error (WP-S9 P1 review)"},
     "wave_3_commits_adding_map_instances": ["22fcb5b feat(wp-20.3): lossless rewriter v2 and .aether DSL v2", "656898f fix(WP-18.3b): cavity flag from shell ownership; STEP import no longer refuses valid bodies"],
-    "conclusion": "the determinism defect existed from Wave 2 on; Wave 3 only moved the condition under which it shows - at the stock base the case is a coin flip (6 pass / 6 fail), which no Wave-3 change can be blamed for. OPEN-BEVEL-01 is older than both: it is a property of the boolean, not of the sketch table."
+    "conclusion": "the determinism defect existed from Wave 2 on; Wave 3 only moved the condition under which it shows - at the stock base the case is a coin flip (6 pass / 6 fail), which no Wave-3 change can be blamed for. OPEN-BEVEL-01 is older than both and is not a regression at any wave: it is a property of the analytic boolean."
   }
 }
