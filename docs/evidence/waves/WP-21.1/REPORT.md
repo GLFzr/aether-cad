@@ -173,16 +173,140 @@
 
 ## 5. 未解决 / 风险 / 需要 Lead 决策的点（`not_covered` = 5）
 
-| # | 项 | 性质 | 现状 / 证据 | 建议路由 |
+| # | 项 | 性质 | 现状 / 证据 | 路由 |
 |---|---|---|---|---|
-| 1 | **画法选项未接入 `DrawingSpec` / CLI / MCP**：阶梯剖、局部放大、半剖、装配交替剖面线、中心线与螺纹线目前是**内核公开 API + 独立 DXF 导出**，没有出现在 `export drawing_dxf/svg` 的默认产物里 | 写域限制（不是能力缺口） | 原因是 `crates/aether-app/src/{server.rs,fsec_battery.rs}` 与 `crates/aether-mcp/src/tools.rs` 持有**完整** `DrawingSpec { … }` 字面量，给 `DrawingSpec` 加字段会直接打断它们；本 WP 的写域只有 `hlr_drafting.rs` + 内核 tests | **需要 Lead 授权一次**：给 `DrawingSpec` 加 `projection/stepped/detail/annotations` 字段（或改用 `DrawingLayoutOptions`），改动量 ≈ 3 个文件各 1 处字面量 + `docs/CLI.md`/`cli_parity.json` 各 1 行；否则由 **WP-21.3**（Drawing UI + `export drawing_pdf`）接管 |
+| 1 | **画法选项未接入 `DrawingSpec` / CLI / MCP**：阶梯剖、局部放大、半剖、装配交替剖面线、中心线与螺纹线目前是**内核公开 API + 独立 DXF 导出**，没有出现在 `export drawing_dxf/svg` 的默认产物里 | 写域限制（不是能力缺口） | `aether-app` 的两个出图路由（`/api/export/drawing_dxf`、`/api/export/drawing_svg`）与 `aether-mcp` 的 drawing 工具都只调 `export_drawing_dxf`（默认 options），其 `ComposedDrawing` 只画 视图/尺寸/标题栏/**单平面**剖视。实测：对 `stepped_section_view`、`detail_view`、`assembly_section_hatch`、`center_marks`、`simplified_thread`、`half_section_view` 逐个 `grep` `crates/aether-app` + `crates/aether-mcp` → **0 处命中**（唯一的 `*_with_options` 命中是无关的 `import_dxf_profile_with_options`） | **WP-21.3**（Lead 2026-12-13 裁决：不授权本 WP 改 `DrawingSpec`）。交接说明见 **§5.1** |
 | 2 | **SVG 无法精确表达有理/高阶样条** | 格式限制（已在文件里披露） | 非有理且度数 ≤ 3 → 精确 `C`/`Q` 链；其余写 64 点轨迹并带 `data-aether-exact="trace"` + 注释说明；同一条边在 DXF 里是精确 `SPLINE` | 无（记录在案）；若将来要 SVG 精确，需要做有理圆锥曲线的 `A` 命令特化 |
 | 3 | **局部放大对"样条穿过放大圆"显式拒绝** | 未实现（诚实拒绝） | 精确子曲线需要节点重参数化；已在 `detail_view` 里点名 `B-spline … knot reparameterisation` | 下一轮若需要，单开小包（Boehm 反插入） |
 | 4 | **阶梯剖各段不跨条带合并环** | 设计取舍 | 每段独立切、独立裁、独立打剖面线；相邻条带边界处两段各画自己的边（与制图习惯一致，但**不是**布尔并集） | 记录在案；若需严格并集，路由 WP-18.3 的精确布尔 |
 | 5 | **`HlrCurve2D` 新增变体的下游穷尽匹配** | 兼容性提示 | 全仓 `cargo check --workspace --all-targets` 通过 ⇒ 目前没有穷尽的 `match` 被打断；将来外部 crate 若穷尽匹配需补 `Spline` 分支 | 无（记录在案） |
 
-**需要 Lead 决策**：只有 §5 #1 一条（是否授权给 `DrawingSpec` 加字段，把五种新画法接进默认产物与 CLI）。
-其余四条都是已披露的格式/实现限制，不需要决策。
+**需要 Lead 决策：无。** 唯一一条（§5 #1）已裁决——**不授权**给 `DrawingSpec` 加字段，交 **WP-21.3** 接产品通道；
+本 WP 维持"**内核 API 可用 / 产品未接线**"状态。理由（Lead 原话要点）：① 产品通道（`routes/drawing.rs`、
+`cli/delivery.rs`、`cli/ui/drawing.rs`、`export drawing_pdf`）本来就归 WP-21.3；② `aether-app`/`aether-mcp` 的
+`DrawingSpec{…}` 是共享面，本波另有两路代理在跑，现在动它只制造合并面；③ "库级可用 / 产品未接线"是
+`CAPABILITY_SCOPE` 已认可的状态区分，如实标注即不构成谎言。
+
+### 5.1 §5 #1 交接说明（WP-21.3 可直接照此接手）
+
+#### A. 五个画法的公开 API（均为 `aether_kernel::hlr_drafting` 的 `pub` 项，签名照抄）
+
+| 画法 | 几何 API | 或独立 DXF 交付物 |
+|---|---|---|
+| **阶梯剖** | `AnalyticalHlrEngine::stepped_section_view(solid: &BRepSolid, spec: &SteppedSectionSpec) -> Result<SteppedSection2D, String>` | `export_stepped_section_dxf(solid: &BRepSolid, spec: &SteppedSectionSpec, spacing_mm: f64) -> Result<String, String>` |
+| **局部放大** | `AnalyticalHlrEngine::detail_view(projection: &HlrViewProjection, spec: &DetailViewSpec) -> Result<DetailView2D, String>` | `export_detail_view_dxf(projection: &HlrViewProjection, spec: &DetailViewSpec) -> Result<String, String>` |
+| **半剖** | `AnalyticalHlrEngine::half_section_view(solid: &BRepSolid, plane: SectionPlane, side: HalfSectionSide) -> SectionView2D`（无 `Result`：没有拒绝分支） | 无（只有几何；由 WP-21.3 组进页面） |
+| **装配交替剖面线** | `assembly_section_hatch(parts: &[AssemblySectionPart<'_>], plane: SectionPlane, spacing_mm: f64, base_angle_rad: f64) -> Result<Vec<AssemblyHatchRegion>, String>`；辅助 `assembly_hatch_angle(index: usize, base_angle_rad: f64) -> f64` | `export_assembly_section_dxf(parts: &[AssemblySectionPart<'_>], plane: SectionPlane, spacing_mm: f64) -> Result<String, String>` |
+| **中心线 + 简化螺纹线** | `center_marks(curves: &[HlrCurve2D], overshoot: f64) -> Vec<(Point2<f64>, Point2<f64>)>`；`simplified_thread_lines(spec: &SimplifiedThreadSpec, basis: &ViewBasis) -> Result<Vec<(Point2<f64>, Point2<f64>)>, String>`；`simplified_thread_end_view(spec: &SimplifiedThreadSpec, basis: &ViewBasis) -> Result<HlrCurve2D, String>` | `export_annotation_dxf(projection: &HlrViewProjection, threads: &[SimplifiedThreadSpec]) -> Result<String, String>` |
+
+参数结构与常量（照抄，可直接构造）：
+
+```rust
+pub enum SteppedDirection { U, V }
+pub struct SteppedSectionStep { pub from_mm: f64, pub to_mm: f64, pub offset_mm: f64 }
+pub struct SteppedSectionSpec { pub axis: usize, pub along: SteppedDirection, pub steps: Vec<SteppedSectionStep> }
+pub struct SteppedSectionRegion { pub offset_mm: f64, pub from_mm: f64, pub to_mm: f64,
+                                 pub loops: Vec<Vec<Point2<f64>>>, pub open_segments: Vec<(Point2<f64>, Point2<f64>)> }
+pub struct SteppedSection2D { pub axis: usize, pub along: SteppedDirection, pub basis: ViewBasis,
+                              pub regions: Vec<SteppedSectionRegion>, pub cut_polyline: Vec<Point2<f64>>,
+                              pub bbox_min: Point2<f64>, pub bbox_max: Point2<f64> }
+
+pub struct DetailViewSpec { pub parent: OrthoProjectionView, pub center: Point2<f64>,
+                            pub radius_mm: f64, pub scale: f64, pub label: String }
+pub struct DetailView2D { pub label: String, pub parent: OrthoProjectionView, pub center_parent: Point2<f64>,
+                          pub radius_parent_mm: f64, pub scale: f64, pub segments: Vec<HlrSegment2D>,
+                          pub curves: Vec<HlrCurve2D>, pub boundary_radius_mm: f64,
+                          pub bbox_min: Point2<f64>, pub bbox_max: Point2<f64> }
+impl DetailView2D { pub fn to_sheet(&self, origin: Point2<f64>, p: Point2<f64>) -> Point2<f64> }
+
+pub enum HalfSectionSide { PositiveU, NegativeU }
+
+pub struct AssemblySectionPart<'a> { pub name: &'a str, pub solid: &'a BRepSolid }   // ::new(name, solid)
+pub struct AssemblyHatchRegion { pub part: String, pub angle_rad: f64, pub loops: Vec<Vec<Point2<f64>>>,
+                                 pub hatch: Vec<(Point2<f64>, Point2<f64>)>, pub area_mm2: f64 }
+pub const ADJACENT_HATCH_ANGLE_STEP_RAD: f64 = std::f64::consts::FRAC_PI_4;
+
+pub struct SimplifiedThreadSpec { pub origin: [f64; 3], pub axis: [f64; 3], pub major_radius_mm: f64,
+                                  pub length_mm: f64, pub external: bool }
+impl SimplifiedThreadSpec { pub fn new(origin: [f64; 3], axis: [f64; 3], major_radius_mm: f64,
+                                       length_mm: f64, external: bool) -> Result<Self, String> }
+pub const SIMPLIFIED_THREAD_MINOR_DIAMETER_RATIO: f64 = 0.85;
+```
+
+投影角**已经接线**（可直接用，不需要等 `DrawingSpec` 改造）：
+
+```rust
+pub enum ProjectionAngle { FirstAngle, ThirdAngle }        // Default = ThirdAngle
+pub struct DrawingLayoutOptions { pub projection: ProjectionAngle, pub include_iso: Option<bool> }  // Default = 三角 + 跟随 spec
+impl AnalyticalHlrEngine {
+    pub fn export_drawing_dxf_with_options(solid: &BRepSolid, seeds: &[DimensionSeed],
+                                           spec: &DrawingSpec, options: &DrawingLayoutOptions) -> DrawingExport;
+    pub fn export_drawing_svg_with_options(/* 同上 */) -> DrawingExport;
+    pub fn three_view_layout_in_projection(solid: &BRepSolid, angle: ProjectionAngle, include_iso: bool) -> ThreeViewLayout;
+    pub fn layout_views_in_projection(views: Vec<HlrViewProjection>, section_size_mm: Option<(f64, f64)>,
+                                      angle: ProjectionAngle) -> ThreeViewLayout;
+}
+```
+
+#### B. 它们当前**唯一**的调用路径
+
+1. **产品通道（不经过任何新画法）**：`aether-app` 的 `POST /api/export/drawing_dxf|svg` → `server.rs::active_drawing_solid`
+   → `AnalyticalHlrEngine::export_drawing_dxf`（= `…_with_options(&DrawingLayoutOptions::default())`）→
+   `ComposedDrawing::compose` → 视图 / 尺寸 / 标题栏 / **单平面**剖视。`DrawingLayoutOptions.projection` 在这条路上
+   **已经生效**，但 CLI/HTTP 目前没有参数能把它传进来（`DrawingSpec` 里也没有字段）。
+2. **五个新画法**：只有两条路——① 上面 A 表右侧的四个**独立 DXF 入口**（各自返回整份 DXF 文本，自带 preamble、
+   图层、标签，不含视图/尺寸/标题栏）；② 直接调 A 表左侧的**几何函数**，拿结构体自己排版。
+   `crates/aether-app` / `crates/aether-mcp` 里对这五者的调用点数为 **0**（见 §5 #1 的 grep）。
+3. 因此"库级可用 / 产品未接线"是**可核验的事实**，不是措辞：内核有几何 + 交付物，产品按钮还没有。
+
+#### C. `DrawingSpec` 需要新增的字段（名字 / 类型 / 默认值建议）
+
+```rust
+pub struct DrawingSpec {
+    // 既有 10 个字段一个都不动
+    pub projection: ProjectionAngle,                  // default: ThirdAngle（= 既有行为）
+    pub stepped_section: Option<SteppedSectionSpec>,  // default: None（= 既有单平面剖视）
+    pub detail_views: Vec<DetailViewSpec>,            // default: Vec::new()
+    pub assembly_parts: Vec<String>,                  // default: Vec::new()（空 = 单件，不交替剖面线）
+    pub threads: Vec<SimplifiedThreadSpec>,           // default: Vec::new()（空 = 不画螺纹线）
+    pub center_marks: Option<f64>,                    // default: None（None = 不画；Some(0.08) = 超程 8 %）
+}
+```
+
+**必须同步改的完整字面量（3 处）**，其余都是 `..Default::default()`、加字段不受影响：
+
+| 位置 | 说明 |
+|---|---|
+| `crates/aether-app/src/server.rs:1041`（`resolve_drawing_request`） | 10 个字段全写，末尾补 `..DrawingSpec::default()` 或逐项补默认值 |
+| `crates/aether-app/src/fsec_battery.rs:4686` | 同上 |
+| `crates/aether-kernel/tests/wp_d4_drawing.rs:141`（`drawing_spec()`） | 同上（内核 tests 写域） |
+
+**不受影响**（已用 `..Default::default()`）：`crates/aether-mcp/src/tools.rs:4436`、
+`crates/aether-kernel/tests/wp_i2_tolerance_pmi.rs:154`、`crates/aether-kernel/src/hlr_drafting.rs` 的内联用例、
+以及本 WP 的 `wp_21_1_drawing.rs` / `wp_21_1_views.rs`。若不想动 `DrawingSpec`，等价做法是把
+`stepped/detail/annotations` 也塞进 `DrawingLayoutOptions`（它已经是 `Copy` 的、只增不改），代价是 CLI 多一个参数结构。
+
+文档面同步：`docs/CLI.md` 的 `export` 行 + `docs/cli_parity.json` 各 1–2 行（`usage_strings_match_the_binary_verbatim_once_each`
+要求帮助文本与文档逐字一致）。
+
+#### D. 接进 CLI 后应产出的机器可判断言（建议直接抄成用例）
+
+1. **阶梯剖通道一致性（跨通道不漂移）**：`export drawing_dxf` 带
+   `stepped_section = Some(SteppedSectionSpec { axis: 2, along: SteppedDirection::U,
+   steps: [(0.0, 30.0, 15.0), (30.0, 60.0, 5.0)] })` 时，DXF 必须满足：
+   - `STEP 1 PLANE = 15.000` / `STEP 2 PLANE = 5.000` 两条标签各 1 条，`SECTION_HATCH` 分成两组；
+   - 两组剖面线**各自**落在 `0..30` 与 `30..60` 条带内（端点坐标判定）；
+   - 两组环的鞋带面积**各 900.000000 mm²**（1e-9）——与"单平面 Z=15 只有 900 / Z=5 有 1800"形成反证，
+     证明是两个不同平面而不是同一平面算两遍；
+   - 实体多重集与 `export_stepped_section_dxf(solid, &spec, 4.0)` 的**相同**（CLI 通道不得另写一套排版）。
+2. **局部放大 + 装配交替角度**：`detail_views = [DetailViewSpec { center: (11.5, 5.0), radius_mm: 2.0,
+   scale: 2.0, label: "DETAIL B" }]` 时，DXF 必须有 `40 = 4.000000` 的边界 `CIRCLE` 与 `SCALE 2.00:1` 文本，
+   且**所有**曲线/线段端点满足 `|p − 图心| ≤ 4.0 + 1e-9`（裁剪真的发生，不是 bbox 裁）；
+   `assembly_parts = ["A", "B"]` 时，从 `SECTION_HATCH` 线段端点 `atan2` 反算的角度集合恰为 `{45°, 90°}`（1e-9），
+   两件面积各 400.000000 mm²。
+3. **回归护栏（必须与上面两条同时成立）**：新字段全为默认值时，`export drawing_dxf` / `export drawing_svg`
+   的输出与合并进来的 `f5a5223` **逐字节相同**。`DrawingLayoutOptions::default()` 与 `spec.include_iso`
+   的关系保证这一点，接 CLI 时不要顺带改默认值。
 
 ---
 
