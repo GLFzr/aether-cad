@@ -27,6 +27,7 @@
 |---|---|---|---|---|---|---|---|
 | WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | 已删 | 已回收 | 已回收 | `merged 1279310`（114 passed / 20 二进制 + gear 5） | `可信 1ff136d` + `增量复核 b81aec6`（阻塞已核销） | ✅ **closed** |
 | WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | 已删 | 已回收 | 已回收 | `merged e00604f`（kernel 207 + app 218 + spec_eval 9；disc32 0.22 s） | `可信 f21bc3b` + `增量复核 0915f72` | ✅ **closed** |
+| WP-20.3 | 双向 AST 重写器 v2 + DSL v2 | `task/wp-20-3` | `.worktrees/wp-20-3` | `target/wt/wp-20-3` | `merged b561272`（lang 112/112 双构建；10 条 proven-red） | `running (review-20-3)` | `in_review` |
 | WP-18.2 | M17 七通道打通（Path A） | 已删 | 已回收 | 已回收 | `merged 3678fdf`（kernel 216 / app 218 / mcp 78；四通道 exit 0；契约 +266/−0） | `可信 bc8254a` + `核销 a1bca3f` + `门禁修复 81809b1` | ✅ **closed** |
 | WP-20.2 | `.aether` 草图语言 + AST Span + `solve_sketch_json` | 已删 | 已回收 | 已回收 | `merged 89586a9`（lang **92 passed**；环域 rel 1.7e-15；棱台 rel 1.2e-16） | `可信 15810c0` + `核销 834feaa` | ✅ **closed** |
 | WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1`（已删） | 已回收 | 已回收 | `merged bf3bc38` | `可信 f02f7fe` + `复审判可信 ae152cb` | ✅ **closed**（34 passed / panic 0） |
@@ -68,6 +69,8 @@
 | Wave 2 门禁 | **回归** | `TEST_ANALYTIC=101`：`wp_w10_cli_selection.rs:708`「有几何+合法面对→exit 0」在 `--no-default-features` 下失败（该测试假设了 OCCT 精确 B-Rep 能力） | 退回 `wp-18-2`：按构建能力拆两分支——occt 分支量出真值、analytic 分支**显式点名拒绝且不得给 `distance_mm`**；两段都要有断言；两条命令日志都要进 REPORT | `fixing` |
 | Wave 2 门禁 | 基线对照 | Gate-S fast：cases 141→**255**、pass 67→**192**、lie 60→**26**、S 类 30→**4**、unknown 12→16（`GATE_S_EXIT=1`，因 lie>0） | **判定：非回归，是仪器全面改善**。`ALL_GATES=0` 由"Gate-S 非零退出"与上述回归共同造成；Gate-S 归零本就是 **WP-18.5** 的判据（Wave 7），W2 只做读数与对照 | `recorded` |
 | Wave 2 门禁 | 路由 | Gate-S 26 条 lie 中 `WP-K5-M17-occt-owned-iges-refusal`、`WP-K5-M17-occt-owned-section-refusal` 两条的**期望值已因 WP-18.2 解禁而过时**（它们断言 M17 必拒） | 不得在 W2 改（`tools/gate_s/**` 是 WP-18.5 写域）：**路由 WP-18.5** 更新这两条用例 | `open (WP-18.5)` |
+| WP-20.3 交付 | 裁决 | `if/for` 只接受编译期常量，读 `@param` 显式拒绝（真参数化控制流需逐语句执行 + 改 `app`/`mcp` 的 features 读取面） | **维持拒绝**，判为诚实拒绝（解析期定分支会固化第一个参数值）。立 **`OPEN-DSL-01`**；要求 REPORT §5.1 写清拒绝原文、点名是哪个 `@param`、以及真做需要的改造 | `open (未排期)` |
+| WP-20.3 交付 | **发现** | 既有重写器三条**真实算术谎言**：`2.0in→25.4mm` 实得 `129032`（应 `5080`，差 25.4×）；`in` 参数编辑实得 `19999.96`；裸 `param` 的 `500mm` 被静默夹成 `170mm` | 已随 WP 修复；审查将回 `8cbc5bb` 复现基线以验证 | `in_review` |
 | WP-18.2 审查 | **P1 必修** | `aether-contracts/src/lib.rs:889` 公开契约文档仍写 "up to 1.2 %"，实测 8.74%，且未提 `OPEN-TESS-01` | 改成实测范围（12×R1 1.20 % / 12×R2 8.74 %）+ 缺陷性质 + "20 % 是临时失效护栏非精度承诺" | `follow-up running` |
 | WP-18.2 审查 | **P4 必修** | `min_distance` 对**斜交平面**仍报 `exact + 0 误差` 且无用例覆盖（静默错误形态） | 补斜交平面用例 + 独立解析对照；不精确就把 `exact` 标记改掉，算不了就显式拒绝 | `follow-up running` |
 | WP-18.2 发现 | **OPEN-TESS-01** | `exact_tessellator` 对被裁剪球面（三圆角交汇 corner blend）三角化失真：12×R1 **1.2005 %**、12×R2 **8.7408 %**（单边 R2 为 0） | 已立独立跟踪项：绊线用例断言缺陷存在（`>1e-3` / `>1e-2`）+ 两体积均公开 + 20 % 标临时护栏；**待单开工作包修 tessellator 后收回 `1e-6`** | `open`（待新 WP） |
