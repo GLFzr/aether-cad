@@ -65,6 +65,9 @@
 | WP-20.1 审查 | P2 | 零雅可比行被当秩亏 → 已满足的基准线约束被报 `OverConstrained` | FIX-3：区分"冗余但已满足"与"冲突" — **WP-20.2 判据前置** | ✅ `closed 1da9469`（红→绿 4 组复现） |
 | WP-20.1 审查 | P3 | `unpack_vars` 半径钳制晚于残差计算 | FIX-4：先钳制再算残差 | ✅ `closed 1da9469`（红→绿 4 组复现） |
 | WP-20.1 审查 | P3 | `proven_red.json` 数字/路径陈旧（24 vs 25、`math_full.log` vs `math_full4.log`） | FIX-5：按实测改正，不许为旧数字删测试 | ✅ `closed 1da9469`（红→绿 4 组复现） |
+| Wave 2 门禁 | **回归** | `TEST_ANALYTIC=101`：`wp_w10_cli_selection.rs:708`「有几何+合法面对→exit 0」在 `--no-default-features` 下失败（该测试假设了 OCCT 精确 B-Rep 能力） | 退回 `wp-18-2`：按构建能力拆两分支——occt 分支量出真值、analytic 分支**显式点名拒绝且不得给 `distance_mm`**；两段都要有断言；两条命令日志都要进 REPORT | `fixing` |
+| Wave 2 门禁 | 基线对照 | Gate-S fast：cases 141→**255**、pass 67→**192**、lie 60→**26**、S 类 30→**4**、unknown 12→16（`GATE_S_EXIT=1`，因 lie>0） | **判定：非回归，是仪器全面改善**。`ALL_GATES=0` 由"Gate-S 非零退出"与上述回归共同造成；Gate-S 归零本就是 **WP-18.5** 的判据（Wave 7），W2 只做读数与对照 | `recorded` |
+| Wave 2 门禁 | 路由 | Gate-S 26 条 lie 中 `WP-K5-M17-occt-owned-iges-refusal`、`WP-K5-M17-occt-owned-section-refusal` 两条的**期望值已因 WP-18.2 解禁而过时**（它们断言 M17 必拒） | 不得在 W2 改（`tools/gate_s/**` 是 WP-18.5 写域）：**路由 WP-18.5** 更新这两条用例 | `open (WP-18.5)` |
 | WP-18.2 审查 | **P1 必修** | `aether-contracts/src/lib.rs:889` 公开契约文档仍写 "up to 1.2 %"，实测 8.74%，且未提 `OPEN-TESS-01` | 改成实测范围（12×R1 1.20 % / 12×R2 8.74 %）+ 缺陷性质 + "20 % 是临时失效护栏非精度承诺" | `follow-up running` |
 | WP-18.2 审查 | **P4 必修** | `min_distance` 对**斜交平面**仍报 `exact + 0 误差` 且无用例覆盖（静默错误形态） | 补斜交平面用例 + 独立解析对照；不精确就把 `exact` 标记改掉，算不了就显式拒绝 | `follow-up running` |
 | WP-18.2 发现 | **OPEN-TESS-01** | `exact_tessellator` 对被裁剪球面（三圆角交汇 corner blend）三角化失真：12×R1 **1.2005 %**、12×R2 **8.7408 %**（单边 R2 为 0） | 已立独立跟踪项：绊线用例断言缺陷存在（`>1e-3` / `>1e-2`）+ 两体积均公开 + 20 % 标临时护栏；**待单开工作包修 tessellator 后收回 `1e-6`** | `open`（待新 WP） |
