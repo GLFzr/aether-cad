@@ -426,3 +426,181 @@ fn every_published_name_is_unique_and_never_an_ordinal() {
         );
     }
 }
+
+/// Cross-backend agreement of the measured cavity flag on the **same** drilled plate
+/// (`80 x 80 x 50`, through bore `r = 10`), reached through the public backend entry points only.
+///
+/// This test exists because WP-18.3's report originally *claimed* a divergence between the two
+/// backends from a code reading instead of a measurement; the review measured the analytic side and
+/// found the opposite. The two values are now measured side by side and pinned, so the claim in
+/// `docs/evidence/waves/WP-18.3/REPORT.md` §5-4 is machine-checked:
+///
+/// * analytic backend: `BooleanSubtract` keeps the stopped tool's faces and flags them
+///   `is_inner_cavity = true` (`brep.rs:2702`);
+/// * OCCT backend: the three-ray parity probe flags the bore wall `true` as well.
+#[cfg(feature = "occt")]
+#[test]
+fn two_backends_inner_cavity_agree_on_a_drilled_plate() {
+    use aether_kernel::tessellator::HybridGeometryKernel;
+    use aether_kernel_occt::OcctKernel;
+
+    const BORE_RADIUS: f64 = 10.0;
+    const PLATE: [f64; 3] = [80.0, 80.0, 50.0];
+
+    fn bore_wall(faces: &[FaceMetadataContract], label: &str) -> FaceMetadataContract {
+        only_face(faces, label, |face| {
+            face.surface_kind == SurfaceTypeTag::Cylinder
+                && face
+                    .cylinder_radius_mm
+                    .is_some_and(|radius| (radius - BORE_RADIUS).abs() < 1e-9)
+        })
+    }
+
+    let analytic = HybridGeometryKernel::new();
+    let base = analytic
+        .create_box(PLATE[0], PLATE[1], PLATE[2], "plate")
+        .expect("analytic box");
+    let tool = analytic
+        .create_cylinder(
+            BORE_RADIUS,
+            2.0 * PLATE[2],
+            [PLATE[0] * 0.5, PLATE[1] * 0.5, -0.5 * PLATE[2]],
+            [0.0, 0.0, 1.0],
+            "bore",
+        )
+        .expect("analytic bore tool");
+    let drilled = analytic
+        .boolean_op(base, tool, ConstructiveOpKind::BooleanSubtract, "drill")
+        .expect("analytic drill");
+    let analytic_wall = bore_wall(
+        &analytic.face_metadata(drilled).expect("analytic metadata"),
+        "analytic bore wall",
+    );
+
+    let _serial = occt_test_lock();
+    let occt = OcctKernel::new();
+    let base = occt
+        .create_box(PLATE[0], PLATE[1], PLATE[2], "plate")
+        .expect("OCCT box");
+    let tool = occt
+        .create_cylinder(
+            BORE_RADIUS,
+            2.0 * PLATE[2],
+            [PLATE[0] * 0.5, PLATE[1] * 0.5, -0.5 * PLATE[2]],
+            [0.0, 0.0, 1.0],
+            "bore",
+        )
+        .expect("OCCT bore tool");
+    let drilled = occt
+        .boolean_op(base, tool, ConstructiveOpKind::BooleanSubtract, "drill")
+        .expect("OCCT drill");
+    let occt_wall = bore_wall(&occt.face_metadata(drilled).expect("OCCT metadata"), "OCCT bore wall");
+
+    println!(
+        "WP-18.3 cavity cross-check: analytic face {} area {:.6} cavity {} | OCCT face {} area {:.6} cavity {}",
+        analytic_wall.face_id,
+        analytic_wall.area_mm2,
+        analytic_wall.is_inner_cavity,
+        occt_wall.face_id,
+        occt_wall.area_mm2,
+        occt_wall.is_inner_cavity
+    );
+    assert_eq!(
+        analytic_wall.is_inner_cavity, occt_wall.is_inner_cavity,
+        "the two backends must agree on the same bore wall (analytic {}, OCCT {})",
+        analytic_wall.is_inner_cavity, occt_wall.is_inner_cavity
+    );
+    assert!(
+        occt_wall.is_inner_cavity,
+        "the OCCT ray-parity probe must keep flagging a bore wall as a bounded void (measured, not false)"
+    );
+}
+
+/// **Tripwire (not an endorsement):** the measured `is_inner_cavity` divergence between the two
+/// backends, kept so `WP-18.5` can take it over without re-deriving the fixture.
+///
+/// Fixture (both backends, public entry points only): `100 x 80 x 50` box shelled inward by 2 mm
+/// with the `+Z` face open. Measured 2026-12-13:
+///
+/// | backend | faces flagged `is_inner_cavity` | areas (mm²) |
+/// |---|---|---|
+/// | analytic (`HybridGeometryKernel`) | 5 | `3648, 3648, 4608, 4608, 7296` |
+/// | OCCT (`OcctKernel`) | 4 | `3648, 3648, 4608, 4608` |
+///
+/// The four side walls agree. The **divergence is the recess floor** (`7296 mm² = 96 x 76`, outward
+/// normal `+Z`, looking out of the open top): the analytic backend flags it because a
+/// `BooleanSubtract` keeps the stopped tool's faces (`brep.rs:2702`), while the OCCT ray-parity probe
+/// correctly reports that nothing meets the body again along that normal. Two different definitions
+/// of "inner cavity" — provenance vs. bounded void — over **this** construction.
+///
+/// When WP-18.5 unifies the semantics this test must be updated: that is exactly its purpose (it is
+/// a defect tripwire, like `OPEN-TESS-01`'s, and turning red is the success signal).
+#[cfg(feature = "occt")]
+#[test]
+fn open_top_shell_recess_floor_cavity_is_a_measured_backend_divergence() {
+    use aether_contracts::{SemanticPredicateContract as P, SemanticSelectorContract as Sel};
+    use aether_kernel::tessellator::HybridGeometryKernel;
+    use aether_kernel_occt::OcctKernel;
+
+    fn open_top() -> Sel {
+        Sel {
+            domain: TopologyDomain::Faces,
+            predicate: P::And(vec![
+                P::SurfaceKind(SurfaceTypeTag::Plane),
+                // One-directional: only the `+Z` cap is removed, so the shell keeps a recess floor.
+                // (With `bidirectional: true` *both* caps open and the two backends agree at 4 walls
+                // each — that variant is reported in REPORT.md §5-4 as the control.)
+                P::NormalParallel {
+                    dir: [0.0, 0.0, 1.0],
+                    angle_tol_deg: 0.5,
+                    bidirectional: false,
+                },
+            ]),
+        }
+    }
+
+    fn flagged(faces: &[FaceMetadataContract], label: &str) -> Vec<(f64, f64)> {
+        let mut inner: Vec<(f64, f64)> = faces
+            .iter()
+            .filter(|face| face.is_inner_cavity)
+            .map(|face| (face.area_mm2, face.normal[2]))
+            .collect();
+        inner.sort_by(|a, b| a.0.partial_cmp(&b.0).expect("finite"));
+        println!("{label}: {} inner face(s): {:?}", inner.len(), inner);
+        inner
+    }
+
+    let analytic = HybridGeometryKernel::new();
+    let base = analytic.create_box(100.0, 80.0, 50.0, "box").expect("analytic box");
+    let shelled = analytic
+        .apply_shell(base, &open_top(), 2.0, "shell")
+        .expect("analytic open-top shell");
+    let analytic_inner = flagged(&analytic.face_metadata(shelled).expect("analytic metadata"), "analytic");
+
+    let _serial = occt_test_lock();
+    let occt = OcctKernel::new();
+    let base = occt.create_box(100.0, 80.0, 50.0, "box").expect("OCCT box");
+    let shelled = occt
+        .apply_shell(base, &open_top(), -2.0, "shell")
+        .expect("OCCT open-top shell (inward wall is a negative thickness, contract D4.1)");
+    let occt_inner = flagged(&occt.face_metadata(shelled).expect("OCCT metadata"), "OCCT");
+
+    assert_eq!(
+        analytic_inner.len(),
+        5,
+        "measured: the analytic backend flags the four recess walls **and** the recess floor"
+    );
+    assert_eq!(
+        occt_inner.len(),
+        4,
+        "measured: the OCCT ray-parity probe flags the four recess walls only (the floor looks out of the open top)"
+    );
+    assert!(
+        analytic_inner.iter().any(|(area, up)| *up > 0.9 && (area - 7296.0).abs() < 1e-6),
+        "the analytic-only inner face is the recess floor: 96 x 76 = 7296 mm² with an outward +Z normal, got {analytic_inner:?}"
+    );
+    assert!(
+        !occt_inner.iter().any(|(_, up)| *up > 0.9),
+        "the OCCT probe must not flag the recess floor (nothing meets the body again along +Z), got {occt_inner:?}"
+    );
+}
