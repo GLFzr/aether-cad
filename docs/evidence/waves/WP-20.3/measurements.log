@@ -1,21 +1,21 @@
-   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-lang)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.77s
-     Running tests\wp203_measure.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp203_measure-52c2c2edaa9ebfbe.exe)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests\wp203_measurements.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp203_measurements-79431fd41fd24532.exe)
 
 running 1 test
-test measurements ... delete: len 427 -> 342 (delta 85); prefix identical = true; '// bore' kept = true
-delete: volume 205898.95922595428 (was 204897.778649697)
+test measurements ... fixture: 594 bytes, 1 pipeline(s), 4 step(s)
+delete: len 594 -> 512 (delta 82); prefix identical = true; tail identical = true; '// bore' kept = true
 suppress: +1 byte, restored byte-identical = true
-suppress: snapshots 3 (was 4), volume 205946.90350851265 (was 204897.778649697)
-reorder: order ["extrude", "drill_hole", "drill_hole", "fillet"], spans exact [true, true, true, true], volume 204897.77864969705 (was 204897.778649697)
+suppress: snapshots 3 (was 4), volume 205946.903508512652 (was 204897.778649696993)
+reorder: order ["extrude", "drill_hole", "drill_hole", "fillet"], spans exact [true, true, true, true], volume 204897.778649697051 (was 204897.778649696993)
 audit(base): cannot delete step 0 of pipeline 'plate': it is the base solid of the chain and 3 downstream step(s) consume it — step 1 'drill_hole', step 2 'drill_hole', step 3 'fillet'. Delete the pipeline instead, or reorder the chain so another step starts it
 audit(pipeline): cannot delete pipeline 'Housing': deleting its only step would remove the solid that 1 statement(s) still reference — let Pocket step 0 (boolean_subtract): argument 'base'
+F1 envelope: request 100.0 mm -> written `param len_in = 3.937007874in` -> evaluates to 100.000000000 mm (declared max 100.000000000)
 dsl: features ["base", "pin_0", "pin_1", "pin_2"], scalars ["half", "root", "flag"], macros ["pad"], imports 1
 dsl: volumes [("extrude", 2200.0), ("extrude", 16.0), ("extrude", 32.0), ("extrude", 48.0)]
 dsl: cache_hits first=0 kernel_calls=4 | second=4 kernel_calls=0
-dsl: body=60mm override -> base volume 3200
+dsl: body=60mm override -> base volume 3200.0
 dsl: math sqrt(400.0)=20 sin(30deg)=0.49999999999999994 atan2(1,1)=0.7853981633974483 pi()=3.141592653589793
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 

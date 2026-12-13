@@ -3,7 +3,7 @@
 - 交付提交：`task/wp-20-3`（基线 `master @ 8cbc5bb`，`8cbc5bb7381073ef5604f28850d78940e9cd532a`）
 - 工作树 / 分支：`.worktrees/wp-20-3` / `task/wp-20-3`
 - 写域：`crates/aether-lang/src/{lexer.rs, ast.rs, parser.rs, evaluator.rs, rewriter.rs}`、`crates/aether-lang/tests/**`、`docs/evidence/waves/WP-20.3/**`。**未改** `sketch.rs` / `tolerance.rs` / `lib.rs` / `aether-math` / `Cargo.*` / 前端 / `tools/gate_s/**`（`lib.rs` 无需动：新代码全部落在既有模块里）
-- 三数：**fixed = 3 / resolved = 12 / not_covered = 5**（口径见 §5）
+- 三数：**fixed = 4 / resolved = 12 / not_covered = 5**（口径见 §5；`fixed` 第 4 条是本 WP 自己引入、由独立审查 F1 抓出并当场修掉的值域取整缺陷）
 
 ---
 
@@ -46,24 +46,29 @@
 
 | # | 判据 | 命令 | 实测 | 结论 |
 |---|---|---|---|---|
-| 1 | `ast_rewriter_delete_suppress_reorder_roundtrip` | `cargo test -j 1 -p aether-lang --test wp203_acceptance` | **pass**。删除：区间前 `deleted[..prev_end] == src[..prev_end]`，区间后 `\n    \|> fillet` 起的尾部逐字节相同，`// bore` 尾注存活；抑制：`+1` 字节且 `unsuppress` 后 `restored == source`；重排：顺序 `[extrude,drill_hole,drill_hole,fillet]`、4/4 span 精确、体积 204897.77864969705 vs 原 204897.778649697、区间外逐字节相同；定点：delete→parse→suppress→parse→unsuppress 回到 delete 后的同一串，`upsert` 写同值 0 字节变化 | 通过 |
+| 1 | `ast_rewriter_delete_suppress_reorder_roundtrip` | `cargo test -j 1 -p aether-lang --test wp203_acceptance`（13 条） | **pass**。删除：`594 → 512`（delta 82），区间前逐字节相同、`\n    \|> fillet` 起的尾部逐字节相同、`// bore` 尾注存活；抑制：`+1` 字节且 `unsuppress` 后 `restored == source`；重排：顺序 `[extrude,drill_hole,drill_hole,fillet]`、4/4 span 精确、体积 204897.778649697051 vs 原 204897.778649696993、区间外逐字节相同；定点：delete→parse→suppress→parse→unsuppress 回到同一串，`upsert` 写同值 0 字节变化 | 通过 |
 | 2 | `dsl_v2_fn_for_if_import_and_cache_hits` | 同上 | **pass**。`features = [base, pin_0, pin_1, pin_2]`、`scalars = [half, root, flag]`、`macros = [pad]`、`imports = 1`；体积 2200.0 / 16 / 32 / 48；**`cache_hits` 0→4、`kernel_calls` 4→0**；`body=60mm` override 后 base 2200→3200 | 通过 |
 | 3 | 格式门 | `cargo fmt --all -- --check` | exit 0（`fmt_check.log` 为空） | 通过 |
 | 4 | clippy 门 | `cargo clippy -j 2 -p aether-lang --all-targets -- -D warnings` | exit 0（`clippy.log`） | 通过 |
-| 5 | `aether-lang` 全量 | `RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang` | **112 passed / 0 failed / 0 ignored**（lib 24 + wp202_acceptance 16 + wp202_proven_red 6 + **wp203_proven_red 10** + **wp203_acceptance 10** + 既有 integration 46 + doctests 0；`lang_full.log`） | 通过 |
-| 6 | 同一套 `--no-default-features`（W2 教训：analytic 构建不许变红） | `cargo test -j 1 -p aether-lang --no-default-features` | **112 passed / 0 failed**（`lang_no_default_features.log`）。本 WP 未引入任何 OCCT 依赖，`[features] default` 为空，两条构建是同一条代码路径。**口径声明**：该日志用 `--lib --test <17 个已提交 target>` 显式列出目标，因为审查代理当时在同一工作树里放了未跟踪的探针 `tests/zz_review_probe.rs`（其 `probe_cache` 与本次改动无关），显式列目标可让证据只反映本 WP 的代码 | 通过 |
+| 5 | `aether-lang` 全量 | `RUST_TEST_THREADS=1 cargo test -j 1 -p aether-lang` | **116 passed / 0 failed / 0 ignored**（lib 24 + wp202_acceptance 16 + wp202_proven_red 6 + **wp203_proven_red 10** + **wp203_acceptance 13** + **wp203_measurements 1** + 既有 integration 46 + doctests 0；`lang_full.log`） | 通过 |
+| 6 | 同一套 `--no-default-features`（W2 教训：analytic 构建不许变红） | `cargo test -j 1 -p aether-lang --no-default-features` | **116 passed / 0 failed**（`lang_no_default_features.log`）。本 WP 未引入任何 OCCT 依赖，`[features] default` 为空，两条构建是同一条代码路径。**口径声明**：该日志用 `--lib --test <18 个已提交 target>` 显式列出目标，因为审查代理当时在同一工作树里放了未跟踪的探针 `tests/zz_review_probe.rs`（其 `probe_cache` 与本次改动无关），显式列目标可让证据只反映本 WP 的代码 | 通过 |
 | 7 | 下游零回归 | `cargo test -j 1 -p aether-app --test golden_cad_benchmarks` | **11 passed / 0 failed**，exit 0（`downstream_golden.log`）。其中 `gold_06_bidirectional_ast_and_incremental_dag` 与 `gold_07` 直接跑 `rewrite_step_argument` / `append_feature_pipe` | 通过 |
-| 8 | 新增测试数 ≥ 覆盖 K 数 | — | 新增 **20** 条（proven-red 10 + acceptance 10），K = 12（5 重写动作 + 6 DSL 项 + 1 缓存） | 通过 |
+| 8 | 新增测试数 ≥ 覆盖 K 数 | — | 新增 **24** 条（proven-red 10 + acceptance 13 + measurements 1），K = 12（5 重写动作 + 6 DSL 项 + 1 缓存） | 通过 |
 
-**"无损"判据的实测方式**（不是"看起来没变"）：
+**"无损"判据的实测方式**（不是"看起来没变"；下面是**唯一一份**夹具 `tests/support/wp203_fixtures.rs`、**594 字节**，`wp203_acceptance` 与 `wp203_measurements` 共用它，所以数字只有一套）：
 
 ```
-delete: len 431 -> 356 (delta 75); prefix identical = true; '// bore' kept = true
+fixture: 594 bytes, 1 pipeline(s), 4 step(s)
+delete: len 594 -> 512 (delta 82); prefix identical = true; tail identical = true; '// bore' kept = true
 suppress: +1 byte, restored byte-identical = true
-suppress: snapshots 3 (was 4)
+suppress: snapshots 3 (was 4), volume 205946.903508512652 (was 204897.778649696993)
 reorder: order ["extrude","drill_hole","drill_hole","fillet"], spans exact [true,true,true,true],
-         volume 204897.77864969705 (was 204897.778649697)
+         volume 204897.778649697051 (was 204897.778649696993)
+F1 envelope: request 100.0 mm -> written `param len_in = 3.937007874in` -> evaluates to 100.000000000 mm
+             (declared max 100.000000000)
 ```
+
+> **旧快照作废声明（审查 F2）**：本报告早先引用的 `delete: 431 -> 356 (delta 75)` 来自一个**临时探针的旧夹具**（不含块注释、与验收夹具不是同一份），已作废。现在 §2 与 `measurements.log` 都指向同一份 594 字节夹具、同一次运行（`wp203_measurements`，已提交，可复跑）。
 
 **依赖审计实测原文**（`measurements.log`）：
 
@@ -75,15 +80,23 @@ audit(pipeline): cannot delete pipeline 'Housing': deleting its only step would 
 1 statement(s) still reference — let Pocket step 0 (boolean_subtract): argument 'base'
 ```
 
-**DSL v2 各项实测**（`measurements.log`）：
+**DSL v2 各项实测**（`measurements.log`，同一次运行）：
 
 ```
 dsl: features ["base","pin_0","pin_1","pin_2"], scalars ["half","root","flag"], macros ["pad"], imports 1
 dsl: volumes [("extrude",2200.0), ("extrude",16.0), ("extrude",32.0), ("extrude",48.0)]
 dsl: cache_hits first=0 kernel_calls=4 | second=4 kernel_calls=0
-dsl: body=60mm override -> base volume 3200
+dsl: body=60mm override -> base volume 3200.0
 dsl: math sqrt(400.0)=20 sin(30deg)=0.49999999999999994 atan2(1,1)=0.7853981633974483 pi()=3.141592653589793
 ```
+
+**审查 F1 的复现与修复**（`rewritten_value_stays_inside_the_declared_envelope`）：入参
+`rewrite_param_value(<2.0in, max=100mm>, "len_in", 100.0)`：
+
+| | 写出的字面量 | 再求值 |
+|---|---|---|
+| 修复前 | `3.937008in` | **100.0000032 mm > max 100 mm** → 模块可解析但求值被参数包络拒绝 |
+| 修复后 | `3.937007874in`（按"向区间内取整 + 逐候选回读"选精度） | **100.000000000 mm ≤ max**，求值通过 |
 
 ---
 
@@ -109,6 +122,8 @@ dsl: math sqrt(400.0)=20 sin(30deg)=0.49999999999999994 atan2(1,1)=0.78539816339
 | 9 | `import_pulls_a_module_into_the_current_one` | parse error 2:1 `Unexpected top-level token 'import'` | 无 `import` |
 | 10 | `suppressed_pipe_step_is_kept_but_skipped` | parse error 3:8 `Expected identifier, found '~'` | 无抑制语法 |
 
+**审查补记（不属于基线 proven-red）**：`fixed` 第 4 条（值域取整 F1）是本 WP **自己引入**的缺陷，基线不存在，所以没有"基线红"；它的证据是 `rewritten_value_stays_inside_the_declared_envelope` 与 `a_value_that_cannot_evaluate_is_refused_not_written` 两条用例加上 `measurements.log` 的 `F1 envelope` 行。同理 F3 的"import 静默丢弃"由 `import_refuses_declarations_it_cannot_carry` 钉住。
+
 **能力不存在的编译期证据**（与行为红分开记）：把 5 个 src 文件恢复成基线后 `cargo check -p aether-lang --test wp203_acceptance` → exit 101，**30 条错误**，全部是 `E0432 unresolved import parse_aether_module_in_file`、`E0599 no associated function delete_feature_step / suppress_feature_step / unsuppress_feature_step / reorder_feature_steps / upsert_feature_args / upsert_sketch_block`、`E0609 no field suppressed on type PipelineCall`（`acceptance_baseline_compile.log`）。探针跑完后 src 已按键值恢复，`cargo test -p aether-lang` 复跑 **112 passed / 0 failed**。
 
 ---
@@ -125,7 +140,9 @@ dsl: math sqrt(400.0)=20 sin(30deg)=0.49999999999999994 atan2(1,1)=0.78539816339
 | `crates/aether-lang/src/evaluator.rs` | `+212/−0`：标量绑定注入 env（重名/非有限值拒绝）、`Expr::Call` 求值、`eval_math_function` / `is_math_function` / `math_argument_in_base_units`、抑制步跳过 |
 | `crates/aether-lang/src/rewriter.rs` | `+626/−?`：5 个新函数、`finish` 自解析闸、注释优先的删除区间、单位换算与"只 clamp 已声明界"的修复；`rewrite_step_argument` 的 `{:.3}` mm 格式保持不变（`aether-mcp` 自愈环断言 `radius = 2.000mm`） |
 | `crates/aether-lang/tests/wp203_proven_red.rs` | **新增** 10 条（基线可编译的行为红） |
-| `crates/aether-lang/tests/wp203_acceptance.rs` | **新增** 10 条（含两条计划判据） |
+| `crates/aether-lang/tests/wp203_acceptance.rs` | **新增** 13 条（含两条计划判据 + 审查 F1/F3 的两条） |
+| `crates/aether-lang/tests/wp203_measurements.rs` | **新增** 1 条：`measurements.log` 的**生产者**（打印 + 断言，可复跑） |
+| `crates/aether-lang/tests/support/wp203_fixtures.rs` | **新增**：唯一一份 594 字节夹具，验收与测量两处共用（F2 的"三处数字互不相同"由此根治） |
 
 ### 4.2 公开 API 变更（调用方需要知道）
 
@@ -152,7 +169,10 @@ pub fn math_argument_in_base_units(name: &str, index: usize, arg: &Expr, value: 
 **行为变更**
 
 1. `rewrite_param_value` / `rewrite_step_argument`：入参口径固定为"长度用 mm、角度用 deg"，落盘前换算成字面量自己的单位；**只对 `@param` 显式声明的界做 clamp**。mm 参数的行为逐字节不变（既有 3 条 rewriter 单测与 `aether-app`/`aether-mcp` 的 mm 用例全绿）。
-2. `append_feature_pipe` 现在会拒绝 `derived`（宏/`for` 产物）管道；除此之外行为不变。
+2. **写值类重写在返回前会实跑一次求值**（`finish_evaluable`）：`rewrite_param_value` / `rewrite_step_argument` / `upsert_feature_args` / `upsert_sketch_block` 只要产出"能解析但不能求值"的模块就返回 `Err`（例如写出的值落在参数包络之外、或草图被写成不可用状态）。判定口径：先把**原**模块也求值一次，原模块本来就求不了值（装配模块、内核造不出的特征）时不归咎于本次编辑。
+3. `rewrite_param_value` / `rewrite_step_argument` 写出的字面量**按"向已声明区间内取整 + 逐候选回读"选精度**（mm 仍是 3 位、其它单位 6 位起，必要时 9/12 位或最短往返形式），保证写出的值不会被 `@param` 包络拒绝。
+4. `import` 现在对**无法携带**的声明类型（`@param` / sketch / surface / feature / PMI / 装配）显式 `Err` 并点名类别与名字；此前是静默丢弃（审查 F3）。
+5. `append_feature_pipe` 现在会拒绝 `derived`（宏/`for` 产物）管道；除此之外行为不变。
 3. AST 新增变体/字段：`Expr::Call` 是**新增枚举变体**，`aether-assembly` / `aether-mcp` 对 `Expr` 的 match 都有 `_` 兜底，`cargo test`/`cargo check` 零改动通过；新字段全部 `#[serde(default)]`，反序列化旧 JSON 不变。
 4. 编译期错误面新增：未知数学函数、`if/for` 条件读 `@param`、重复/未定义的宏参数、循环 import、import 重名、抑制链首步、在宏/`for` 产物上做结构编辑、upsert 出非法源码。
 
@@ -189,7 +209,7 @@ pub fn math_argument_in_base_units(name: &str, index: usize, arg: &Expr, value: 
 
 2. **数学函数只有内建表，没有用户标量函数**：`fn` 定义的是特征宏（展开成管道步），不是标量函数。`fn area(w, h) = w * h;` 这类写法不支持。
 3. **`reorder` 的"语义正确"是结构 + 体积证据，不是"顺序敏感的几何差异"**：夹具里两个钻孔可交换，所以只证明了"步全部按新顺序执行、体积不变、span 精确"。要在几何上区分顺序，需要一个顺序敏感的算子对（解析内核里稳定可用的没有），本 WP 未构造。
-4. **`import` 只合并宏与标量绑定**：草图/特征管道**显式拒绝**合并（它们的 span 指向别的文件，合并会让无损重写器拼错文件）。需要"跨文件复用草图"时，得先给 AST 加 `file_id` 维度。
+4. **`import` 只合并 `fn` 宏与标量 `let`，其余声明类型显式 `Err`**（审查 F3 后按**实际行为**重写）：被导入模块若声明 `@param` / sketch / surface / feature pipeline / PMI / 装配声明，`import` 返回 `Err`，**点名类别与名字**（"`1 sketch block(s) (lib_profile)`; `1 feature pipeline(s) (lib_body)`"）并说明原因（这些声明的 span 指向别的文件，带进来会让无损重写器拼错文件）。用例：`import_refuses_declarations_it_cannot_carry`（同时有正对照：只含宏与标量的库仍能导入并真的求值）。早先报告把它写成"显式拒绝"但代码是静默丢弃，**那是不实陈述，已由本条修正**。
 5. **OCCT 构建路径未跑**：`crates/aether-mcp/tests/wp_k5_self_healing_noop.rs` 是 `#![cfg(feature = "occt")]`，不在本 WP 判据内。已知风险点：该自愈环依赖 `rewrite_step_argument` 对 mm 字面量输出 `{:.3}` 格式（`server.rs:885` 断言 `radius = 2.000mm`），本 WP 保留了 mm 的三位小数，因此该断言不受影响；但 occt 构建我没有实跑，如实记录。
 
 **附：一个不属于本 WP 但实测发现的数值现象**（不影响判据，记录以免被误读）：同一块板削 3mm 圆角，去掉一个 Ø8 孔后，解析内核报告的圆角去除量从 1049.12 变 1053.25 mm³（差 4.13，约 0.4%），即**圆角去除体积与孔数轻微相关**（边分裂导致）。因此删除步的判据不用"手算闭式体积"，而用更强的**等价性**：`delete(步 k)` 与 `suppress(步 k)` 必须得到同一实体（两条独立代码路径，实测 `rel = 0`）。
@@ -204,9 +224,9 @@ pub fn math_argument_in_base_units(name: &str, index: usize, arg: &Expr, value: 
 | `proven_red_run1.log` | 基线跑红：`0 passed; 10 failed`（含每条 panic 原文） |
 | `proven_red_after.log` | 修复后：`10 passed; 0 failed` |
 | `acceptance_baseline_compile.log` | 基线 src 上 `--test wp203_acceptance` 的 **30 条编译错误**（能力不存在的证据） |
-| `acceptance.log` | 验收套件：`10 passed; 0 failed` |
+| `acceptance.log` | 验收套件：`13 passed; 0 failed`（本轮刷新） |
 | `open_dsl_01_refusals.log` | `OPEN-DSL-01` 的两条拒绝原文（`if` 条件 / `for` 边界，`--nocapture`） |
-| `measurements.log` | `--nocapture` 实测：删除/抑制/重排的字节与体积、依赖审计原文、DSL 各项体积、`cache_hits`、override 效果、数学函数值 |
+| `measurements.log` | `--nocapture` 实测（生产者 `tests/wp203_measurements.rs`，**已提交**）：夹具 594 字节、删除/抑制/重排的字节与体积、依赖审计原文、F1 包络修复前后、DSL 各项体积、`cache_hits`、override 效果、数学函数值 |
 | `fmt_check.log` / `clippy.log` | 空 / `Finished`：两道机器门 exit 0 |
 | `lang_full.log` | `aether-lang` 全量（default）：**112 passed / 0 failed** |
 | `lang_no_default_features.log` | 同一套 `--no-default-features`：**112 passed / 0 failed** |

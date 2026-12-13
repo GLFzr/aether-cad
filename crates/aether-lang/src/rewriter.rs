@@ -53,8 +53,8 @@ impl BidirectionalAstRewriter {
             ParamMutabilityKind::DirectLiteral => {
                 let sp = arg.value.span();
                 let unit = literal_unit(&arg.value);
-                let replacement = format_literal(to_declared_unit(new_value, unit), unit);
-                finish(src, replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
+                let replacement = format_literal_inside(to_declared_unit(new_value, unit), unit, None);
+                finish_evaluable(src, replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
             }
             ParamMutabilityKind::SingleParamRef => {
                 let ident_name = match &arg.value {
@@ -83,7 +83,7 @@ impl BidirectionalAstRewriter {
                 } else {
                     format!("{orig_slice} - {magnitude} /* @gui_delta */")
                 };
-                finish(src, replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
+                finish_evaluable(src, replace_byte_span(src, sp.start_byte, sp.end_byte, &replacement))
             }
         }
     }
@@ -386,7 +386,7 @@ impl BidirectionalAstRewriter {
         for (start, end, text) in edits {
             out = replace_byte_span(&out, start, end, &text);
         }
-        finish(src, out)
+        finish_evaluable(src, out)
     }
 
     /// Replace (or append) one `sketch <name> { … }` block.
@@ -550,6 +550,44 @@ fn finish(_before: &str, after: String) -> Result<String, String> {
     Ok(after)
 }
 
+/// Re-parse **and evaluate** the rewritten source before handing it back.
+///
+/// Used by every operation that writes a *value* into the model (`rewrite_param_value`,
+/// `rewrite_step_argument`, `upsert_feature_args`, `upsert_sketch_block`): "parses" is not enough,
+/// because a value can sit inside the grammar and outside the model's own envelope — exactly the
+/// `100 mm` / `3.937008 in` rounding case. If the edited module does not evaluate, the rewrite is
+/// refused instead of handing the caller a module the next `/api/evaluate` will reject.
+///
+/// A module that was **already** not evaluable before the edit is not blamed on the edit (e.g. an
+/// assembly module, which the single-part evaluator refuses by design, or a model whose feature the
+/// kernel cannot build): the rewritten text is returned unchanged, so this guard only ever catches
+/// failures the edit introduced.
+fn finish_evaluable(original: &str, after: String) -> Result<String, String> {
+    let reparsed = parse_aether_module(&after)
+        .map_err(|error| format!("the rewrite produced source that does not compile: {error}"))?;
+    let kernel = aether_kernel::tessellator::HybridGeometryKernel::new();
+    let mut evaluator = crate::evaluator::IncrementalDagEvaluator::new();
+    match evaluator.evaluate(&reparsed, &kernel) {
+        Ok(_) => Ok(after),
+        Err(error) => {
+            let already_broken = parse_aether_module(original)
+                .map(|module| {
+                    crate::evaluator::IncrementalDagEvaluator::new()
+                        .evaluate(&module, &kernel)
+                        .is_err()
+                })
+                .unwrap_or(true);
+            if already_broken {
+                return Ok(after);
+            }
+            Err(format!(
+                "the rewrite produced a module that does not evaluate (the edit is refused so the \
+                 caller never receives a model the next evaluation would reject): {error}"
+            ))
+        }
+    }
+}
+
 /// Extend `[start, end)` to whole lines when the statement sits alone on them.
 fn full_line_span(src: &str, start: usize, end: usize) -> (usize, usize) {
     span_with_own_lines(src, start, end)
@@ -668,11 +706,42 @@ fn format_literal(value: f64, unit: PhysicalUnit) -> String {
     format!("{:.*}{}", decimals, value, unit_suffix_str(unit))
 }
 
+/// Format a literal in `unit`, rounding **towards the interior** of an optional declared `[min, max]`.
+///
+/// The naive `format!("{:.3}")` is not safe on a bound: `100 mm` on a parameter whose declared
+/// `max = 100 mm` is `3.937007874015748 in`, and formatting that with six decimals rounds *up* to
+/// `3.937008 in` = `100.0000032 mm` — a module that parses but is refused by the parameter envelope
+/// on the next evaluation (the audited "rewriter writes a value nobody asked for" case). So the
+/// formatted text is re-read as a number and the first candidate that stays inside the declared
+/// bounds is used; the last candidate is Rust's shortest round-trip form of the value itself, which
+/// is inside the bounds by construction because the caller already clamped it.
+fn format_literal_inside(value: f64, unit: PhysicalUnit, param: Option<&ParamDecl>) -> String {
+    let base_decimals = if unit == PhysicalUnit::Millimeter { 3 } else { 6 };
+    let mut candidates: Vec<String> = [base_decimals, base_decimals + 3, 12]
+        .into_iter()
+        .map(|decimals| format!("{:.*}", decimals, value))
+        .collect();
+    // Shortest round-trip form: exactly the clamped value, therefore never outside the bounds.
+    candidates.push(format!("{value}"));
+    for candidate in candidates {
+        let Ok(parsed) = candidate.parse::<f64>() else {
+            continue;
+        };
+        if let Some(param) = param {
+            if (param.max_declared && parsed > param.max) || (param.min_declared && parsed < param.min) {
+                continue;
+            }
+        }
+        return format!("{candidate}{}", unit_suffix_str(unit));
+    }
+    format!("{value}{}", unit_suffix_str(unit))
+}
+
 fn rewrite_param_literal(src: &str, param: &ParamDecl, new_value: f64) -> Result<String, String> {
     let converted = to_declared_unit(new_value, param.unit);
     let clamped = clamp_to_declared_bounds(converted, param);
-    let replacement = format_literal(clamped, param.unit);
-    finish(
+    let replacement = format_literal_inside(clamped, param.unit, Some(param));
+    finish_evaluable(
         src,
         replace_byte_span(
             src,

@@ -705,6 +705,27 @@ impl<'a> Parser<'a> {
                     "Fix the imported module first.",
                 )
             })?;
+        // WP-20.3 review F3: an `import` carries only what it can carry **soundly** — `fn` macros and
+        // scalar bindings, whose text never needs to be spliced into this file. Every other
+        // declaration type is refused *by class and by name*, because silently dropping a sketch or a
+        // pipeline leaves the importing module quietly missing geometry.
+        let lost = unsupported_import_declarations(&imported);
+        if !lost.is_empty() {
+            return Err(self.diag(
+                &format!(
+                    "imported module '{}' declares {} that this `import` cannot carry into the current \
+                     file: {}. Only `fn` feature macros and scalar `let` bindings are imported (their \
+                     source text stays in the imported file, so the lossless rewriter can never splice \
+                     text that belongs to another file); a sketch or a pipeline imported from elsewhere \
+                     would have spans pointing into that other file",
+                    resolved.display(),
+                    lost.len(),
+                    lost.join("; ")
+                ),
+                "Move those declarations into the importing file, or import a library that declares only \
+                 `fn` macros and scalar `let` bindings.",
+            ));
+        }
         for macro_decl in imported.macros {
             if sink.macros.iter().any(|m| m.name == macro_decl.name) {
                 return Err(self.diag(
@@ -2412,6 +2433,78 @@ pub fn normalise_sketch_scalar(value: f64, unit: PhysicalUnit) -> f64 {
     } else {
         Quantity::from_contract_unit(value, unit).value
     }
+}
+
+/// WP-20.3: which declarations of an imported module this `import` cannot carry, by class and name.
+///
+/// `fn` macros and scalar `let` bindings are mergeable because their *text* never has to leave the
+/// imported file (a macro is expanded at the call site and every span it produces is re-pointed at
+/// that call site; a scalar is a value). Anything that owns source text in the imported file —
+/// sketches, surfaces, feature pipelines, `@param` envelopes, PMI tags, assembly parts/mates — would
+/// leave spans pointing into a file this module cannot address, so it is refused loudly instead of
+/// being dropped in silence.
+fn unsupported_import_declarations(imported: &ModuleAst) -> Vec<String> {
+    let mut lost = Vec::new();
+    if !imported.params.is_empty() {
+        lost.push(format!(
+            "{} @param declaration(s) ({})",
+            imported.params.len(),
+            imported
+                .params
+                .iter()
+                .map(|p| p.name.clone())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if !imported.sketches.is_empty() {
+        lost.push(format!(
+            "{} sketch block(s) ({})",
+            imported.sketches.len(),
+            imported
+                .sketches
+                .iter()
+                .map(|s| s.name.clone())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if !imported.surfaces.is_empty() {
+        lost.push(format!(
+            "{} surface block(s) ({})",
+            imported.surfaces.len(),
+            imported
+                .surfaces
+                .iter()
+                .map(|s| s.name.clone())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if !imported.features.is_empty() {
+        lost.push(format!(
+            "{} feature pipeline(s) ({})",
+            imported.features.len(),
+            imported
+                .features
+                .iter()
+                .map(|f| f.var_name.clone())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    if !imported.pmi_tags.is_empty() {
+        lost.push(format!("{} PMI annotation(s)", imported.pmi_tags.len()));
+    }
+    if !imported.parts.is_empty() || !imported.mates.is_empty() {
+        lost.push(format!(
+            "{} assembly declaration(s) ({} part(s), {} mate(s))",
+            imported.parts.len() + imported.mates.len(),
+            imported.parts.len(),
+            imported.mates.len()
+        ));
+    }
+    lost
 }
 
 fn merge_span(a: SourceSpanContract, b: SourceSpanContract) -> SourceSpanContract {

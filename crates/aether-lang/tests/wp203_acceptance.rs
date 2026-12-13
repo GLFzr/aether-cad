@@ -25,21 +25,10 @@ use aether_lang::rewriter::BidirectionalAstRewriter as Rw;
 // fixtures and helpers
 // ---------------------------------------------------------------------------
 
-/// Comments, blank lines, a tab-indented pipe, a trailing comment and trailing spaces: everything a
-/// naive "print the AST again" rewriter would get wrong.
-const WORKSHOP: &str = r#"// WP-20.3 lossless fixture - comments and formatting must survive
-@param(group = "Body", min = 40mm, max = 300mm)
-param plate_len = 120.0mm;
+#[path = "support/wp203_fixtures.rs"]
+mod fixtures;
 
-/* A block comment that a naive
-   re-printer would chew up. */
-let plate = extrude(width = plate_len, depth = 90.0mm, distance = 20.0mm)
-    |> drill_hole(center = [60.0mm, 45.0mm, 0.0mm], diameter = 24.0mm, depth = 20.0mm)   // bore
-	|> drill_hole(center = [20.0mm, 20.0mm, 0.0mm], diameter = 8.0mm, depth = 20.0mm)
-    |> fillet(target = edges(convex && axis_max(+Z)), radius = 3.0mm);
-
-// trailing comment at end of file, followed by a blank line
-"#;
+use fixtures::WORKSHOP;
 
 fn parse(source: &str) -> ModuleAst {
     parse_aether_module(source).unwrap_or_else(|error| panic!("the fixture must parse: {error}"))
@@ -60,6 +49,11 @@ fn evaluate(source: &str) -> EvaluationReport {
     evaluator
         .evaluate(&ast, &kernel)
         .unwrap_or_else(|error| panic!("the fixture must evaluate: {error}"))
+}
+
+/// The final volume of a source string (the rewriter's answers are source text, not reports).
+fn volume_of(source: &str) -> f64 {
+    volume(&evaluate(source))
 }
 
 fn assert_rel(actual: f64, expected: f64, rel: f64, what: &str) {
@@ -655,6 +649,172 @@ if wall > 5.0mm {\n\
     let plate = extrude(width = 20.0mm, depth = 10.0mm, distance = 1.0mm);\n\
 }\n";
     assert_rel(volume(&evaluate(literal)), 20.0 * 10.0 * 6.0, 1e-9, "the taken branch");
+}
+
+// ===========================================================================
+// review F1 — a rewritten value must stay inside the declared envelope
+// ===========================================================================
+
+/// Review F1: `rewrite_param_value` used to round the *written* literal away from the declared
+/// bound, so editing a `2.0in` parameter (declared `max = 100mm`) to exactly 100 mm wrote
+/// `3.937008in` = 100.0000032 mm — a module that parsed but that the next evaluation refused.
+#[test]
+fn rewritten_value_stays_inside_the_declared_envelope() {
+    let source = "\
+@param(group = \"Body\", min = 10mm, max = 100mm)\n\
+param len_in = 2.0in;\n\
+let plate = extrude(width = len_in, depth = 40.0mm, distance = 5.0mm);\n";
+    let module = parse(source);
+    let rewritten = Rw::rewrite_param_value(source, &module, "len_in", 100.0)
+        .expect("an edit to the declared maximum must be accepted (not pushed outside the envelope)");
+
+    // The written literal must be readable back inside [min, max] — and the module must evaluate.
+    let reparsed = parse(&rewritten);
+    let written = reparsed.params[0].default_value;
+    assert!(
+        written <= reparsed.params[0].max + 1e-12,
+        "the written value {written} in must not exceed the declared max {} in",
+        reparsed.params[0].max
+    );
+    assert!(
+        written >= reparsed.params[0].min - 1e-12,
+        "the written value {written} in must not fall below the declared min {} in",
+        reparsed.params[0].min
+    );
+    // One written inch costs at most 25.4 * 1e-6 mm of quantisation, so "as asked, inside the
+    // envelope" is what is asserted here — not an exact millimetre (the DSL literal is in inches).
+    let inch_quantum_mm = 25.4e-6;
+    assert_rel(
+        volume_of(&rewritten),
+        100.0 * 40.0 * 5.0,
+        1e-5,
+        "the edited plate must still evaluate at (just inside) the declared maximum",
+    );
+    let max_volume_error = (volume_of(&rewritten) - 100.0 * 40.0 * 5.0).abs();
+    assert!(
+        max_volume_error <= 100.0 * 40.0 * inch_quantum_mm,
+        "the written value must stay within one quantum of the request, off by {max_volume_error}"
+    );
+
+    // The minimum side is symmetric.
+    let at_min = Rw::rewrite_param_value(source, &module, "len_in", 10.0).expect("an edit to the minimum");
+    let min_written = parse(&at_min).params[0].default_value;
+    assert!(
+        min_written >= parse(&at_min).params[0].min - 1e-12,
+        "the value written at the minimum must not fall below it: {min_written}"
+    );
+    assert_rel(
+        volume_of(&at_min),
+        10.0 * 40.0 * 5.0,
+        1e-5,
+        "the edit to the declared minimum",
+    );
+
+    // A value the envelope cannot hold is still clamped, and the result still evaluates.
+    let over = Rw::rewrite_param_value(source, &module, "len_in", 500.0).expect("an out-of-range edit is clamped");
+    assert_rel(
+        volume_of(&over),
+        100.0 * 40.0 * 5.0,
+        1e-5,
+        "the clamped edit must land on the maximum",
+    );
+}
+
+/// The same guard on the other value-writing entry points: a value that would make the module
+/// unevaluable is refused with an `Err` instead of being handed back.
+#[test]
+fn a_value_that_cannot_evaluate_is_refused_not_written() {
+    let source = "\
+let plate = extrude(width = 20.0mm, depth = 10.0mm, distance = 5.0mm)\n\
+    |> drill_hole(center = [10.0mm, 5.0mm, 0.0mm], diameter = 4.0mm, depth = 5.0mm);\n";
+    let module = parse(source);
+    // A hole larger than the part is a real kernel/envelope refusal: the rewrite must not write it.
+    let error = Rw::upsert_feature_args(source, &module, 1, &[("diameter", "-4.0mm")])
+        .expect_err("a negative diameter must not be written into the model");
+    assert!(
+        error.contains("does not evaluate") || error.contains("diameter"),
+        "the refusal must say the written value cannot evaluate: {error}"
+    );
+    assert_eq!(
+        parse_aether_module(source).map(|m| m.features.len()).unwrap(),
+        1,
+        "the model itself is unchanged"
+    );
+
+    // The positive control: a legal value goes through and evaluates.
+    let ok = Rw::upsert_feature_args(source, &module, 1, &[("diameter", "6.0mm")]).expect("a legal diameter");
+    assert_rel(
+        volume_of(&ok),
+        20.0 * 10.0 * 5.0 - bore_removal(3.0, 5.0),
+        1e-9,
+        "the legal diameter must reach the kernel",
+    );
+}
+
+// ===========================================================================
+// review F3 — `import` refuses what it cannot carry
+// ===========================================================================
+
+/// Review F3: an imported module that declares a sketch / feature pipeline used to lose those
+/// declarations **silently**. The import is now refused and names the class and the declaration.
+#[test]
+fn import_refuses_declarations_it_cannot_carry() {
+    let dir = scratch_dir();
+    let library = dir.join("geometry_lib.aether");
+    std::fs::write(
+        &library,
+        "\
+// A library that carries geometry, not just macros.\n\
+sketch lib_profile {\n\
+    point p0 = [0.0, 0.0];\n\
+    point p1 = [10.0, 0.0];\n\
+    point p2 = [10.0, 5.0];\n\
+    line l0(p0, p1);\n\
+    line l1(p1, p2);\n\
+    line l2(p2, p0);\n\
+}\n\
+let lib_body = extrude(width = 10.0mm, depth = 5.0mm, distance = 2.0mm);\n",
+    )
+    .expect("write the geometry library");
+    let source = format!("import \"{}\";\n", library.display());
+    let error = parse_aether_module(&source).expect_err("a geometry library cannot be imported in silence");
+    let text = format!("{error}");
+    assert!(
+        text.contains("sketch") && text.contains("lib_profile"),
+        "the refusal must name the sketch class and the sketch: {text}"
+    );
+    assert!(
+        text.contains("feature pipeline") && text.contains("lib_body"),
+        "the refusal must name the feature class and the pipeline: {text}"
+    );
+    assert!(
+        text.contains("cannot carry"),
+        "the refusal must say the declarations cannot be carried: {text}"
+    );
+
+    // A macro-only library still imports, and its macro really runs.
+    let ok_library = dir.join("macro_lib.aether");
+    std::fs::write(
+        &ok_library,
+        "let lib_scale = 2.0;\nfn stud(dia = 6.0mm) = extrude(width = dia, depth = dia, distance = 12.0mm * lib_scale);\n",
+    )
+    .expect("write the macro library");
+    let ok_source = format!("import \"{}\";\nlet pin = stud(dia = 4.0mm);\n", ok_library.display());
+    let module = parse(&ok_source);
+    assert_eq!(module.imports.len(), 1);
+    assert!(module.macros.iter().any(|m| m.name == "stud"));
+    assert!(
+        module.scalars.iter().any(|s| s.name == "lib_scale"),
+        "a scalar binding from the library is importable too"
+    );
+    assert_rel(
+        volume_of(&ok_source),
+        4.0 * 4.0 * 24.0,
+        1e-9,
+        "the imported macro with an imported constant",
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
