@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | **Wave 1** | WP-18.1 / WP-18.4 / WP-20.1 | 3 | ✅ `closed` | `W1/WAVE_SUMMARY.md`：gates ALL=1（977/763/586，台账丢失 0）+ fsec PASS（audit exit 0）|
 | Wave 2 | WP-18.2 / WP-20.2 | 2 | `dispatched` | — |
-| Wave 3 | WP-18.3 / WP-20.3 / WP-21.1 | 3 | `dispatched` | — |
+| Wave 3 | WP-18.3 / WP-20.3 / WP-21.1 | 3 | `gates running` | `docs/evidence/waves/W3/` |
 | Wave 4 | WP-19.1 / WP-21.2 / WP-22.1 / WP-24.1 | 4 | `pending` | — |
 | Wave 5 | WP-19.2 / WP-23.1 / WP-24.2+24.3 | 3 | `pending` | — |
 | Wave 6 | WP-19.3 / WP-20.4 / WP-21.3 / WP-22.2 / WP-23.2 / WP-24.5 | 6 | `pending` | — |
@@ -28,7 +28,7 @@
 | WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | 已删 | 已回收 | 已回收 | `merged 1279310`（114 passed / 20 二进制 + gear 5） | `可信 1ff136d` + `增量复核 b81aec6`（阻塞已核销） | ✅ **closed** |
 | WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | 已删 | 已回收 | 已回收 | `merged e00604f`（kernel 207 + app 218 + spec_eval 9；disc32 0.22 s） | `可信 f21bc3b` + `增量复核 0915f72` | ✅ **closed** |
 | WP-18.3 | TNP 进 Trait + OCCT 空腔 + AAG 真几何 | 已删 | 已回收 | 已回收 | `merged fa4f775`（kernel **218/218/273**（含 `--features occt`）+ decompiler 9 + contracts 26，全 0 failed） | `可信 c15c39f`（阻塞 1 → 0）+ `核销 aa61492` | ✅ **closed**（残留 4 条非阻塞随 `OPEN-CAVITY-01` 路由 WP-18.5） |
-| WP-21.1 | HLR 原生曲线 + 阶梯剖/局部放大 | `task/wp-21-1` | `.worktrees/wp-21-1` | `target/wt/wp-21-1` | `merged 07b3f22`（kernel 223/223 双构建；DXF 原生 ARC/ELLIPSE/SPLINE） | `running (review-21-1)` | `in_review` |
+| WP-21.1 | HLR 原生曲线 + 阶梯剖/局部放大 | 已删 | 已回收 | 已回收 | `merged 78d0e17`（kernel **226/226 双构建**；DXF 按规范可读） | `有条件可信 483928f` → `可信 e8ea354`（B1–B5 全关） | ✅ **closed** |
 | WP-20.3 | 双向 AST 重写器 v2 + DSL v2 | 已删 | 已回收 | 已回收 | `merged c8a7d31`（lang **118/118 双构建**；10 条 proven-red；`RewriteOutcome` 只增不改） | `可信 e8be6e0` + `核销 39fab65` + `核销2 8eb8c9e` | ✅ **closed**（1 处已声明的收紧：`upsert_sketch_block` 对开放轮廓由 Ok 变 Err） |
 | WP-18.2 | M17 七通道打通（Path A） | 已删 | 已回收 | 已回收 | `merged 3678fdf`（kernel 216 / app 218 / mcp 78；四通道 exit 0；契约 +266/−0） | `可信 bc8254a` + `核销 a1bca3f` + `门禁修复 81809b1` | ✅ **closed** |
 | WP-20.2 | `.aether` 草图语言 + AST Span + `solve_sketch_json` | 已删 | 已回收 | 已回收 | `merged 89586a9`（lang **92 passed**；环域 rel 1.7e-15；棱台 rel 1.2e-16） | `可信 15810c0` + `核销 834feaa` | ✅ **closed** |
