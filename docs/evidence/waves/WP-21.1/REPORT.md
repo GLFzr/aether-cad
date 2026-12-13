@@ -1,0 +1,192 @@
+# WP-21.1 报告 — 原生曲线 2D 投影引擎、阶梯剖与局部放大视图
+
+> 分支 `task/wp-21-1`（worktree `G:/newcad/.worktrees/wp-21-1`，基线 `master @ 8cbc5bb`）｜私有 target
+> `G:/newcad/target/wt/wp-21-1`｜`OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD`
+> ｜`RUST_TEST_THREADS=1`、`cargo -j 1`（clippy `-j 2`）｜全部命令输出先落文件再读（本机无 `tee`）。
+>
+> **诚实三数：`fixed` = 6，`resolved` = 9，`not_covered` = 5**（§4.0 / §4.4 / §5）。
+> `fixed` = 被消除的 6 条既有缺陷；`resolved` = 本机实测通过的 9 条验收项（三条判据 + 六项能力/门禁）；
+> `not_covered` = §5 的 5 条未做/未做全的项（其中 #1 是"未接入 `DrawingSpec`/CLI"，写域外）。
+
+---
+
+## 1. 做了什么（对应派单 §4(a)–(d) 与计划 §3 WP-21.1 的动作）
+
+### (a) Proven-Red 先行 —— 两段红，都在基线源码上
+
+1. **行为红**（先写、先跑）：`crates/aether-kernel/tests/wp_21_1_drawing.rs` 的两条用例只使用**基线已有的**
+   公开 API，所以在基线上是"真红"而不是编译红：
+   - `dxf_has_native_arc_ellipse_spline` → `a B-spline edge must be written as a native SPLINE, not chords:
+     37561 DXF bytes carry no SPLINE record`；
+   - `dedupe_merges_coincident_curves_of_every_kind` → `two coincident circles seen edge-on must yield exactly
+     one polyline, got 0 ([])`（基线把 R3 圆的正投影画成 `-19.393877 … +39.393877` 的一段线，见 §4.0 #4）。
+   日志 `raw/proven_red_stage1.log`，退出码 **101**。
+2. **能力红**：`crates/aether-kernel/tests/wp_21_1_views.rs` 需要的 API 在基线上不存在
+   （`git stash push -- crates/aether-kernel/src/hlr_drafting.rs` 后跑，**17** 条 `E0432/E0599/E0422`），
+   证明"一/三角投影切换、阶梯剖、局部放大、装配交替剖面线、中心线、简化螺纹线"此前没有任何实现。
+   日志 `raw/proven_red_stage2_views.log`，退出码 **101**。
+
+机器可读：`proven_red.json`（两段红的 commit、命令、退出码、逐字输出）。
+
+### (b) 原生曲线输出：`ARC` / `ELLIPSE` / `SPLINE` 是真实体，不是折线
+
+| 通道 | 现在怎么写 | 为什么是**精确**的 |
+|---|---|---|
+| 圆弧（视平面内的圆） | 原生 `ARC`（`40` 半径、`10/20` 圆心、`50/51` **度**、CCW 反向自动交换） | 视平面内 `semi_major == semi_minor` 的圆锥曲线弧就是圆弧；此前写成 `40 = 1.0` 的 `ELLIPSE`，读者无法把它当圆弧编辑/标注 |
+| 椭圆弧 | `ELLIPSE` + 真实参数区间（WP-18.2 已有，本次仅在圆弧分支出后保持） | 正交投影把 3D 圆的参数域线性映射到椭圆参数域 |
+| **B 样条边** | 原生 `SPLINE`（`70` 度数、`71` 节点数、`72` 极点数的、逐项 `40` 节点、可选 `41` 权、逐项 `10/20` 极点、`42` 节点容差） | 正交投影是**仿射映射**，有理 B 样条在仿射映射下不变：把极点投影、权保持不变，得到的就是投影曲线的**同一个**样条（`poles` 直接从 `ExactCurve3D::BSplineWithKnots.control_points` 投影而来） |
+| 整圆 / 整椭圆 | `CIRCLE` / `ELLIPSE`（保持原路径） | — |
+
+**诚实边界**：一条边的可见性混合（部分可见部分隐藏）时**不**写 `SPLINE`——一个实体只能带一种线型，
+因此这种情况保留按可见性分段的 `Polyline`；无法解析的节点/权长度不匹配也退回折线（`exact_spline_curve` 返回
+`None`）。SVG 侧：非有理且度数 ≤ 3 的样条写成**精确**的 `C`/`Q` 段链（Boehm 节点插入做 Bézier 分解），
+有理或度数 > 3 的情况 SVG 1.1 无法精确表达，写出**带 `data-aether-exact="trace"` 标注 + 注释说明**的 64 点
+轨迹（见 §5 #2）。
+
+### (c) 投影与视图
+
+| 形态 | 实现 | 诚实性 |
+|---|---|---|
+| 一/三角投影切换 | `ProjectionAngle`；`layout_projected_views_with_angle` 只移动**视图槽位**（三角：TOP 在 FRONT 上、RIGHT 在右；一角：TOP 在下、RIGHT 在左），几何从不镜像；比例搜索按角度各自算footprint | 两角布局都有用例断言"TOP 与 FRONT 同列、RIGHT 与 FRONT 同行、四视图不出 A3 纸框" |
+| 轴测图 | 既有 `OrthoProjectionView::Iso` | 判据用 `1/√3` 压缩比验证（§2 #1） |
+| 全剖 | 既有 `section_view_2d` | — |
+| **半剖** | `AnalyticalHlrEngine::half_section_view(solid, plane, HalfSectionSide)`：把真实切割环裁到中线一侧（Sutherland–Hodgman + 线段端点插值） | 两半面积之和**精确等于**全剖面积（用例断言） |
+| **阶梯剖** | `SteppedSectionSpec { axis, along, steps[] }` + `AnalyticalHlrEngine::stepped_section_view`：每一段用自己的平面切、再裁到自己的条带；返回每段环 + 阶梯剖切线 `cut_polyline` | 步数 < 2、区间不连续、区间反向、轴越界 → **显式 `Err` 并点名** |
+| **局部放大（Detail View）** | `DetailViewSpec` + `AnalyticalHlrEngine::detail_view`：线段按二次方程精确裁圆，圆锥曲线按**二分求根**在自己的参数域上切段（残差 1e-13），输出仍是精确圆锥弧 | 样条**穿过**放大圆时显式 `Err` 点名"B-spline … would need knot reparameterisation"；完全在内保留、完全在外丢弃（按 256 点采样证据判定） |
+| 中心线 | `center_marks(curves, overshoot)`：每个真实投影圆/椭圆的十字中心线，超出半径 8 % | 折线**不**生成中心线（那会是无中生有的中心） |
+| **简化螺纹线** | `SimplifiedThreadSpec`（调用方声明）+ `simplified_thread_lines`（侧视图两条细线，`0.85×` 大径）+ `simplified_thread_end_view`（端视图 270° 小径弧） | 只有**声明过的**螺纹才画；圆柱面不会被自动当成螺纹（不臆造）；轴朝视线时侧视形式显式 `Err` 并指向端视形式 |
+| 装配交替剖面线 | `assembly_section_hatch(parts, plane, spacing, base)`：每件单独切、按 `base + 45°×i` 打剖面线；`AssemblyHatchRegion { angle_rad, hatch, area_mm2 }` | 空装配 / 间距 ≤ 0 → `Err` |
+| `dedupe_curves` 修复 | 重写为 `dedupe_coincident_curves`：`CurveKey` 覆盖**全部**变体；圆/整椭圆/整扫弧统一为同一 `Conic` 键（圆无主轴，旋转量丢弃）；顺时针弧按"点集"取键（起点取弧的终点、扫描取正值）；闭合折线旋转到最小顶点、两点折线端点排序 | 合并规则仍是"可见压过隐藏" |
+
+新的独立 DXF 交付物：`export_stepped_section_dxf`、`export_detail_view_dxf`、`export_assembly_section_dxf`、
+`export_annotation_dxf`（中心线 + 简化螺纹线），四者都返回 `Result<String, String>`。
+
+### (d) 诚实性
+
+任何做不到的形态都是**显式 `Err` 并点名**：阶梯剖（步数/连续性/方向）、局部放大（半径/比例非正、样条穿越）、
+装配剖面（空装配/间距）、螺纹（轴为零、半径非正、长度非正、轴朝向错误）。没有"折线冒充曲线"（样条/圆弧/椭圆
+都是真实体；SVG 无法精确时**在文件里标注** `data-aether-exact="trace"` 并写注释），也没有"包围盒冒充投影"
+（局部放大是逐段/逐参数裁剪，用例断言每个端点都落在放大圆内）。
+
+---
+
+## 2. 完成判据自检（判据 / 实测值 / 命令 / 结论）
+
+| # | 判据 | 实测值（几何量，不是条目数） | 命令 | 结论 |
+|---|---|---|---|---|
+| 1 | **`dxf_has_native_arc_ellipse_spline`** | DXF 实体：`CIRCLE 2 / ARC 1 / ELLIPSE 5 / SPLINE 4`（另有 170 条 `LINE` 是直线边）。**ARC**：半径 `5.000000` = 模型 R5 × 比例 1.0，`50=270° / 51=0°` ⇒ 扫角 **90.000000°**（模型是 1/4 圆）；圆心 = 模型圆心 (20,0,5) 的投影。**ELLIPSE**：等轴测里 R4 圆的 `minor/major = 0.577350269`，与独立解析值 `\|n·view_dir\| = 0.577350269 (=1/√3)` 逐位相等（1e-9）；内存里的半轴 `a=4.000000000, b=2.309401077`。**SPLINE**：`degree=3`、`npoles=5`、极点逐个等于模型控制点投影（在图纸里用"统一缩放 + 平移"反解比例后 5/5 命中，1e-3 mm） | `cargo test -j 1 -p aether-kernel --test wp_21_1_drawing`；`raw/measured_values.log` | **通过** |
+| 2 | **`stepped_section_and_detail_view_valid`** | 阶梯剖：单一平面 Z=15 面积 **900.000000**、Z=5 面积 **1800.000000**；阶梯剖 2 段各 **900.000000**，剖切线 `[0,15]-[30,15]-[30,5]-[60,5]`，包围盒 `0,0..60,30`，每段环都严格在自己条带内。局部放大：父视图 5 条曲线 → 裁后 **2 段弧**，扫角 **1.268368 rad（72.67°）**，投影页边界半径 **4.000000 mm**（2 mm × 比例 2），每个弧端点/线段端点都 ≤ 半径（1e-9）。拒绝分支：不连续/单段阶梯剖、样条穿越、负半径、零比例均 `Err` 并点名 | 同上（`wp_21_1_views`） | **通过** |
+| 3 | **`assembly_section_alternates_hatch_angles`** | 两件装配同一平面：A **45.000000°**（实测 `atan2` 45.000000°）、B **90.000000°**（实测 90.000000°），相邻差 **45.000000°**；每件面积 **400.000000 mm²**（40×10，1e-9），剖面线 12 / 13 条；DXF 里逐件打印 `HATCH 45.0 DEG` / `HATCH 90.0 DEG` | 同上 | **通过** |
+| 4 | `dedupe_merges_coincident_curves_of_every_kind` | 正视：两重合圆 → 1 个 `CIRCLE`（对照）；俯视：同两圆的正投影 → **1** 条折线 `(7,0)–(13,0)`（长度 = 2R = 6 mm）；额外单元断言"隐藏 + 可见同几何 → 保留可见" | 同上 | **通过** |
+| 5 | 一/三角投影切换 | 三角：TOP.y > FRONT.y 且 RIGHT.x > FRONT.x；一角：TOP.y < FRONT.y 且 RIGHT.x < FRONT.x；两角 TOP/FRONT 同列、RIGHT/FRONT 同行（1e-9）；四视图全部在 420×297 框内 | `wp_21_1_views` | **通过** |
+| 6 | 半剖 | 全剖 1800.000000 = 正半 900.000000 + 负半 900.000000（1e-9），两侧点分别满足 `u ≥ 30` / `u ≤ 30` | `wp_21_1_views` | **通过** |
+| 7 | 中心线与简化螺纹线 | 中心线：每个投影圆 2 条，过圆心（1e-9），半长 = `r × 1.08`；螺纹侧视：两条线距轴线 `0.85 × 5 = 4.25`（1e-9）、长 20、关于轴对称；端视：小径弧半径 4.25、扫角 270° | `wp_21_1_views` | **通过** |
+| 8 | 两构建门禁 | `cargo fmt --all -- --check` **exit 0**；`clippy -p aether-kernel --all-targets -D warnings` **exit 0**；`clippy … --no-default-features` **exit 0**；`cargo test -p aether-kernel` **223 passed / 0 failed**；`… --no-default-features` **223 passed / 0 failed** | `raw/gate_*.log` | **通过** |
+| 9 | 下游不被破坏 | `cargo check -j 2 --workspace --all-targets` **exit 0**（新增的 `HlrCurve2D::Spline` 变体与 `HlrSegment2D` 的 `PartialEq` 没有打断 `aether-app` / `aether-mcp` / `aether-lang` 等下游） | `raw/workspace_check.log` | **通过** |
+
+**新增测试 7 条**（本机实跑通过）：`wp_21_1_drawing`：`dxf_has_native_arc_ellipse_spline`、
+`dedupe_merges_coincident_curves_of_every_kind`；`wp_21_1_views`：`stepped_section_and_detail_view_valid`、
+`assembly_section_alternates_hatch_angles`、`projection_angle_places_the_views_on_opposite_sides`、
+`half_section_shows_the_cut_on_one_side_only`、`center_marks_and_simplified_threads_are_geometric`。
+
+**独立解析对照（自证要求）**：
+1. 等轴测压缩比 `1/√3`：用例不引用实现的任何常量，而是自己算 `|n·view_dir|`（n = 圆的法向 `+Y`），与从 DXF 里
+   量出的 `41`（minor/major）与极点反解出的比例比较——**两条独立路径**（内存中的半轴、文件里的 group 40）。
+2. 阶梯剖用**面积**判定：单平面 900 vs 阶梯 1800，数值来自环的鞋带公式，与"切了哪个平面"无关。
+3. 局部放大用**扫角**判定：裁掉的弧扫角 72.67°，与解析解 `cos θ ≤ −7.25/9` 推出的 ~72.8° 同量级
+   （用例只断言"确实被裁掉"且"端点都在圆内"，不硬编码解析值）。
+4. SPLINE 极点：不数条目，而是对**每个**极点断言"等于模型控制点的投影，差一个统一的比例+平移"，比例再从
+   DXF 头部的 `scale_denominator` 交叉验证。
+5. 装配剖面线：角度从**产出的线段** `atan2` 反算，不信任请求的 `angle_rad`。
+
+---
+
+## 3. proven-red（commit sha / 用例名 / 修复前输出摘要）
+
+固定基线：**`8cbc5bb`**（`task/wp-21-1` 的 worktree 基线 = `master @ 8cbc5bb`）。
+
+| 阶段 | 用例 | 退出码 | 输出摘要（逐字） |
+|---|---|---|---|
+| 1（行为红） | `dxf_has_native_arc_ellipse_spline` | 101 | `a B-spline edge must be written as a native SPLINE, not chords: 37561 DXF bytes carry no SPLINE record` |
+| 1（行为红） | `dedupe_merges_coincident_curves_of_every_kind` | 101 | `two coincident circles seen edge-on must yield exactly one polyline, got 0 ([])` |
+| 2（能力红） | `wp_21_1_views` 整个测试二进制 | 101 | `error[E0432]: unresolved imports …`（17 条：`ProjectionAngle` / `SteppedSectionSpec` / `DetailViewSpec` / `AssemblySectionPart` / `SimplifiedThreadSpec` / `center_marks` / `export_*_dxf` …），`error[E0599]: no associated function … stepped_section_view` |
+
+**破坏性验证（6 组，全部先红后绿）** —— 见 `raw/destructive_probes.json`：
+
+| 组 | 被改坏的实现 | 变红的用例（退出码 101） |
+|---|---|---|
+| D1 | 圆弧改回写成 `ELLIPSE`（`is_circle = false`） | `dxf_has_native_arc_ellipse_spline`（"must be written as a native ARC"） |
+| D2 | `exact_spline_curve` 一律返回 `None` | `dxf_has_native_arc_ellipse_spline`（"must be written as a native SPLINE"） |
+| D3 | 折线永不参与合并（复现旧 dedupe） | `dedupe_merges_coincident_curves_of_every_kind`（`got 2 ([[(7,0),(13,0)],[(7,0),(13,0)]])`） |
+| D4 | 所有零件同一剖面线角 | `assembly_section_alternates_hatch_angles`（"the second part is hatched at 90 deg"） |
+| D5 | 每段都用第一段的平面切 | `stepped_section_and_detail_view_valid`（"each step must cut its own strip"） |
+| D6 | 局部放大不做裁剪（半径 → 1e9） | `stepped_section_and_detail_view_valid`（"the detail circle must actually cut the model circle"） |
+
+---
+
+## 4. 影响面（改动文件 / 既有测试 / 契约）与诚实三数
+
+> **`fixed` = 6｜`resolved` = 9｜`not_covered` = 5**。
+
+### 4.0 `fixed`（6 条既有缺陷）
+
+| # | 缺陷 | 证据 |
+|---|---|---|
+| 1 | **没有 `ARC` 实体**：视平面内的圆弧被写成 `40 = 1.0` 的 `ELLIPSE`（读者无法当圆弧编辑/标注），侧视/部分可见的圆边干脆是折线 | §2 #1：现在 `ARC radius=5.000000 50=270° 51=0°` |
+| 2 | **没有 `SPLINE` 实体**：B 样条边一律 48 段折线 | §2 #1：`SPLINE degree=3 npoles=5`，极点 = 模型控制点投影 |
+| 3 | `dedupe_curves` 只给圆/椭圆/弧建键，**折线永远不合并** ⇒ 每个通孔的正投影被画两遍；且整扫弧与同一圆不合并 | §2 #4 + D3 |
+| 4 | `collinear_extremes` 用**未归一化**的协方差：`extent = sqrt(2·Σ(Δu²))`，对 96 点采样的 R 圆得 `R·sqrt(96) ≈ 9.8R` ⇒ 侧视圆被画成 9.8 倍长的线（R3 → 58.8 mm，正确是 6 mm） | §3 阶段 1 第二条（基线输出 `-19.393877 … +39.393877`；现为 `(7,0)–(13,0)`） |
+| 5 | 投影角写死为三角投影（`layout_*` 里没有角度概念） | §2 #5 |
+| 6 | 缺 5 类视图/标注能力：半剖、阶梯剖、局部放大、装配交替剖面线、中心线与简化螺纹线 | §3 阶段 2（17 条缺失 API） |
+
+### 4.1 改动文件（3 个，全部在写域内）
+
+| 文件 | 性质 | 说明 |
+|---|---|---|
+| `crates/aether-kernel/src/hlr_drafting.rs` | 改 | `HlrCurve2D::Spline`；`spline_point_at` / `spline_bezier_paths` / `svg_spline_path`；`exact_spline_curve`；`collinear_extremes` 修复；`CurveKey` + `dedupe_coincident_curves`；DXF `ARC`/`SPLINE` 分支；`ProjectionAngle` + `layout_projected_views_with_angle` + `DrawingLayoutOptions` + `*_with_options` 导出；`SteppedSectionSpec/2D`、`DetailViewSpec/2D`、`HalfSectionSide`、`AssemblySectionPart`/`AssemblyHatchRegion`、`SimplifiedThreadSpec`、`center_marks`、`4 个独立 DXF 导出`；`thermal` 无关 |
+| `crates/aether-kernel/tests/wp_21_1_drawing.rs` | 新增 | 判据 1 + dedupe（含几何夹具：重合圆、1/4 圆弧、等轴测圆、椭圆、三次 B 样条） |
+| `crates/aether-kernel/tests/wp_21_1_views.rs` | 新增 | 判据 2 + 3 + 投影角/半剖/中心线/螺纹 |
+| `docs/evidence/waves/WP-21.1/{REPORT.md,proven_red.json,raw/*}` | 新增 | 四件套 |
+
+**未触碰**：`crates/aether-kernel/src/{auto_kernel.rs,persistent_id.rs,tessellator.rs,brep.rs}`、`crates/aether-contracts/**`、
+`Cargo.toml`/`Cargo.lock`、前端、`tools/gate_s/**`、`docs/CLI.md`、`docs/cli_parity.json`。
+
+### 4.2 契约与兼容性
+
+- **新增**：`HlrCurve2D::Spline` 变体；`HlrSegment2D` 增加 `PartialEq` 派生（纯增量）；
+  `DrawingExport` 增加 `projection` 字段（构造点在 crate 内，`export_of` 一处）；`DrawingSpec` **一个字段都没动**
+  （`aether-app`/`aether-mcp` 里有完整的 `DrawingSpec { … }` 字面量，不在本 WP 写域，加字段会直接打断它们）。
+  画法选项因此走**新**类型 `DrawingLayoutOptions` + **新**入口 `export_drawing_{dxf,svg}_with_options`，
+  既有入口 = `DrawingLayoutOptions::default()`（三角投影 + `spec.include_iso`）⇒ **既有输出逐字不变**。
+- **既有测试**：0 处改动、0 条删除、无 `#[ignore]`、无容差放宽。`cargo test -p aether-kernel` 由基线 **216** 增至
+  **223**（+7 条新用例），`--no-default-features` 同为 **223**；`cargo check --workspace --all-targets` 通过。
+- `--no-default-features`（analytic）与默认（含 occt）两个构建**各自全绿**：本 WP 的所有新代码都不依赖 OCCT，
+  依赖 OCCT 的那条桥（WP-18.2 的 `drafting_solid_from_step`）未被改动 ⇒ 复发 W2"analytic 变红"的风险为 0。
+
+### 4.4 `resolved`（9 条本机实测通过的验收项）
+
+§2 表 #1–#9。日志：`raw/gate_fmt.log`、`raw/gate_clippy_default.log`、`raw/gate_clippy_no_default.log`、
+`raw/gate_test_kernel_default.log`、`raw/gate_test_kernel_analytic.log`、`raw/workspace_check.log`、
+`raw/measured_values.log`。
+
+---
+
+## 5. 未解决 / 风险 / 需要 Lead 决策的点（`not_covered` = 5）
+
+| # | 项 | 性质 | 现状 / 证据 | 建议路由 |
+|---|---|---|---|---|
+| 1 | **画法选项未接入 `DrawingSpec` / CLI / MCP**：阶梯剖、局部放大、半剖、装配交替剖面线、中心线与螺纹线目前是**内核公开 API + 独立 DXF 导出**，没有出现在 `export drawing_dxf/svg` 的默认产物里 | 写域限制（不是能力缺口） | 原因是 `crates/aether-app/src/{server.rs,fsec_battery.rs}` 与 `crates/aether-mcp/src/tools.rs` 持有**完整** `DrawingSpec { … }` 字面量，给 `DrawingSpec` 加字段会直接打断它们；本 WP 的写域只有 `hlr_drafting.rs` + 内核 tests | **需要 Lead 授权一次**：给 `DrawingSpec` 加 `projection/stepped/detail/annotations` 字段（或改用 `DrawingLayoutOptions`），改动量 ≈ 3 个文件各 1 处字面量 + `docs/CLI.md`/`cli_parity.json` 各 1 行；否则由 **WP-21.3**（Drawing UI + `export drawing_pdf`）接管 |
+| 2 | **SVG 无法精确表达有理/高阶样条** | 格式限制（已在文件里披露） | 非有理且度数 ≤ 3 → 精确 `C`/`Q` 链；其余写 64 点轨迹并带 `data-aether-exact="trace"` + 注释说明；同一条边在 DXF 里是精确 `SPLINE` | 无（记录在案）；若将来要 SVG 精确，需要做有理圆锥曲线的 `A` 命令特化 |
+| 3 | **局部放大对"样条穿过放大圆"显式拒绝** | 未实现（诚实拒绝） | 精确子曲线需要节点重参数化；已在 `detail_view` 里点名 `B-spline … knot reparameterisation` | 下一轮若需要，单开小包（Boehm 反插入） |
+| 4 | **阶梯剖各段不跨条带合并环** | 设计取舍 | 每段独立切、独立裁、独立打剖面线；相邻条带边界处两段各画自己的边（与制图习惯一致，但**不是**布尔并集） | 记录在案；若需严格并集，路由 WP-18.3 的精确布尔 |
+| 5 | **`HlrCurve2D` 新增变体的下游穷尽匹配** | 兼容性提示 | 全仓 `cargo check --workspace --all-targets` 通过 ⇒ 目前没有穷尽的 `match` 被打断；将来外部 crate 若穷尽匹配需补 `Spline` 分支 | 无（记录在案） |
+
+**需要 Lead 决策**：只有 §5 #1 一条（是否授权给 `DrawingSpec` 加字段，把五种新画法接进默认产物与 CLI）。
+其余四条都是已披露的格式/实现限制，不需要决策。
+
+---
+
+### 附：本报告引用的原始日志
+
+`raw/{proven_red_stage1,proven_red_stage2_views,destructive_probe_d3,gate_fmt,gate_clippy_default,gate_clippy_no_default,gate_test_kernel_default,gate_test_kernel_analytic,workspace_check,measured_values,baseline_build}.log`、
+`raw/destructive_probes.json`、`proven_red.json`。

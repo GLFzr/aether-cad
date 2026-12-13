@@ -1,0 +1,223 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1\crates\aether-kernel)
+error[E0432]: unresolved imports `aether_kernel::hlr_drafting::assembly_hatch_angle`, `aether_kernel::hlr_drafting::assembly_section_hatch`, `aether_kernel::hlr_drafting::center_marks`, `aether_kernel::hlr_drafting::export_detail_view_dxf`, `aether_kernel::hlr_drafting::export_stepped_section_dxf`, `aether_kernel::hlr_drafting::simplified_thread_end_view`, `aether_kernel::hlr_drafting::simplified_thread_lines`, `aether_kernel::hlr_drafting::AssemblySectionPart`, `aether_kernel::hlr_drafting::DetailViewSpec`, `aether_kernel::hlr_drafting::HalfSectionSide`, `aether_kernel::hlr_drafting::ProjectionAngle`, `aether_kernel::hlr_drafting::SimplifiedThreadSpec`, `aether_kernel::hlr_drafting::SteppedDirection`, `aether_kernel::hlr_drafting::SteppedSectionSpec`, `aether_kernel::hlr_drafting::SteppedSectionStep`, `aether_kernel::hlr_drafting::ADJACENT_HATCH_ANGLE_STEP_RAD`, `aether_kernel::hlr_drafting::SIMPLIFIED_THREAD_MINOR_DIAMETER_RATIO`
+  --> crates\aether-kernel\tests\wp_21_1_views.rs:11:5
+   |
+11 |     assembly_hatch_angle, assembly_section_hatch, center_marks, export_detail_view_dxf, export_stepped_section_dxf,
+   |     ^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^ no `export_stepped_section_dxf` in `hlr_drafting`
+   |     |                     |                       |             |
+   |     |                     |                       |             no `export_detail_view_dxf` in `hlr_drafting`
+   |     |                     |                       no `center_marks` in `hlr_drafting`
+   |     |                     no `assembly_section_hatch` in `hlr_drafting`
+   |     no `assembly_hatch_angle` in `hlr_drafting`
+12 |     simplified_thread_end_view, simplified_thread_lines, AnalyticalHlrEngine, AssemblySectionPart,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^                       ^^^^^^^^^^^^^^^^^^^ no `AssemblySectionPart` in `hlr_drafting`
+   |     |                           |
+   |     |                           no `simplified_thread_lines` in `hlr_drafting`
+   |     no `simplified_thread_end_view` in `hlr_drafting`
+13 |     DetailViewSpec, HalfSectionSide, HlrCurve2D, OrthoProjectionView, ProjectionAngle, SectionPlane,
+   |     ^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^                                   ^^^^^^^^^^^^^^^
+   |     |               |
+   |     |               no `HalfSectionSide` in `hlr_drafting`
+   |     no `DetailViewSpec` in `hlr_drafting`
+14 |     SimplifiedThreadSpec, SteppedDirection, SteppedSectionSpec, SteppedSectionStep, ViewBasis,
+   |     ^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^
+15 |     ADJACENT_HATCH_ANGLE_STEP_RAD, SIMPLIFIED_THREAD_MINOR_DIAMETER_RATIO,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0425]: cannot find type `AssemblyHatchRegion` in module `aether_kernel::hlr_drafting`
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:446:59
+    |
+446 |     let measured = |region: &aether_kernel::hlr_drafting::AssemblyHatchRegion| -> f64 {
+    |                                                           ^^^^^^^^^^^^^^^^^^^ not found in `aether_kernel::hlr_drafting`
+
+error[E0425]: cannot find function `export_assembly_section_dxf` in module `aether_kernel::hlr_drafting`
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:491:44
+    |
+491 |     let dxf = aether_kernel::hlr_drafting::export_assembly_section_dxf(&parts, plane, 3.0)
+    |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not found in `aether_kernel::hlr_drafting`
+
+error[E0422]: cannot find struct, variant or union type `DrawingLayoutOptions` in module `aether_kernel::hlr_drafting`
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:585:48
+    |
+585 |     let options = aether_kernel::hlr_drafting::DrawingLayoutOptions {
+    |                                                ^^^^^^^^^^^^^^^^^^^^ not found in `aether_kernel::hlr_drafting`
+
+error[E0425]: cannot find function `export_annotation_dxf` in module `aether_kernel::hlr_drafting`
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:732:44
+    |
+732 |     let dxf = aether_kernel::hlr_drafting::export_annotation_dxf(&front, &[thread.clone()])
+    |                                            ^^^^^^^^^^^^^^^^^^^^^ not found in `aether_kernel::hlr_drafting`
+
+error[E0599]: no associated function or constant named `stepped_section_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:238:40
+    |
+238 |     let stepped = AnalyticalHlrEngine::stepped_section_view(&solid, &spec).expect("the stepped section must build");
+    |                                        ^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+error[E0599]: no associated function or constant named `stepped_section_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:292:38
+    |
+292 |     let error = AnalyticalHlrEngine::stepped_section_view(&solid, &broken)
+    |                                      ^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+error[E0599]: no associated function or constant named `stepped_section_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:308:30
+    |
+308 |         AnalyticalHlrEngine::stepped_section_view(&solid, &one_step).is_err(),
+    |                              ^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+error[E0599]: no associated function or constant named `detail_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:333:39
+    |
+333 |     let detail = AnalyticalHlrEngine::detail_view(&front, &spec).expect("the detail view must build");
+    |                                       ^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+error[E0614]: type `bool` cannot be dereferenced
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:360:20
+    |
+360 |                 if *ccw && delta < 0.0 {
+    |                    ^^^^ can't be dereferenced
+
+error[E0614]: type `bool` cannot be dereferenced
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:362:28
+    |
+362 |                 } else if !*ccw && delta > 0.0 {
+    |                            ^^^^ can't be dereferenced
+
+error[E0614]: type `f64` cannot be dereferenced
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:366:29
+    |
+366 |                 for phi in [*start_angle_rad, *end_angle_rad] {
+    |                             ^^^^^^^^^^^^^^^^ can't be dereferenced
+
+error[E0614]: type `f64` cannot be dereferenced
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:366:47
+    |
+366 |                 for phi in [*start_angle_rad, *end_angle_rad] {
+    |                                               ^^^^^^^^^^^^^^ can't be dereferenced
+
+error[E0624]: associated function `arc_point_at` is private
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:367:45
+    |
+367 |                     let point = HlrCurve2D::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, phi);
+    |                                             ^^^^^^^^^^^^ private associated function
+    |
+   ::: crates\aether-kernel\src\hlr_drafting.rs:191:5
+    |
+191 |     fn arc_point_at(center: Point2<f64>, semi_major: f64, semi_minor: f64, rotation_rad: f64, phi: f64) -> Point2<f64> {
+    |     ------------------------------------------------------------------------------------------------------------------ private associated function defined here
+
+error[E0614]: type `f64` cannot be dereferenced
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:367:67
+    |
+367 |                     let point = HlrCurve2D::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, phi);
+    |                                                                   ^^^^^^^^^^^ can't be dereferenced
+
+error[E0614]: type `f64` cannot be dereferenced
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:367:80
+    |
+367 |                     let point = HlrCurve2D::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, phi);
+    |                                                                                ^^^^^^^^^^^ can't be dereferenced
+
+error[E0614]: type `f64` cannot be dereferenced
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:367:93
+    |
+367 |                     let point = HlrCurve2D::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, phi);
+    |                                                                                             ^^^^^^^^^^^^^ can't be dereferenced
+
+error[E0308]: mismatched types
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:367:58
+    |
+367 |                     let point = HlrCurve2D::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, phi);
+    |                                 ------------------------ ^^^^^^^ expected `OPoint<f64, Const<2>>`, found `XY<f64>`
+    |                                 |
+    |                                 arguments to this function are incorrect
+    |
+    = note: expected struct `OPoint<f64, nalgebra::Const<2>>`
+               found struct `XY<f64>`
+note: associated function defined here
+   --> crates\aether-kernel\src\hlr_drafting.rs:191:8
+    |
+191 |     fn arc_point_at(center: Point2<f64>, semi_major: f64, semi_minor: f64, rotation_rad: f64, phi: f64) -> Point2<f64> {
+    |        ^^^^^^^^^^^^
+
+error[E0599]: no method named `norm` found for struct `OPoint<f64, nalgebra::Const<2>>` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:368:58
+    |
+368 |                     let distance = (point - spec.center).norm();
+    |                                                          ^^^^ method not found in `OPoint<f64, nalgebra::Const<2>>`
+    |
+help: one of the expressions' fields has a method of the same name
+    |
+368 |                     let distance = (point - spec.center).coords.norm();
+    |                                                          +++++++
+
+error[E0599]: no associated function or constant named `detail_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:400:38
+    |
+400 |     let error = AnalyticalHlrEngine::detail_view(&front, &spline_spec)
+    |                                      ^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+error[E0599]: no associated function or constant named `detail_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:410:34
+    |
+410 |     assert!(AnalyticalHlrEngine::detail_view(&front, &bad).is_err());
+    |                                  ^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+error[E0599]: no associated function or constant named `detail_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:413:34
+    |
+413 |     assert!(AnalyticalHlrEngine::detail_view(&front, &bad).is_err());
+    |                                  ^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+error[E0599]: no associated function or constant named `three_view_layout_in_projection` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:508:38
+    |
+508 |     let third = AnalyticalHlrEngine::three_view_layout_in_projection(&solid, ProjectionAngle::ThirdAngle, false);
+    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+    |
+help: there is an associated function `three_view_layout` with a similar name
+   --> crates\aether-kernel\src\hlr_drafting.rs:873:5
+    |
+873 |     pub fn three_view_layout(solid: &BRepSolid) -> ThreeViewLayout {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no associated function or constant named `three_view_layout_in_projection` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:509:38
+    |
+509 |     let first = AnalyticalHlrEngine::three_view_layout_in_projection(&solid, ProjectionAngle::FirstAngle, false);
+    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+    |
+help: there is an associated function `three_view_layout` with a similar name
+   --> crates\aether-kernel\src\hlr_drafting.rs:873:5
+    |
+873 |     pub fn three_view_layout(solid: &BRepSolid) -> ThreeViewLayout {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no associated function or constant named `export_drawing_dxf_with_options` found for struct `AnalyticalHlrEngine` in the current scope
+    --> crates\aether-kernel\tests\wp_21_1_views.rs:589:39
+     |
+ 589 |     let export = AnalyticalHlrEngine::export_drawing_dxf_with_options(&solid, &[], &spec, &options);
+     |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+     |
+help: there is an associated function `export_drawing_dxf` with a similar name
+    --> crates\aether-kernel\src\hlr_drafting.rs:4281:5
+     |
+4281 |     pub fn export_drawing_dxf(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0599]: no associated function or constant named `half_section_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:605:41
+    |
+605 |     let positive = AnalyticalHlrEngine::half_section_view(&solid, plane, HalfSectionSide::PositiveU);
+    |                                         ^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+error[E0599]: no associated function or constant named `half_section_view` found for struct `AnalyticalHlrEngine` in the current scope
+   --> crates\aether-kernel\tests\wp_21_1_views.rs:606:41
+    |
+606 |     let negative = AnalyticalHlrEngine::half_section_view(&solid, plane, HalfSectionSide::NegativeU);
+    |                                         ^^^^^^^^^^^^^^^^^ associated function or constant not found in `AnalyticalHlrEngine`
+
+Some errors have detailed explanations: E0308, E0422, E0425, E0432, E0599, E0614, E0624.
+For more information about an error, try `rustc --explain E0308`.
+error: could not compile `aether-kernel` (test "wp_21_1_views") due to 27 previous errors

@@ -109,7 +109,7 @@ impl ViewBasis {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HlrSegment2D {
     pub p1: Point2<f64>,
     pub p2: Point2<f64>,
@@ -164,6 +164,28 @@ pub enum HlrCurve2D {
         ccw: bool,
         layer: HlrLineLayer,
     },
+    /// **Exact** B-spline in view coordinates (WP-21.1).
+    ///
+    /// An orthographic projection is an affine map, and a (rational) B-spline is invariant under
+    /// affine maps: the projection of the curve is the *same* spline with its poles projected and
+    /// its weights unchanged. An exact B-spline edge is therefore carried here with the model's own
+    /// degree, knot vector, weights and projected poles, and the DXF writer emits a native
+    /// `SPLINE` entity — no chord approximation is involved.
+    ///
+    /// A spline edge whose visibility is mixed (partly visible, partly hidden) is **not** carried
+    /// here: one `SPLINE` entity carries one line style, so a mixed run keeps the per-run
+    /// `Polyline` output instead of pretending the whole curve has one style.
+    Spline {
+        /// Polynomial degree of the model edge (DXF allows 1..=10).
+        degree: usize,
+        /// One pole per model control point, projected into view coordinates.
+        poles: Vec<Point2<f64>>,
+        /// Flattened knot vector (`poles.len() + degree + 1` values).
+        knots: Vec<f64>,
+        /// One weight per pole; all `1.0` for a non-rational B-spline.
+        weights: Vec<f64>,
+        layer: HlrLineLayer,
+    },
 }
 
 impl HlrCurve2D {
@@ -172,7 +194,8 @@ impl HlrCurve2D {
             Self::Circle { layer, .. }
             | Self::Ellipse { layer, .. }
             | Self::Polyline { layer, .. }
-            | Self::Arc { layer, .. } => *layer,
+            | Self::Arc { layer, .. }
+            | Self::Spline { layer, .. } => *layer,
         }
     }
 
@@ -181,14 +204,21 @@ impl HlrCurve2D {
             Self::Circle { layer, .. }
             | Self::Ellipse { layer, .. }
             | Self::Polyline { layer, .. }
-            | Self::Arc { layer, .. } => {
+            | Self::Arc { layer, .. }
+            | Self::Spline { layer, .. } => {
                 *layer = new_layer;
             }
         }
     }
 
     /// The point of an [`Self::Arc`] at parameter `phi` (ellipse frame, before rotation).
-    fn arc_point_at(center: Point2<f64>, semi_major: f64, semi_minor: f64, rotation_rad: f64, phi: f64) -> Point2<f64> {
+    pub fn arc_point_at(
+        center: Point2<f64>,
+        semi_major: f64,
+        semi_minor: f64,
+        rotation_rad: f64,
+        phi: f64,
+    ) -> Point2<f64> {
         let (s, c) = phi.sin_cos();
         let local = Vector2::new(semi_major * c, semi_minor * s);
         let (sr, cr) = rotation_rad.sin_cos();
@@ -276,8 +306,163 @@ impl HlrCurve2D {
                     })
                     .collect()
             }
+            Self::Spline {
+                degree,
+                poles,
+                knots,
+                weights,
+                ..
+            } => {
+                // 33 points evaluated on the **exact** spline (de Boor), not on its control polygon:
+                // the control hull over-estimates the bounding box of a convex-hull-tight curve.
+                let (first, last) = match (knots.first(), knots.last()) {
+                    (Some(first), Some(last)) if last > first => (*first, *last),
+                    _ => return poles.clone(),
+                };
+                (0..=32)
+                    .filter_map(|i| {
+                        let t = first + (last - first) * (i as f64) / 32.0;
+                        spline_point_at(*degree, poles, knots, weights, t)
+                    })
+                    .collect()
+            }
         }
     }
+}
+
+/// Evaluate a (possibly rational) B-spline at parameter `t` with the de Boor algorithm.
+///
+/// Returns `None` for a malformed triple (control points / knots / weights of inconsistent length)
+/// or a parameter outside the knot domain, so a caller never draws a fabricated point.
+fn spline_point_at(
+    degree: usize,
+    poles: &[Point2<f64>],
+    knots: &[f64],
+    weights: &[f64],
+    t: f64,
+) -> Option<Point2<f64>> {
+    let n = poles.len();
+    if degree == 0 || n < degree + 1 || knots.len() != n + degree + 1 || weights.len() != n {
+        return None;
+    }
+    let first = knots[degree];
+    let last = knots[n];
+    if !t.is_finite() || !first.is_finite() || !last.is_finite() {
+        return None;
+    }
+    let t = t.clamp(first, last);
+    // Knot span index by bisection (`knots[degree] <= t <= knots[n]`).
+    let mut span = degree;
+    let mut lo = degree;
+    let mut hi = n;
+    while hi - lo > 1 {
+        let mid = (lo + hi) / 2;
+        if t < knots[mid] {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    span = span.max(lo).min(n - 1);
+    // Homogeneous de Boor: (w.x, w.y, w).
+    let mut d: Vec<[f64; 3]> = (0..=degree)
+        .map(|j| {
+            let index = span + j - degree;
+            let w = weights.get(index).copied().unwrap_or(1.0);
+            [poles[index].x * w, poles[index].y * w, w]
+        })
+        .collect();
+    for r in 1..=degree {
+        for j in (r..=degree).rev() {
+            let index = span + j - degree;
+            let denominator = knots[index + degree + 1 - r] - knots[index];
+            let alpha = if denominator.abs() > 1e-300 {
+                (t - knots[index]) / denominator
+            } else {
+                0.0
+            };
+            let (previous, current) = (d[j - 1], d[j]);
+            d[j] = [
+                (1.0 - alpha) * previous[0] + alpha * current[0],
+                (1.0 - alpha) * previous[1] + alpha * current[1],
+                (1.0 - alpha) * previous[2] + alpha * current[2],
+            ];
+        }
+    }
+    let w = d[degree][2];
+    if !w.is_finite() || w.abs() < 1e-300 {
+        return None;
+    }
+    let point = Point2::new(d[degree][0] / w, d[degree][1] / w);
+    point.coords.iter().all(|c| c.is_finite()).then_some(point)
+}
+
+/// The exact Bézier decomposition of a **non-rational** B-spline of degree 1..=3.
+///
+/// SVG 1.1 has no spline primitive, so the exact representation of a B-spline there is a chain of
+/// Bézier paths. The decomposition is exact (Boehm knot insertion until every interior knot has
+/// multiplicity `degree`, after which consecutive `degree + 1` poles are the Bézier control
+/// points). `None` means "SVG cannot express this curve exactly" — a rational spline or a degree
+/// above 3 — and the caller must disclose a chord fallback rather than claim exactness.
+fn spline_bezier_paths(
+    degree: usize,
+    poles: &[Point2<f64>],
+    knots: &[f64],
+    weights: &[f64],
+) -> Option<Vec<Vec<Point2<f64>>>> {
+    let n = poles.len();
+    if degree == 0 || degree > 3 || n < degree + 1 || knots.len() != n + degree + 1 {
+        return None;
+    }
+    if weights.len() != n || weights.iter().any(|w| (w - 1.0).abs() > 1e-12) {
+        return None;
+    }
+    let mut poles: Vec<Point2<f64>> = poles.to_vec();
+    let mut knots: Vec<f64> = knots.to_vec();
+    // Interior knot values and their multiplicities.
+    let mut interior: Vec<(f64, usize)> = Vec::new();
+    for &knot in knots.iter().take(n + 1).skip(degree + 1) {
+        match interior.last_mut() {
+            Some((value, count)) if (*value - knot).abs() < 1e-12 => *count += 1,
+            _ => interior.push((knot, 1)),
+        }
+    }
+    for (value, multiplicity) in interior {
+        for _ in multiplicity..degree {
+            // Boehm: insert `value` once.
+            let k = knots.iter().rposition(|k| *k <= value + 1e-12)?;
+            let mut inserted: Vec<Point2<f64>> = Vec::with_capacity(poles.len() + 1);
+            for j in 0..=poles.len() {
+                if j <= k - degree {
+                    inserted.push(poles[j]);
+                } else if j >= k {
+                    inserted.push(poles[(j - 1).min(poles.len() - 1)]);
+                } else {
+                    let denominator = knots[j + degree] - knots[j];
+                    let alpha = if denominator.abs() > 1e-300 {
+                        (value - knots[j]) / denominator
+                    } else {
+                        0.0
+                    };
+                    inserted.push(Point2::from(
+                        poles[j - 1].coords * (1.0 - alpha) + poles[j].coords * alpha,
+                    ));
+                }
+            }
+            let position = knots.iter().position(|k| *k > value + 1e-12)?;
+            knots.insert(position, value);
+            poles = inserted;
+        }
+    }
+    if poles.len() < degree + 1 {
+        return None;
+    }
+    Some(
+        poles
+            .windows(degree + 1)
+            .map(|w| w.to_vec())
+            .collect::<Vec<Vec<Point2<f64>>>>(),
+    )
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1821,6 +2006,12 @@ fn collinear_extremes(points: &[Point2<f64>]) -> Option<(Point2<f64>, Point2<f64
         xy += d.x * d.y;
         yy += d.y * d.y;
     }
+    // **Normalised** covariance: `l1` is a variance, not a sum of squares. The historical code kept
+    // the raw sums, so `extent = sqrt(2 * l1)` came out `sqrt(sample_count)` too long — a circle of
+    // radius 3 seen edge-on was drawn as a 58.8 mm line instead of a 6 mm one (WP-21.1).
+    xx /= n;
+    xy /= n;
+    yy /= n;
     let tr = xx + yy;
     let det = xx * yy - xy * xy;
     let disc = (tr * tr / 4.0 - det).max(0.0).sqrt();
@@ -1836,9 +2027,21 @@ fn collinear_extremes(points: &[Point2<f64>]) -> Option<(Point2<f64>, Point2<f64
     } else {
         Vector2::new(0.0, 1.0)
     };
+    // The extremes are then read off the **actual** points along that direction. A fitted variance
+    // is only a shape test; the drawn segment must end on the geometry, not on a distribution
+    // assumption (`sqrt(2 * variance)` happens to be exactly the radius for angle-uniform circle
+    // samples, but under-shoots any other closed curve).
     let center = Point2::new(c.x, c.y);
-    let extent = (2.0 * l1).sqrt();
-    Some((center - dir * extent, center + dir * extent))
+    let (mut t_min, mut t_max) = (f64::INFINITY, f64::NEG_INFINITY);
+    for p in points {
+        let t = (p.coords - c).dot(&dir);
+        t_min = t_min.min(t);
+        t_max = t_max.max(t);
+    }
+    if !t_min.is_finite() || !t_max.is_finite() || t_max - t_min < 1e-9 {
+        return None;
+    }
+    Some((center + dir * t_min, center + dir * t_max))
 }
 
 fn sample_exact_edge(edge: &TopoEdge) -> Option<(Vec<Point3<f64>>, bool)> {
@@ -2103,6 +2306,14 @@ fn extract_exact_curves_2d(solid: &BRepSolid, basis: &ViewBasis) -> Vec<HlrCurve
                 out.extend(arcs);
                 continue;
             }
+            // WP-21.1: a B-spline edge is projected **exactly** by projecting its poles (the
+            // projection of a rational B-spline is the same spline with projected poles), so an
+            // open spline edge becomes a native `SPLINE` instead of 48 chords — provided its
+            // visibility is uniform, because one SPLINE entity carries one line style.
+            if let Some(spline) = exact_spline_curve(&edge.curve_3d, basis, &layers) {
+                out.push(spline);
+                continue;
+            }
         }
         out.extend(curve_from_samples(&samples_2d, &layers, closed));
     }
@@ -2248,27 +2459,142 @@ fn exact_conic_arc_runs(
     }
 }
 
-fn curve_geometry_key(curve: &HlrCurve2D) -> Option<[i64; 8]> {
-    let q = |v: f64| (v * 1e6).round() as i64;
+/// The exact polynomial/rational B-spline of one edge, projected into view coordinates.
+///
+/// Returns `None` for a non-spline curve, for a malformed knot/weight triple, or when the edge's
+/// visibility is not uniform (a single `SPLINE` entity carries a single line style, so a mixed run
+/// keeps the per-run polyline output rather than claiming one style for the whole curve).
+fn exact_spline_curve(curve: &ExactCurve3D, basis: &ViewBasis, layers: &[HlrLineLayer]) -> Option<HlrCurve2D> {
+    let ExactCurve3D::BSplineWithKnots {
+        degree,
+        control_points,
+        weights,
+        unique_knots,
+        knot_multiplicities,
+        ..
+    } = curve
+    else {
+        return None;
+    };
+    let layer = *layers.first()?;
+    if layers.iter().any(|l| *l != layer) {
+        return None;
+    }
+    let poles: Vec<Point2<f64>> = control_points.iter().map(|p| basis.project(*p)).collect();
+    let knots = crate::exact_brep::flatten_knot_vector(unique_knots, knot_multiplicities);
+    let weights = weights.clone().unwrap_or_else(|| vec![1.0; poles.len()]);
+    if poles.len() < degree + 1 || knots.len() != poles.len() + degree + 1 || weights.len() != poles.len() {
+        return None;
+    }
+    Some(HlrCurve2D::Spline {
+        degree: *degree,
+        poles,
+        knots,
+        weights,
+        layer,
+    })
+}
+
+/// Canonical identity of a projected 2D curve, quantised to 1e-6 mm / 1e-6 rad.
+///
+/// Circles, full ellipses and their arc forms are unified in one variant, so a rim drawn once as a
+/// `Circle` and once as a full-sweep `Arc` merges; polylines are keyed too (the historical key
+/// returned `None` for them and every edge-on through-feature was drawn twice).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CurveKey {
+    /// `center`, both semi-axes, the major-axis rotation, the normalised start angle and the
+    /// scan (sweep) measured from it. `sweep = 0` means a full closed conic.
+    Conic {
+        cx: i64,
+        cy: i64,
+        a: i64,
+        b: i64,
+        rot: i64,
+        start: i64,
+        sweep: i64,
+    },
+    Spline {
+        degree: usize,
+        values: Vec<i64>,
+    },
+    Polyline {
+        points: Vec<i64>,
+        closed: bool,
+    },
+}
+
+fn quantise(value: f64) -> i64 {
+    if !value.is_finite() {
+        return i64::MAX;
+    }
+    (value * 1e6).round() as i64
+}
+
+/// Normalise an angle into `[0, 2π)` and quantise it.
+fn quantise_angle(angle: f64) -> i64 {
+    const TAU_Q: i64 = 6_283_185; // round(2π * 1e6)
+    let wrapped = angle.rem_euclid(std::f64::consts::TAU);
+    let raw = quantise(wrapped);
+    raw.rem_euclid(TAU_Q)
+}
+
+fn conic_key(
+    center: Point2<f64>,
+    semi_major: f64,
+    semi_minor: f64,
+    rotation_rad: f64,
+    start_angle_rad: Option<f64>,
+    end_angle_rad: Option<f64>,
+    ccw: bool,
+) -> CurveKey {
+    // A circle has no distinguished major axis, so its rotation is dropped (a rotation by θ of a
+    // circle is the same circle). The same holds for an ellipse whose axes are equal.
+    let rot = if (semi_major - semi_minor).abs() <= 1e-9 * semi_major.max(1.0) {
+        0.0
+    } else {
+        rotation_rad
+    };
+    let (start, sweep) = match (start_angle_rad, end_angle_rad) {
+        (Some(start), Some(end)) => {
+            let mut delta = end - start;
+            if ccw && delta < 0.0 {
+                delta += std::f64::consts::TAU;
+            } else if !ccw && delta > 0.0 {
+                delta -= std::f64::consts::TAU;
+            }
+            if delta.abs() >= std::f64::consts::TAU - 1e-9 {
+                (0.0, 0.0)
+            } else if delta >= 0.0 {
+                (start, delta)
+            } else {
+                // A clockwise arc covers the same points as the counter-clockwise arc that starts
+                // at its end: key on the point set, not on the traversal.
+                (end, -delta)
+            }
+        }
+        _ => (0.0, 0.0),
+    };
+    CurveKey::Conic {
+        cx: quantise(center.x),
+        cy: quantise(center.y),
+        a: quantise(semi_major),
+        b: quantise(semi_minor),
+        rot: quantise_angle(rot),
+        start: quantise_angle(start),
+        sweep: quantise(sweep),
+    }
+}
+
+fn curve_key(curve: &HlrCurve2D) -> CurveKey {
     match curve {
-        HlrCurve2D::Circle { center, radius, .. } => Some([0, q(center.x), q(center.y), q(*radius), 0, 0, 0, 0]),
+        HlrCurve2D::Circle { center, radius, .. } => conic_key(*center, *radius, *radius, 0.0, None, None, true),
         HlrCurve2D::Ellipse {
             center,
             semi_major,
             semi_minor,
             rotation_rad,
             ..
-        } => Some([
-            1,
-            q(center.x),
-            q(center.y),
-            q(*semi_major),
-            q(*semi_minor),
-            q(rotation_rad.to_degrees()),
-            0,
-            0,
-        ]),
-        HlrCurve2D::Polyline { .. } => None,
+        } => conic_key(*center, *semi_major, *semi_minor, *rotation_rad, None, None, true),
         HlrCurve2D::Arc {
             center,
             semi_major,
@@ -2278,41 +2604,96 @@ fn curve_geometry_key(curve: &HlrCurve2D) -> Option<[i64; 8]> {
             end_angle_rad,
             ccw,
             ..
-        } => Some([
-            2,
-            q(center.x),
-            q(center.y),
-            q(*semi_major),
-            q(*semi_minor),
-            q(rotation_rad.to_degrees()),
-            q(start_angle_rad.to_degrees()),
-            q(end_angle_rad.to_degrees()) * if *ccw { 1 } else { -1 },
-        ]),
+        } => conic_key(
+            *center,
+            *semi_major,
+            *semi_minor,
+            *rotation_rad,
+            Some(*start_angle_rad),
+            Some(*end_angle_rad),
+            *ccw,
+        ),
+        HlrCurve2D::Spline {
+            degree,
+            poles,
+            knots,
+            weights,
+            ..
+        } => {
+            let mut values: Vec<i64> = Vec::with_capacity(poles.len() * 2 + knots.len() + weights.len());
+            for pole in poles {
+                values.push(quantise(pole.x));
+                values.push(quantise(pole.y));
+            }
+            values.extend(knots.iter().map(|k| quantise(*k)));
+            values.extend(weights.iter().map(|w| quantise(*w)));
+            CurveKey::Spline {
+                degree: *degree,
+                values,
+            }
+        }
+        HlrCurve2D::Polyline { points, .. } => {
+            let mut quantised: Vec<i64> = Vec::with_capacity(points.len() * 2);
+            for point in points {
+                quantised.push(quantise(point.x));
+                quantised.push(quantise(point.y));
+            }
+            let closed = points.len() >= 3 && *points.first().unwrap() == *points.last().unwrap();
+            if closed {
+                // Rotate a closed run so the lexicographically smallest vertex comes first.
+                let count = points.len() - 1;
+                let pairs: Vec<(i64, i64)> = (0..count).map(|i| (quantised[i * 2], quantised[i * 2 + 1])).collect();
+                let start = (0..count).min_by_key(|i| (pairs[*i].0, pairs[*i].1)).unwrap_or(0);
+                quantised.clear();
+                for i in 0..count {
+                    let pair = pairs[(start + i) % count];
+                    quantised.push(pair.0);
+                    quantised.push(pair.1);
+                }
+                quantised.push(pairs[start].0);
+                quantised.push(pairs[start].1);
+            } else if points.len() == 2 {
+                // A two-point run is an undirected segment: sort its ends.
+                let a = (quantised[0], quantised[1]);
+                let b = (quantised[2], quantised[3]);
+                let (first, second) = if a <= b { (a, b) } else { (b, a) };
+                quantised = vec![first.0, first.1, second.0, second.1];
+            }
+            CurveKey::Polyline {
+                points: quantised,
+                closed,
+            }
+        }
     }
 }
 
-/// Merge geometrically coincident circles/ellipses (near and far rim of a through feature project
-/// onto each other); keep a visible style over a hidden one.
-fn dedupe_curves(curves: &mut Vec<HlrCurve2D>) {
-    let mut kept: Vec<HlrCurve2D> = Vec::with_capacity(curves.len());
-    let mut keys: Vec<[i64; 8]> = Vec::new();
+/// Merge geometrically coincident curves (the near and far rim of a through feature project onto
+/// each other; an edge seen exactly edge-on projects onto the same segment from both ends), keeping
+/// one curve and keeping a visible style over a hidden one.
+///
+/// Covers **every** [`HlrCurve2D`] variant: a circle, a full-sweep arc and an ellipse of equal
+/// semi-axes are the same geometry, and coincident polylines collapse as well (the historical
+/// implementation only keyed circles/ellipses/arcs and left every duplicate polyline in the
+/// drawing).
+pub fn dedupe_coincident_curves(curves: &mut Vec<HlrCurve2D>) {
+    let mut kept: Vec<(CurveKey, HlrCurve2D)> = Vec::with_capacity(curves.len());
     for curve in curves.drain(..) {
-        match curve_geometry_key(&curve) {
-            Some(key) => {
-                if let Some(pos) = keys.iter().position(|k| *k == key) {
-                    if kept[pos].layer() == HlrLineLayer::HiddenDashed && curve.layer() == HlrLineLayer::VisibleOutline
-                    {
-                        kept[pos].set_layer(HlrLineLayer::VisibleOutline);
-                    }
-                } else {
-                    keys.push(key);
-                    kept.push(curve);
+        let key = curve_key(&curve);
+        match kept.iter_mut().find(|(existing, _)| *existing == key) {
+            Some((_, existing)) => {
+                if existing.layer() == HlrLineLayer::HiddenDashed && curve.layer() == HlrLineLayer::VisibleOutline {
+                    existing.set_layer(HlrLineLayer::VisibleOutline);
                 }
             }
-            None => kept.push(curve),
+            None => kept.push((key, curve)),
         }
     }
-    *curves = kept;
+    *curves = kept.into_iter().map(|(_, curve)| curve).collect();
+}
+
+/// Internal alias kept so the projection path reads as before.
+fn dedupe_curves(curves: &mut Vec<HlrCurve2D>) {
+    dedupe_coincident_curves(curves);
 }
 
 // ---------------------------------------------------------------------------
@@ -2339,7 +2720,7 @@ fn layout_projected_views_with_section(
     views: Vec<HlrViewProjection>,
     section_size_mm: Option<(f64, f64)>,
 ) -> ThreeViewLayout {
-    layout_projected_views_with_section_reserved(views, section_size_mm, 0.0)
+    layout_projected_views_with_section_reserved(views, section_size_mm, 0.0, ProjectionAngle::ThirdAngle)
 }
 
 /// How much sheet width the vertical dimension column needs left of the leftmost view.
@@ -2385,10 +2766,21 @@ fn dimension_left_reserve_mm(report: &DimensionMatchReport) -> f64 {
 /// Every offset remains a **sheet** millimetre: view extents are multiplied by the chosen standard
 /// scale and the inter-view gaps are added in sheet space, so the layout cannot drift back to
 /// unscaled model millimetres.
+/// Lay out already-projected views for an explicit [`ProjectionAngle`] (WP-21.1).
+fn layout_projected_views_with_angle(
+    views: Vec<HlrViewProjection>,
+    section_size_mm: Option<(f64, f64)>,
+    left_reserve_mm: f64,
+    angle: ProjectionAngle,
+) -> ThreeViewLayout {
+    layout_projected_views_with_section_reserved(views, section_size_mm, left_reserve_mm, angle)
+}
+
 fn layout_projected_views_with_section_reserved(
     views: Vec<HlrViewProjection>,
     section_size_mm: Option<(f64, f64)>,
     left_reserve_mm: f64,
+    angle: ProjectionAngle,
 ) -> ThreeViewLayout {
     let front = views
         .iter()
@@ -2438,11 +2830,25 @@ fn layout_projected_views_with_section_reserved(
     // test scaled everything (`total * s`), which underestimated the width by `2 * gap * (1 - s)`
     // and let a scaled layout still overrun the A3 frame. `sheet_extents(scale)` is exactly the
     // footprint the placement below produces, so the chosen standard scale always fits.
+    //
+    // WP-21.1: the footprint depends on the projection angle, because first-angle projection puts
+    // the top view below the front view (lower row) and the right view to its left (left column).
     let sheet_extents = |s: f64| -> (f64, f64) {
-        let lower_row_w = (fw + rw + iw) * s + 2.0 * gap;
-        let upper_row_w = tw * s + if section_size_mm.is_some() { gap + sw * s } else { 0.0 };
-        let height = lower_row_h * s + gap + upper_row_h * s;
-        (lower_row_w.max(upper_row_w), height)
+        let section_width = if section_size_mm.is_some() { gap + sw * s } else { 0.0 };
+        match angle {
+            ProjectionAngle::ThirdAngle => {
+                let lower_row_w = (fw + rw + iw) * s + 2.0 * gap;
+                let upper_row_w = tw * s + section_width;
+                let height = lower_row_h * s + gap + upper_row_h * s;
+                (lower_row_w.max(upper_row_w), height)
+            }
+            ProjectionAngle::FirstAngle => {
+                let lower_row_w = tw * s + section_width;
+                let upper_row_w = rw * s + gap + fw * s + gap + iw * s;
+                let height = th * s + gap + lower_row_h * s;
+                (lower_row_w.max(upper_row_w), height)
+            }
+        }
     };
     let mut scale = 1.0;
     let mut denominator = 1u32;
@@ -2456,20 +2862,16 @@ fn layout_projected_views_with_section_reserved(
         }
     }
 
-    // Third-angle placement in a local y-up frame: front/right/iso in the lower row, top view in
-    // the upper row (above the front view), section slot to the right of the top view.
+    // Placement in a local y-up frame. A view's own geometry is scaled by `scale`, so the distance
+    // between views must be scaled as well; placing views at their unscaled model offsets would
+    // push the right-hand views far outside the A3 frame (observed: iso view at x ~ 1411 mm on a
+    // 420 mm sheet).
     //
-    // The offsets below are **sheet** millimetres. A view's own geometry is scaled by `scale`, so
-    // the distance between views must be scaled as well; placing views at their unscaled model
-    // offsets would push the right-hand views far outside the A3 frame (observed: iso view at
-    // x ≈ 1411 mm on a 420 mm sheet).
-    let lower_y = 0.0;
-    let upper_y = lower_row_h * scale + gap;
-    let front_x = 0.0;
-    let right_x = fw * scale + gap;
-    let iso_x = right_x + rw * scale + gap;
-    let section_origin = section_size_mm.map(|_| Point2::new(tw * scale + gap, upper_y));
-    let mut placed: Vec<HlrPlacedView> = Vec::new();
+    // Third angle: front/right/iso in the lower row, top view in the upper row (above the front
+    // view), section slot to the right of the top view.
+    // First angle: the same four views with the top view **below** the front view and the right view
+    // **left** of it; the section slot stays to the right of the top view. Only the slots move — the
+    // projected geometry itself is never mirrored.
     let placed_view = |vp: HlrViewProjection, label: &str, x: f64, y: f64, scale: f64| -> HlrPlacedView {
         HlrPlacedView {
             view: vp.view,
@@ -2483,10 +2885,36 @@ fn layout_projected_views_with_section_reserved(
             curves: vp.curves,
         }
     };
-    placed.push(placed_view(front, "FRONT VIEW", front_x, lower_y, scale));
-    placed.push(placed_view(right, "RIGHT VIEW", right_x, lower_y, scale));
-    placed.push(placed_view(iso, "ISOMETRIC VIEW", iso_x, lower_y, scale));
-    placed.push(placed_view(top, "TOP VIEW", front_x, upper_y, scale));
+    let mut placed: Vec<HlrPlacedView> = Vec::new();
+    let section_origin = match angle {
+        ProjectionAngle::ThirdAngle => {
+            let lower_y = 0.0;
+            let upper_y = lower_row_h * scale + gap;
+            let front_x = 0.0;
+            let right_x = fw * scale + gap;
+            let iso_x = right_x + rw * scale + gap;
+            placed.push(placed_view(front, "FRONT VIEW", front_x, lower_y, scale));
+            placed.push(placed_view(right, "RIGHT VIEW", right_x, lower_y, scale));
+            placed.push(placed_view(iso, "ISOMETRIC VIEW", iso_x, lower_y, scale));
+            placed.push(placed_view(top, "TOP VIEW", front_x, upper_y, scale));
+            section_size_mm.map(|_| Point2::new(tw * scale + gap, upper_y))
+        }
+        ProjectionAngle::FirstAngle => {
+            let front_x = rw * scale + gap;
+            let front_y = th * scale + gap;
+            let top_x = front_x;
+            let top_y = 0.0;
+            let right_x = 0.0;
+            let right_y = front_y;
+            let iso_x = front_x + fw * scale + gap;
+            let iso_y = front_y;
+            placed.push(placed_view(front, "FRONT VIEW", front_x, front_y, scale));
+            placed.push(placed_view(right, "RIGHT VIEW", right_x, right_y, scale));
+            placed.push(placed_view(iso, "ISOMETRIC VIEW", iso_x, iso_y, scale));
+            placed.push(placed_view(top, "TOP VIEW", top_x, top_y, scale));
+            section_size_mm.map(|_| Point2::new(top_x + tw * scale + gap, top_y))
+        }
+    };
 
     // Actual sheet extents of the placed views (the exact expression the scale fit test used).
     let (width_mm, height_mm) = sheet_extents(scale);
@@ -2963,6 +3391,29 @@ impl Default for DrawingSpec {
     }
 }
 
+/// View-arrangement options for a composed drawing (WP-21.1).
+///
+/// Kept separate from [`DrawingSpec`] on purpose: a spec is model metadata (name, material, section
+/// plane), while the projection angle is a drafting convention a caller may switch per sheet. The
+/// default reproduces the third-angle arrangement every drawing in this module printed before
+/// WP-21.1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrawingLayoutOptions {
+    /// Projection angle of the view arrangement.
+    pub projection: ProjectionAngle,
+    /// Draw the isometric view. `None` keeps [`DrawingSpec::include_iso`].
+    pub include_iso: Option<bool>,
+}
+
+impl Default for DrawingLayoutOptions {
+    fn default() -> Self {
+        Self {
+            projection: ProjectionAngle::ThirdAngle,
+            include_iso: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DrawingExport {
     pub text: String,
@@ -2971,6 +3422,8 @@ pub struct DrawingExport {
     pub dimension_report: DimensionMatchReport,
     pub section_present: bool,
     pub section_offset_mm: Option<f64>,
+    /// Projection angle the views were arranged in (WP-21.1).
+    pub projection: ProjectionAngle,
 }
 
 /// One placed dimension with its sheet-space extension-line origins.
@@ -2994,6 +3447,8 @@ struct ComposedDrawing {
     report: DimensionMatchReport,
     section: Option<SectionDrawing>,
     spec: DrawingSpec,
+    /// Projection angle the layout was built with (reported by [`DrawingExport`]).
+    spec_projection: ProjectionAngle,
 }
 
 struct SectionDrawing {
@@ -3011,14 +3466,14 @@ struct SectionDrawing {
 }
 
 impl ComposedDrawing {
-    fn compose(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> Self {
+    fn compose(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec, options: &DrawingLayoutOptions) -> Self {
         // 1. Project the orthographic views (+ optional isometric) in third-angle order.
         let mut projections = vec![
             AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Front),
             AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Right),
             AnalyticalHlrEngine::project_view(solid, OrthoProjectionView::Top),
         ];
-        if spec.include_iso {
+        if options.include_iso.unwrap_or(spec.include_iso) {
             projections.push(AnalyticalHlrEngine::project_with_basis(
                 solid,
                 OrthoProjectionView::Iso,
@@ -3048,7 +3503,12 @@ impl ComposedDrawing {
 
         // 4. Third-angle layout: TOP above FRONT (matching the printed THIRD ANGLE title block),
         //    with the dimension column reserved so no dimension line/text leaves the A3 frame.
-        let layout = layout_projected_views_with_section_reserved(projections, section_size, left_reserve_mm);
+        let layout = layout_projected_views_with_section_reserved(
+            projections,
+            section_size,
+            left_reserve_mm,
+            options.projection,
+        );
 
         // 5. Place the source-matched dimensions into their views' sheet coordinates.
         let mut placed: Vec<PlacedDimension> = Vec::new();
@@ -3141,6 +3601,7 @@ impl ComposedDrawing {
             report,
             section,
             spec: spec.clone(),
+            spec_projection: options.projection,
         }
     }
 
@@ -3408,6 +3869,9 @@ impl ComposedDrawing {
                         )
                         .unwrap();
                     }
+                    HlrCurve2D::Spline { .. } => {
+                        write_svg_spline_curve(&mut svg, placed, curve, stroke, width, dash, true);
+                    }
                 }
             }
             let label = y_down(Point2::new(
@@ -3543,6 +4007,120 @@ fn svg_style(layer: HlrLineLayer) -> (&'static str, &'static str, &'static str) 
     }
 }
 
+/// SVG path data for a [`HlrCurve2D::Spline`], plus whether the path is the **exact** curve.
+///
+/// SVG 1.1 has no spline primitive. A non-rational B-spline of degree ≤ 3 is exactly a chain of
+/// Bézier segments, so it is written as such (`Q`/`C`, exact). Anything else (rational weights or a
+/// higher degree) cannot be represented exactly, so the returned path is a 64-point trace of the
+/// exact curve and the caller labels it as disclosed (`data-aether-exact="trace"`) — the DXF channel
+/// writes the very same edge as a native `SPLINE`, so no exactness is lost where the format can
+/// carry it.
+fn svg_spline_path(placed: &HlrPlacedView, curve: &HlrCurve2D, flip_y: bool) -> Option<(String, bool)> {
+    let HlrCurve2D::Spline {
+        degree,
+        poles,
+        knots,
+        weights,
+        ..
+    } = curve
+    else {
+        return None;
+    };
+    let map = |p: Point2<f64>| -> (f64, f64) {
+        let q = placed.to_sheet(p);
+        if flip_y {
+            (q.x, A3_HEIGHT_MM - q.y)
+        } else {
+            (q.x, q.y)
+        }
+    };
+    let mut d = String::new();
+    if let Some(segments) = spline_bezier_paths(*degree, poles, knots, weights) {
+        let mut started = false;
+        for segment in segments {
+            let head = map(segment[0]);
+            if !started {
+                write!(d, "M{:.3},{:.3} ", head.0, head.1).unwrap();
+                started = true;
+            }
+            match segment.len() {
+                2 => {
+                    let p = map(segment[1]);
+                    write!(d, "L{:.3},{:.3} ", p.0, p.1).unwrap();
+                }
+                3 => {
+                    let c = map(segment[1]);
+                    let p = map(segment[2]);
+                    write!(d, "Q{:.3},{:.3} {:.3},{:.3} ", c.0, c.1, p.0, p.1).unwrap();
+                }
+                _ => {
+                    let c1 = map(segment[1]);
+                    let c2 = map(segment[2]);
+                    let p = map(segment[3]);
+                    write!(
+                        d,
+                        "C{:.3},{:.3} {:.3},{:.3} {:.3},{:.3} ",
+                        c1.0, c1.1, c2.0, c2.1, p.0, p.1
+                    )
+                    .unwrap();
+                }
+            }
+        }
+        return Some((d.trim_end().to_string(), true));
+    }
+    let (first_knot, last_knot) = match (knots.first(), knots.last()) {
+        (Some(first), Some(last)) if last > first => (*first, *last),
+        _ => (0.0, 1.0),
+    };
+    for index in 0..=64 {
+        let t = first_knot + (last_knot - first_knot) * (index as f64) / 64.0;
+        let Some(point) = spline_point_at(*degree, poles, knots, weights, t) else {
+            continue;
+        };
+        let p = map(point);
+        if d.is_empty() {
+            write!(d, "M{:.3},{:.3} ", p.0, p.1).unwrap();
+        } else {
+            write!(d, "L{:.3},{:.3} ", p.0, p.1).unwrap();
+        }
+    }
+    Some((d.trim_end().to_string(), false))
+}
+
+/// Write a [`HlrCurve2D::Spline`] as an SVG path (see [`svg_spline_path`]).
+fn write_svg_spline_curve(
+    svg: &mut String,
+    placed: &HlrPlacedView,
+    curve: &HlrCurve2D,
+    stroke: &str,
+    width: &str,
+    dash: &str,
+    flip_y: bool,
+) {
+    let Some((path, exact)) = svg_spline_path(placed, curve, flip_y) else {
+        return;
+    };
+    if !exact {
+        writeln!(
+            svg,
+            "<!-- aether: this B-spline edge cannot be represented exactly in SVG 1.1 (no rational \
+or degree>3 curve primitive); the path below is a 64-point trace of the exact curve. The DXF \
+channel writes it as a native SPLINE. -->"
+        )
+        .unwrap();
+    }
+    writeln!(
+        svg,
+        r##"<path d="{}" fill="none" stroke="{}" stroke-width="{}"{} data-aether-exact="{}" />"##,
+        path,
+        stroke,
+        width,
+        dash,
+        if exact { "spline" } else { "trace" }
+    )
+    .unwrap();
+}
+
 fn write_svg_curve(svg: &mut String, placed: &HlrPlacedView, curve: &HlrCurve2D) {
     let (stroke, width, dash) = match curve.layer() {
         HlrLineLayer::VisibleOutline => ("#f8fafc", "0.5", ""),
@@ -3610,6 +4188,7 @@ fn write_svg_curve(svg: &mut String, placed: &HlrPlacedView, curve: &HlrCurve2D)
                 .unwrap();
             }
         }
+        HlrCurve2D::Spline { .. } => write_svg_spline_curve(svg, placed, curve, stroke, width, dash, false),
         HlrCurve2D::Arc { .. } => {
             let Some((start_v, end_v, sweep)) = curve.arc_span() else {
                 return;
@@ -4133,31 +4712,87 @@ fn write_dxf_curve(dxf: &mut String, curve: &HlrCurve2D, placed: &HlrPlacedView,
             ccw,
             layer,
         } => {
-            // A DXF `ELLIPSE` carries a real parameter range, so the arc stays exact. The range is
-            // traversed CCW from 41 to 42, so a clockwise arc swaps the pair instead of being drawn
-            // the wrong way round.
             let c = placed.to_sheet(*center);
             *handles += 1;
             let (s, co) = rotation_rad.sin_cos();
             let major = Vector2::new(co, s) * (semi_major * placed.scale);
+            let is_circle = (semi_major - semi_minor).abs() <= 1e-9 * semi_major.max(1.0);
             let (start_param, end_param) = if *ccw {
                 (*start_angle_rad, *end_angle_rad)
             } else {
                 (*end_angle_rad, *start_angle_rad)
             };
+            if is_circle {
+                // A circular arc in the view plane is a native `ARC`, not an `ELLIPSE` with a ratio
+                // of 1: `ARC` is the entity a drafting package edits, snaps and dimensions. Group
+                // 50/51 are **degrees** CCW, so the stored radians are converted here.
+                write!(
+                    dxf,
+                    "0\nARC\n8\n{}\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n40\n{:.6}\n50\n{:.6}\n51\n{:.6}\n",
+                    layer_name(*layer),
+                    c.x,
+                    c.y,
+                    semi_major * placed.scale,
+                    start_param.to_degrees().rem_euclid(360.0),
+                    end_param.to_degrees().rem_euclid(360.0)
+                )
+                .unwrap();
+            } else {
+                // A DXF `ELLIPSE` carries a real parameter range, so the arc stays exact. The range
+                // is traversed CCW from 41 to 42, so a clockwise arc swaps the pair instead of
+                // being drawn the wrong way round.
+                write!(
+                    dxf,
+                    "0\nELLIPSE\n8\n{}\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n11\n{:.6}\n21\n{:.6}\n31\n0.0\n40\n{:.6}\n41\n{:.6}\n42\n{:.6}\n",
+                    layer_name(*layer),
+                    c.x,
+                    c.y,
+                    major.x,
+                    major.y,
+                    semi_minor / semi_major.max(1e-12),
+                    start_param,
+                    end_param
+                )
+                .unwrap();
+            }
+        }
+        HlrCurve2D::Spline {
+            degree,
+            poles,
+            knots,
+            weights,
+            layer,
+        } => {
+            // A native SPLINE: the model's own degree, knot vector, weights and projected poles.
+            // Nothing here is approximated — an orthographic projection is affine and a rational
+            // B-spline is invariant under affine maps.
+            if poles.is_empty() {
+                return;
+            }
+            *handles += 1;
+            let rational = weights.iter().any(|w| (w - 1.0).abs() > 1e-12);
             write!(
                 dxf,
-                "0\nELLIPSE\n8\n{}\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n11\n{:.6}\n21\n{:.6}\n31\n0.0\n40\n{:.6}\n41\n{:.6}\n42\n{:.6}\n",
+                "0\nSPLINE\n8\n{}\n70\n{}\n71\n{}\n72\n{}\n73\n0\n",
                 layer_name(*layer),
-                c.x,
-                c.y,
-                major.x,
-                major.y,
-                semi_minor / semi_major.max(1e-12),
-                start_param,
-                end_param
+                degree,
+                knots.len(),
+                poles.len()
             )
             .unwrap();
+            for knot in knots {
+                write!(dxf, "40\n{:.9}\n", knot).unwrap();
+            }
+            if rational {
+                for weight in weights {
+                    write!(dxf, "41\n{:.12}\n", weight).unwrap();
+                }
+            }
+            write!(dxf, "42\n0.000000001\n").unwrap();
+            for pole in poles {
+                let sheet = placed.to_sheet(*pole);
+                write!(dxf, "10\n{:.6}\n20\n{:.6}\n30\n0.0\n", sheet.x, sheet.y).unwrap();
+            }
         }
     }
 }
@@ -4279,14 +4914,35 @@ impl AnalyticalHlrEngine {
     /// Full parametric drawing as DXF (views + native DIMENSION/TEXT entities + title block +
     /// section view with hatch lines).
     pub fn export_drawing_dxf(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
-        let drawing = ComposedDrawing::compose(solid, seeds, spec);
+        Self::export_drawing_dxf_with_options(solid, seeds, spec, &DrawingLayoutOptions::default())
+    }
+
+    /// Same as [`Self::export_drawing_dxf`] with an explicit view-arrangement convention: the
+    /// projection angle (first/third angle) and the isometric switch.
+    pub fn export_drawing_dxf_with_options(
+        solid: &BRepSolid,
+        seeds: &[DimensionSeed],
+        spec: &DrawingSpec,
+        options: &DrawingLayoutOptions,
+    ) -> DrawingExport {
+        let drawing = ComposedDrawing::compose(solid, seeds, spec, options);
         let text = drawing.to_dxf();
         export_of(drawing, text)
     }
 
     /// Full parametric drawing as SVG.
     pub fn export_drawing_svg(solid: &BRepSolid, seeds: &[DimensionSeed], spec: &DrawingSpec) -> DrawingExport {
-        let drawing = ComposedDrawing::compose(solid, seeds, spec);
+        Self::export_drawing_svg_with_options(solid, seeds, spec, &DrawingLayoutOptions::default())
+    }
+
+    /// Same as [`Self::export_drawing_svg`] with an explicit view-arrangement convention.
+    pub fn export_drawing_svg_with_options(
+        solid: &BRepSolid,
+        seeds: &[DimensionSeed],
+        spec: &DrawingSpec,
+        options: &DrawingLayoutOptions,
+    ) -> DrawingExport {
+        let drawing = ComposedDrawing::compose(solid, seeds, spec, options);
         let text = drawing.to_svg();
         export_of(drawing, text)
     }
@@ -4300,6 +4956,7 @@ fn export_of(drawing: ComposedDrawing, text: String) -> DrawingExport {
         dimension_report: drawing.report,
         section_present: drawing.section.is_some(),
         section_offset_mm: drawing.section.map(|s| s.offset_mm),
+        projection: drawing.spec_projection,
     }
 }
 
@@ -4783,6 +5440,1355 @@ fn merge_exact_breps(
         return Err("drafting_solid_from_step: the rebuilt outer shell carries no face".into());
     }
     Ok(merged)
+}
+
+// ---------------------------------------------------------------------------
+// WP-21.1 — projection angle, stepped section, detail view, assembly hatch,
+//           center lines and simplified thread representation
+// ---------------------------------------------------------------------------
+
+/// Projection angle of the view arrangement (GB/T 14692 / ISO 128-30).
+///
+/// The angle decides **where** the derived views sit relative to the front view; the views
+/// themselves are the same projections, so nothing here mirrors geometry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ProjectionAngle {
+    /// First angle (ISO-E / GB first-angle): the top view is placed **below** the front view and the
+    /// right view **left** of it.
+    FirstAngle,
+    /// Third angle (ISO-A / ASME): the top view is placed **above** the front view and the right view
+    /// **right** of it. This is what every drawing in this module printed before WP-21.1.
+    #[default]
+    ThirdAngle,
+}
+
+/// Which half of a symmetric part a half section keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HalfSectionSide {
+    /// Keep the cut on the `u >= mid` half of the section frame.
+    PositiveU,
+    /// Keep the cut on the `u <= mid` half of the section frame.
+    NegativeU,
+}
+
+/// The in-plane direction a stepped section steps along.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SteppedDirection {
+    /// Step along the section frame's `u` axis (the plane's first in-plane axis).
+    U,
+    /// Step along the section frame's `v` axis.
+    V,
+}
+
+/// One step of a stepped (offset) section: the cut plane keeps `offset_mm` on the normal while the
+/// in-plane coordinate runs from `from_mm` to `to_mm`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SteppedSectionStep {
+    pub from_mm: f64,
+    pub to_mm: f64,
+    pub offset_mm: f64,
+}
+
+/// A stepped (offset) section: several parallel cut planes joined at right angles, each responsible
+/// for one strip of the part — the drawing view that shows two holes which no single plane cuts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SteppedSectionSpec {
+    /// Cut-plane normal axis: `0 = X`, `1 = Y`, `2 = Z`.
+    pub axis: usize,
+    /// In-plane axis the steps run along.
+    pub along: SteppedDirection,
+    /// Steps in order; the ranges must be contiguous and non-overlapping.
+    pub steps: Vec<SteppedSectionStep>,
+}
+
+/// The cut geometry of one step of a stepped section, in the section frame's millimetres.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SteppedSectionRegion {
+    pub offset_mm: f64,
+    pub from_mm: f64,
+    pub to_mm: f64,
+    pub loops: Vec<Vec<Point2<f64>>>,
+    pub open_segments: Vec<(Point2<f64>, Point2<f64>)>,
+}
+
+/// A stepped section view: one region per cut plane, plus the trace of the stepped cutting line.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SteppedSection2D {
+    pub axis: usize,
+    pub along: SteppedDirection,
+    pub basis: ViewBasis,
+    pub regions: Vec<SteppedSectionRegion>,
+    /// The stepped cutting trace, as `(along_mm, offset_mm)` points: it alternates a run at one
+    /// offset with a jump to the next, and is drawn in the view whose screen axes are the step axis
+    /// and the cut normal (for `axis = 2` / `along = U` that is the front view, `u = X`, `v = Z`).
+    pub cut_polyline: Vec<Point2<f64>>,
+    pub bbox_min: Point2<f64>,
+    pub bbox_max: Point2<f64>,
+}
+
+/// A circular detail (local enlarged) view of a parent projection.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DetailViewSpec {
+    /// Parent view the detail is taken from.
+    pub parent: OrthoProjectionView,
+    /// Detail-circle centre in the parent view's local millimetres.
+    pub center: Point2<f64>,
+    /// Detail-circle radius in the parent view's local millimetres.
+    pub radius_mm: f64,
+    /// Detail scale (2.0 = twice the parent view's scale).
+    pub scale: f64,
+    /// Label printed under the detail view (e.g. `DETAIL B`).
+    pub label: String,
+}
+
+/// A detail view's geometry: the parent's geometry clipped to the detail circle, still in the
+/// parent view's local millimetres (the caller maps it onto the sheet with [`Self::to_sheet`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DetailView2D {
+    pub label: String,
+    pub parent: OrthoProjectionView,
+    pub center_parent: Point2<f64>,
+    pub radius_parent_mm: f64,
+    pub scale: f64,
+    pub segments: Vec<HlrSegment2D>,
+    pub curves: Vec<HlrCurve2D>,
+    /// Radius of the detail boundary circle **on the sheet** (`radius_parent_mm * scale`).
+    pub boundary_radius_mm: f64,
+    pub bbox_min: Point2<f64>,
+    pub bbox_max: Point2<f64>,
+}
+
+impl DetailView2D {
+    /// Map a detail-local point to the sheet: `origin` is the sheet position of the detail's centre.
+    pub fn to_sheet(&self, origin: Point2<f64>, p: Point2<f64>) -> Point2<f64> {
+        Point2::new(
+            origin.x + (p.x - self.center_parent.x) * self.scale,
+            origin.y + (p.y - self.center_parent.y) * self.scale,
+        )
+    }
+}
+
+/// One part of an assembly, seen by the assembly section.
+#[derive(Debug, Clone, Copy)]
+pub struct AssemblySectionPart<'a> {
+    pub name: &'a str,
+    pub solid: &'a BRepSolid,
+}
+
+impl<'a> AssemblySectionPart<'a> {
+    pub fn new(name: &'a str, solid: &'a BRepSolid) -> Self {
+        Self { name, solid }
+    }
+}
+
+/// The hatch of one part in an assembly section.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AssemblyHatchRegion {
+    pub part: String,
+    /// Hatch line angle in radians (measured from the section frame's `u` axis).
+    pub angle_rad: f64,
+    pub loops: Vec<Vec<Point2<f64>>>,
+    pub hatch: Vec<(Point2<f64>, Point2<f64>)>,
+    /// Cut area of this part in mm² (absolute value of the shoelace sum over its loops).
+    pub area_mm2: f64,
+}
+
+/// Angle step between the hatch of two adjacent parts in an assembly section (ISO 128-30: adjacent
+/// parts are hatched at different angles, 45° apart).
+pub const ADJACENT_HATCH_ANGLE_STEP_RAD: f64 = std::f64::consts::FRAC_PI_4;
+
+/// Simplified thread representation (GB/T 4459.1): the minor diameter is drawn at 0.85 × the major
+/// diameter as a thin line, and in the view along the axis as a 3/4 circle.
+pub const SIMPLIFIED_THREAD_MINOR_DIAMETER_RATIO: f64 = 0.85;
+
+/// A thread the caller declares. The drafting engine never guesses that a cylinder is a thread:
+/// the representation is drawn only for a cylinder the caller says is one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SimplifiedThreadSpec {
+    /// Thread axis origin (the centre of one end face).
+    pub origin: [f64; 3],
+    /// Thread axis direction (normalised by the constructor; zero is refused).
+    pub axis: [f64; 3],
+    /// Major (crest) radius in millimetres.
+    pub major_radius_mm: f64,
+    /// Threaded length along the axis in millimetres.
+    pub length_mm: f64,
+    /// `true` for an external thread, `false` for a tapped hole.
+    pub external: bool,
+}
+
+impl SimplifiedThreadSpec {
+    /// Validate and normalise a thread declaration.
+    pub fn new(
+        origin: [f64; 3],
+        axis: [f64; 3],
+        major_radius_mm: f64,
+        length_mm: f64,
+        external: bool,
+    ) -> Result<Self, String> {
+        let vector = Vector3::from(axis);
+        if !vector.iter().all(|c| c.is_finite()) || vector.norm() <= 1e-12 {
+            return Err("simplified_thread: the thread axis must be a non-zero finite vector".into());
+        }
+        if !origin.iter().all(|c| c.is_finite()) {
+            return Err("simplified_thread: the thread origin must be finite".into());
+        }
+        if !(major_radius_mm.is_finite() && major_radius_mm > 0.0) {
+            return Err(format!(
+                "simplified_thread: the major radius must be positive, got {major_radius_mm}"
+            ));
+        }
+        if !(length_mm.is_finite() && length_mm > 0.0) {
+            return Err(format!(
+                "simplified_thread: the threaded length must be positive, got {length_mm}"
+            ));
+        }
+        let unit = vector.normalize();
+        Ok(Self {
+            origin,
+            axis: [unit.x, unit.y, unit.z],
+            major_radius_mm,
+            length_mm,
+            external,
+        })
+    }
+}
+
+fn clip_polygon_to_half_plane(polygon: &[Point2<f64>], axis: usize, keep_above: bool, level: f64) -> Vec<Point2<f64>> {
+    if polygon.is_empty() {
+        return Vec::new();
+    }
+    let coordinate = |p: &Point2<f64>| if axis == 0 { p.x } else { p.y };
+    let inside = |p: &Point2<f64>| {
+        let value = coordinate(p);
+        if keep_above {
+            value >= level - 1e-12
+        } else {
+            value <= level + 1e-12
+        }
+    };
+    let mut out: Vec<Point2<f64>> = Vec::with_capacity(polygon.len() + 2);
+    for index in 0..polygon.len() {
+        let current = polygon[index];
+        let previous = polygon[(index + polygon.len() - 1) % polygon.len()];
+        let current_in = inside(&current);
+        let previous_in = inside(&previous);
+        if current_in != previous_in {
+            let a = coordinate(&previous);
+            let b = coordinate(&current);
+            let denominator = b - a;
+            let t = if denominator.abs() > 1e-300 {
+                (level - a) / denominator
+            } else {
+                0.0
+            };
+            out.push(Point2::from(previous.coords * (1.0 - t) + current.coords * t));
+        }
+        if current_in {
+            out.push(current);
+        }
+    }
+    out
+}
+
+fn clip_polygon_to_strip(polygon: &[Point2<f64>], axis: usize, from: f64, to: f64) -> Vec<Point2<f64>> {
+    let lower = clip_polygon_to_half_plane(polygon, axis, true, from);
+    if lower.is_empty() {
+        return lower;
+    }
+    clip_polygon_to_half_plane(&lower, axis, false, to)
+}
+
+fn clip_segment_to_strip(
+    a: Point2<f64>,
+    b: Point2<f64>,
+    axis: usize,
+    from: f64,
+    to: f64,
+) -> Option<(Point2<f64>, Point2<f64>)> {
+    let component = |p: &Point2<f64>| if axis == 0 { p.x } else { p.y };
+    let mut t0 = 0.0_f64;
+    let mut t1 = 1.0_f64;
+    let delta = component(&b) - component(&a);
+    for (bound, keep_after) in [(from, true), (to, false)] {
+        let distance = component(&a) - bound;
+        if delta.abs() < 1e-300 {
+            if (keep_after && distance < 0.0) || (!keep_after && distance > 0.0) {
+                return None;
+            }
+            continue;
+        }
+        let t = -distance / delta;
+        if keep_after {
+            t0 = t0.max(t);
+        } else {
+            t1 = t1.min(t);
+        }
+        if t0 > t1 + 1e-12 {
+            return None;
+        }
+    }
+    if t1 - t0 < 1e-12 {
+        return None;
+    }
+    let point = |t: f64| Point2::from(a.coords * (1.0 - t) + b.coords * t);
+    Some((point(t0), point(t1)))
+}
+
+fn polygon_area_signed(points: &[Point2<f64>]) -> f64 {
+    if points.len() < 3 {
+        return 0.0;
+    }
+    let mut area = 0.0;
+    for index in 0..points.len() {
+        let a = points[index];
+        let b = points[(index + 1) % points.len()];
+        area += a.x * b.y - b.x * a.y;
+    }
+    area * 0.5
+}
+
+/// The roots of `g` on `[from, to]`, found by dense sampling plus bisection.
+///
+/// Used to clip a conic against a detail circle: `g` is a trigonometric polynomial of the arc
+/// parameter, so the roots are isolated pairs; bisection then lands within `1e-13` of the parameter
+/// and the emitted sub-arc ends **on** the circle instead of near it.
+fn solve_roots<F: Fn(f64) -> f64>(g: F, from: f64, to: f64, samples: usize) -> Vec<f64> {
+    let mut roots = Vec::new();
+    let count = samples.max(8);
+    let step = (to - from) / count as f64;
+    let mut previous_t = from;
+    let mut previous = g(from);
+    for index in 1..=count {
+        let t = from + step * index as f64;
+        let value = g(t);
+        if previous == 0.0 {
+            roots.push(previous_t);
+        } else if value != 0.0 && (previous < 0.0) != (value < 0.0) {
+            let (mut lo, mut hi) = (previous_t, t);
+            let mut lo_value = previous;
+            for _ in 0..80 {
+                let mid = 0.5 * (lo + hi);
+                let mid_value = g(mid);
+                if (mid_value < 0.0) == (lo_value < 0.0) {
+                    lo = mid;
+                    lo_value = mid_value;
+                } else {
+                    hi = mid;
+                }
+                if hi - lo < 1e-13 {
+                    break;
+                }
+            }
+            roots.push(0.5 * (lo + hi));
+        }
+        previous_t = t;
+        previous = value;
+    }
+    roots
+}
+
+/// Clip one projected conic to a circle, returning the sub-arcs that survive.
+///
+/// `HlrCurve2D::Circle` / `Ellipse` / `Arc` are all `center + R(rot)·(a·cos φ, b·sin φ)`, so the
+/// clip is a root problem on `φ`; the emitted pieces stay exact conic arcs (no chords).
+fn clip_conic_to_circle(
+    curve: &HlrCurve2D,
+    clip_center: Point2<f64>,
+    clip_radius: f64,
+    layer: HlrLineLayer,
+) -> Result<Vec<HlrCurve2D>, String> {
+    let (conic_center, semi_major, semi_minor, rotation_rad, start, end, ccw) = match curve {
+        HlrCurve2D::Circle { center, radius, .. } => (*center, *radius, *radius, 0.0, 0.0, std::f64::consts::TAU, true),
+        HlrCurve2D::Ellipse {
+            center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            ..
+        } => (
+            *center,
+            *semi_major,
+            *semi_minor,
+            *rotation_rad,
+            0.0,
+            std::f64::consts::TAU,
+            true,
+        ),
+        HlrCurve2D::Arc {
+            center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            start_angle_rad,
+            end_angle_rad,
+            ccw,
+            ..
+        } => (
+            *center,
+            *semi_major,
+            *semi_minor,
+            *rotation_rad,
+            *start_angle_rad,
+            *end_angle_rad,
+            *ccw,
+        ),
+        HlrCurve2D::Spline { .. } => {
+            return Err(
+                "detail view: clipping a B-spline edge to the detail circle is not supported \
+                 (the exact sub-curve would need knot reparameterisation); the parent view itself \
+                 still carries the exact SPLINE"
+                    .to_string(),
+            )
+        }
+        HlrCurve2D::Polyline { .. } => {
+            return Err("detail view: a polyline is clipped by the segment path, not as a conic".to_string())
+        }
+    };
+    let point_at = |phi: f64| HlrCurve2D::arc_point_at(conic_center, semi_major, semi_minor, rotation_rad, phi);
+    let g = |phi: f64| {
+        let offset = point_at(phi) - clip_center;
+        offset.norm_squared() - clip_radius * clip_radius
+    };
+    let sweep = if ccw {
+        let mut delta = end - start;
+        if delta < 0.0 {
+            delta += std::f64::consts::TAU;
+        }
+        delta
+    } else {
+        let mut delta = end - start;
+        if delta > 0.0 {
+            delta -= std::f64::consts::TAU;
+        }
+        delta
+    };
+    let samples = ((sweep.abs() / std::f64::consts::TAU) * 720.0).ceil() as usize;
+    let mut breaks = solve_roots(g, start, start + sweep, samples.max(16));
+    let mut pieces: Vec<(f64, f64)> = Vec::new();
+    breaks.push(start + sweep);
+    let mut cursor = start;
+    for next in breaks {
+        if next - cursor > 1e-12 {
+            let middle = 0.5 * (cursor + next);
+            if g(middle) < 0.0 {
+                pieces.push((cursor, next));
+            }
+        }
+        cursor = next;
+    }
+    // Merge pieces that only touch at a root (two roots that bracket a full inside run).
+    let mut merged: Vec<(f64, f64)> = Vec::new();
+    for piece in pieces {
+        match merged.last_mut() {
+            Some(last) if (last.1 - piece.0).abs() < 1e-9 => last.1 = piece.1,
+            _ => merged.push(piece),
+        }
+    }
+    let full = |a: f64, b: f64| (b - a).abs() >= sweep.abs() - 1e-9;
+    let mut out = Vec::new();
+    for (a, b) in merged {
+        if full(a, b) {
+            out.push(curve.clone());
+            continue;
+        }
+        out.push(HlrCurve2D::Arc {
+            center: conic_center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            start_angle_rad: a,
+            end_angle_rad: b,
+            ccw: b > a,
+            layer,
+        });
+    }
+    Ok(out)
+}
+
+/// Clip a straight segment to a circle, keeping the part inside.
+fn clip_segment_to_circle(
+    a: Point2<f64>,
+    b: Point2<f64>,
+    center: Point2<f64>,
+    radius: f64,
+) -> Option<(Point2<f64>, Point2<f64>)> {
+    let d = b - a;
+    let f = a - center;
+    let qa = d.norm_squared();
+    if qa < 1e-300 {
+        return None;
+    }
+    let qb = 2.0 * f.dot(&d);
+    let qc = f.norm_squared() - radius * radius;
+    let discriminant = qb * qb - 4.0 * qa * qc;
+    let mut t0 = 0.0_f64;
+    let mut t1 = 1.0_f64;
+    if discriminant > 0.0 {
+        let root = discriminant.sqrt();
+        let ta = (-qb - root) / (2.0 * qa);
+        let tb = (-qb + root) / (2.0 * qa);
+        t0 = t0.max(ta.min(tb));
+        t1 = t1.min(ta.max(tb));
+    } else if qc > 0.0 {
+        return None;
+    }
+    if t1 - t0 < 1e-12 {
+        return None;
+    }
+    let point = |t: f64| Point2::from(a.coords * (1.0 - t) + b.coords * t);
+    Some((point(t0), point(t1)))
+}
+
+impl AnalyticalHlrEngine {
+    /// Lay out already-projected views for an explicit [`ProjectionAngle`].
+    pub fn layout_views_in_projection(
+        views: Vec<HlrViewProjection>,
+        section_size_mm: Option<(f64, f64)>,
+        angle: ProjectionAngle,
+    ) -> ThreeViewLayout {
+        layout_projected_views_with_angle(views, section_size_mm, 0.0, angle)
+    }
+
+    /// Front / right / top layout (plus the isometric view) for an explicit projection angle.
+    pub fn three_view_layout_in_projection(
+        solid: &BRepSolid,
+        angle: ProjectionAngle,
+        include_iso: bool,
+    ) -> ThreeViewLayout {
+        let mut views = vec![
+            Self::project_view(solid, OrthoProjectionView::Front),
+            Self::project_view(solid, OrthoProjectionView::Right),
+            Self::project_view(solid, OrthoProjectionView::Top),
+        ];
+        if include_iso {
+            views.push(Self::project_with_basis(
+                solid,
+                OrthoProjectionView::Iso,
+                ViewBasis::for_view(OrthoProjectionView::Iso),
+            ));
+        }
+        Self::layout_views_in_projection(views, None, angle)
+    }
+
+    /// A **stepped (offset) section**: several parallel cut planes, each responsible for one strip
+    /// of the part.
+    ///
+    /// The strips are cut independently and clipped to their own range, so the union of the regions
+    /// is the stepped cut. A spec that is not contiguous, overlaps, or has fewer than two steps is
+    /// refused: a "stepped section" of one step is a plain section and must not be dressed up as
+    /// one.
+    pub fn stepped_section_view(solid: &BRepSolid, spec: &SteppedSectionSpec) -> Result<SteppedSection2D, String> {
+        if spec.steps.len() < 2 {
+            return Err(format!(
+                "stepped_section: at least two steps are required, got {} (use section_view_2d for a \
+                 single plane)",
+                spec.steps.len()
+            ));
+        }
+        if spec.axis > 2 {
+            return Err(format!("stepped_section: axis must be 0, 1 or 2, got {}", spec.axis));
+        }
+        for step in &spec.steps {
+            if !(step.from_mm.is_finite() && step.to_mm.is_finite() && step.offset_mm.is_finite()) {
+                return Err("stepped_section: every step must be finite".into());
+            }
+            if step.to_mm <= step.from_mm {
+                return Err(format!(
+                    "stepped_section: a step must have to_mm > from_mm, got {}..{}",
+                    step.from_mm, step.to_mm
+                ));
+            }
+        }
+        for pair in spec.steps.windows(2) {
+            if (pair[0].to_mm - pair[1].from_mm).abs() > 1e-9 {
+                return Err(format!(
+                    "stepped_section: the steps must be contiguous, got {}..{} followed by {}..{}",
+                    pair[0].from_mm, pair[0].to_mm, pair[1].from_mm, pair[1].to_mm
+                ));
+            }
+        }
+        let along_axis = match spec.along {
+            SteppedDirection::U => 0usize,
+            SteppedDirection::V => 1usize,
+        };
+        let basis = section_plane_view_basis(SectionPlane::axis(spec.axis, 0.0).normal);
+        let mut regions = Vec::with_capacity(spec.steps.len());
+        let mut cut_polyline: Vec<Point2<f64>> = Vec::new();
+        for (index, step) in spec.steps.iter().enumerate() {
+            let slice = Self::section_view_2d(solid, spec.axis, step.offset_mm);
+            let loops: Vec<Vec<Point2<f64>>> = slice
+                .loops
+                .iter()
+                .map(|lp| clip_polygon_to_strip(lp, along_axis, step.from_mm, step.to_mm))
+                .filter(|lp| lp.len() >= 3)
+                .collect();
+            let open_segments: Vec<(Point2<f64>, Point2<f64>)> = slice
+                .open_segments
+                .iter()
+                .filter_map(|(a, b)| clip_segment_to_strip(*a, *b, along_axis, step.from_mm, step.to_mm))
+                .collect();
+            regions.push(SteppedSectionRegion {
+                offset_mm: step.offset_mm,
+                from_mm: step.from_mm,
+                to_mm: step.to_mm,
+                loops,
+                open_segments,
+            });
+            // The cutting trace: a run at this offset, then a jump to the next offset.
+            let coordinate = |value: f64| -> Point2<f64> {
+                if along_axis == 0 {
+                    Point2::new(value, step.offset_mm)
+                } else {
+                    Point2::new(step.offset_mm, value)
+                }
+            };
+            // The trace alternates `(from, offset) -> (to, offset)` runs; the jump at a step
+            // boundary is the segment between the last point of one run and the first of the next,
+            // so no extra point is inserted.
+            let _ = index;
+            cut_polyline.push(coordinate(step.from_mm));
+            cut_polyline.push(coordinate(step.to_mm));
+        }
+        let mut bbox_min = Point2::new(f64::INFINITY, f64::INFINITY);
+        let mut bbox_max = Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for region in &regions {
+            for loop_points in &region.loops {
+                for p in loop_points {
+                    bbox_min.x = bbox_min.x.min(p.x);
+                    bbox_min.y = bbox_min.y.min(p.y);
+                    bbox_max.x = bbox_max.x.max(p.x);
+                    bbox_max.y = bbox_max.y.max(p.y);
+                }
+            }
+            for (a, b) in &region.open_segments {
+                for p in [a, b] {
+                    bbox_min.x = bbox_min.x.min(p.x);
+                    bbox_min.y = bbox_min.y.min(p.y);
+                    bbox_max.x = bbox_max.x.max(p.x);
+                    bbox_max.y = bbox_max.y.max(p.y);
+                }
+            }
+        }
+        if !bbox_min.x.is_finite() {
+            bbox_min = Point2::origin();
+            bbox_max = Point2::origin();
+        }
+        Ok(SteppedSection2D {
+            axis: spec.axis,
+            along: spec.along,
+            basis,
+            regions,
+            cut_polyline,
+            bbox_min,
+            bbox_max,
+        })
+    }
+
+    /// A **half section**: the cut is kept on one side of the section frame's mid-line, so the other
+    /// half of the view can show the part's outside. The returned loops are the real cut loops
+    /// clipped to that half — never a mirrored or invented contour.
+    pub fn half_section_view(solid: &BRepSolid, plane: SectionPlane, side: HalfSectionSide) -> SectionView2D {
+        let full = Self::section_view_2d_plane(solid, plane);
+        let mid = 0.5 * (full.bbox_min.x + full.bbox_max.x);
+        let keep_above = side == HalfSectionSide::PositiveU;
+        let loops: Vec<Vec<Point2<f64>>> = full
+            .loops
+            .iter()
+            .map(|lp| clip_polygon_to_half_plane(lp, 0, keep_above, mid))
+            .filter(|lp| lp.len() >= 3)
+            .collect();
+        let open_segments: Vec<(Point2<f64>, Point2<f64>)> = full
+            .open_segments
+            .iter()
+            .filter_map(|(a, b)| {
+                let inside = |p: &Point2<f64>| {
+                    if keep_above {
+                        p.x >= mid - 1e-12
+                    } else {
+                        p.x <= mid + 1e-12
+                    }
+                };
+                match (inside(a), inside(b)) {
+                    (true, true) => Some((*a, *b)),
+                    (true, false) => {
+                        let delta = b.x - a.x;
+                        let t = if delta.abs() > 1e-300 { (mid - a.x) / delta } else { 0.0 };
+                        Some((*a, Point2::from(a.coords * (1.0 - t) + b.coords * t)))
+                    }
+                    (false, true) => {
+                        let delta = b.x - a.x;
+                        let t = if delta.abs() > 1e-300 { (mid - a.x) / delta } else { 0.0 };
+                        Some((Point2::from(a.coords * (1.0 - t) + b.coords * t), *b))
+                    }
+                    (false, false) => None,
+                }
+            })
+            .collect();
+        let (mut bbox_min, mut bbox_max) = (
+            Point2::new(f64::INFINITY, f64::INFINITY),
+            Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+        );
+        for p in loops.iter().flatten() {
+            bbox_min.x = bbox_min.x.min(p.x);
+            bbox_min.y = bbox_min.y.min(p.y);
+            bbox_max.x = bbox_max.x.max(p.x);
+            bbox_max.y = bbox_max.y.max(p.y);
+        }
+        for (a, b) in &open_segments {
+            for p in [a, b] {
+                bbox_min.x = bbox_min.x.min(p.x);
+                bbox_min.y = bbox_min.y.min(p.y);
+                bbox_max.x = bbox_max.x.max(p.x);
+                bbox_max.y = bbox_max.y.max(p.y);
+            }
+        }
+        if !bbox_min.x.is_finite() {
+            bbox_min = Point2::origin();
+            bbox_max = Point2::origin();
+        }
+        SectionView2D {
+            axis: full.axis,
+            offset_mm: full.offset_mm,
+            normal: full.normal,
+            basis: full.basis,
+            loops,
+            open_segments,
+            bbox_min,
+            bbox_max,
+        }
+    }
+
+    /// A **detail (local enlarged) view**: the parent projection clipped to a circle.
+    ///
+    /// Straight geometry is clipped exactly, and a projected conic is split by bisection on its own
+    /// parameter, so every piece keeps the exact conic. A B-spline that crosses the detail circle is
+    /// refused by name — an exact sub-curve would need knot reparameterisation, and a chord trace
+    /// would be a fake.
+    pub fn detail_view(projection: &HlrViewProjection, spec: &DetailViewSpec) -> Result<DetailView2D, String> {
+        if !(spec.radius_mm.is_finite() && spec.radius_mm > 0.0) {
+            return Err(format!(
+                "detail_view: the detail radius must be positive, got {}",
+                spec.radius_mm
+            ));
+        }
+        if !(spec.scale.is_finite() && spec.scale > 0.0) {
+            return Err(format!(
+                "detail_view: the detail scale must be positive, got {}",
+                spec.scale
+            ));
+        }
+        if !(spec.center.x.is_finite() && spec.center.y.is_finite()) {
+            return Err("detail_view: the detail centre must be finite".into());
+        }
+        let center = spec.center;
+        let radius = spec.radius_mm;
+        let mut segments: Vec<HlrSegment2D> = Vec::new();
+        for segment in &projection.segments {
+            if let Some((a, b)) = clip_segment_to_circle(segment.p1, segment.p2, center, radius) {
+                segments.push(HlrSegment2D {
+                    p1: a,
+                    p2: b,
+                    layer: segment.layer,
+                    quantitative_invisibility: segment.quantitative_invisibility,
+                });
+            }
+        }
+        let mut curves: Vec<HlrCurve2D> = Vec::new();
+        for curve in &projection.curves {
+            match curve {
+                HlrCurve2D::Polyline { points, layer } => {
+                    let mut run: Vec<Point2<f64>> = Vec::new();
+                    for window in points.windows(2) {
+                        match clip_segment_to_circle(window[0], window[1], center, radius) {
+                            Some((a, b)) => {
+                                if run.is_empty() {
+                                    run.push(a);
+                                } else if (run.last().unwrap().x - a.x).abs() > 1e-9
+                                    || (run.last().unwrap().y - a.y).abs() > 1e-9
+                                {
+                                    if run.len() >= 2 {
+                                        curves.push(HlrCurve2D::Polyline {
+                                            points: run.clone(),
+                                            layer: *layer,
+                                        });
+                                    }
+                                    run.clear();
+                                    run.push(a);
+                                }
+                                run.push(b);
+                            }
+                            None => {
+                                if run.len() >= 2 {
+                                    curves.push(HlrCurve2D::Polyline {
+                                        points: run.clone(),
+                                        layer: *layer,
+                                    });
+                                }
+                                run.clear();
+                            }
+                        }
+                    }
+                    if run.len() >= 2 {
+                        curves.push(HlrCurve2D::Polyline {
+                            points: run,
+                            layer: *layer,
+                        });
+                    }
+                }
+                HlrCurve2D::Spline {
+                    degree,
+                    poles,
+                    knots,
+                    weights,
+                    layer,
+                } => {
+                    // A B-spline cannot be sub-ranged exactly without knot reparameterisation, so
+                    // the detail view keeps it whole when the sampled curve stays strictly inside,
+                    // drops it when the sampled curve stays strictly outside, and otherwise refuses
+                    // by name — a chord trace would be exactly the fake this WP forbids.
+                    let (first_knot, last_knot) = match (knots.first(), knots.last()) {
+                        (Some(first), Some(last)) if last > first => (*first, *last),
+                        _ => (0.0, 1.0),
+                    };
+                    let samples: Vec<Point2<f64>> = (0..=256)
+                        .filter_map(|index| {
+                            let t = first_knot + (last_knot - first_knot) * (index as f64) / 256.0;
+                            spline_point_at(*degree, poles, knots, weights, t)
+                        })
+                        .collect();
+                    if samples.is_empty() {
+                        return Err(
+                            "detail_view: the B-spline edge cannot be evaluated, so whether it crosses                              the detail circle is unknown"
+                                .to_string(),
+                        );
+                    }
+                    let all_inside = samples.iter().all(|point| (*point - center).norm() <= radius - 1e-9);
+                    if all_inside {
+                        curves.push(curve.clone());
+                    } else {
+                        let all_outside = samples
+                            .windows(2)
+                            .all(|pair| clip_segment_to_circle(pair[0], pair[1], center, radius).is_none());
+                        if !all_outside {
+                            return Err(format!(
+                                "detail_view: the B-spline edge (degree {degree}) crosses the detail                                  circle at {:.3} mm; an exact sub-curve would need knot reparameterisation,                                  which this view does not implement (the parent view still carries the                                  exact SPLINE)",
+                                center.x
+                            ));
+                        }
+                        let _ = layer;
+                    }
+                }
+                other => {
+                    let layer = other.layer();
+                    curves.extend(clip_conic_to_circle(other, center, radius, layer)?);
+                }
+            }
+        }
+        let mut bbox_min = Point2::new(f64::INFINITY, f64::INFINITY);
+        let mut bbox_max = Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY);
+        let mut expand = |p: Point2<f64>| {
+            bbox_min.x = bbox_min.x.min(p.x);
+            bbox_min.y = bbox_min.y.min(p.y);
+            bbox_max.x = bbox_max.x.max(p.x);
+            bbox_max.y = bbox_max.y.max(p.y);
+        };
+        for segment in &segments {
+            expand(segment.p1);
+            expand(segment.p2);
+        }
+        for curve in &curves {
+            for p in curve.points_for_bbox() {
+                expand(p);
+            }
+        }
+        if !bbox_min.x.is_finite() {
+            bbox_min = Point2::new(center.x - radius, center.y - radius);
+            bbox_max = Point2::new(center.x + radius, center.y + radius);
+        }
+        Ok(DetailView2D {
+            label: spec.label.clone(),
+            parent: spec.parent,
+            center_parent: center,
+            radius_parent_mm: radius,
+            scale: spec.scale,
+            segments,
+            curves,
+            boundary_radius_mm: radius * spec.scale,
+            bbox_min,
+            bbox_max,
+        })
+    }
+}
+
+/// Center marks (GB/T 4458.4): a thin cross through the centre of every projected circle, running
+/// `overshoot` fraction of the radius beyond the circle on all four sides.
+///
+/// Only real projected circles get a mark: an ellipse's centre is marked too (its projected circle
+/// became an ellipse), but a polyline never is — its "centre" would be an invention.
+pub fn center_marks(curves: &[HlrCurve2D], overshoot: f64) -> Vec<(Point2<f64>, Point2<f64>)> {
+    let mut out = Vec::new();
+    for curve in curves {
+        let (center, radius) = match curve {
+            HlrCurve2D::Circle { center, radius, .. } => (*center, *radius),
+            HlrCurve2D::Ellipse {
+                center,
+                semi_major,
+                semi_minor,
+                ..
+            } => {
+                let mean = 0.5 * (semi_major + semi_minor);
+                (*center, mean)
+            }
+            _ => continue,
+        };
+        let half = radius * (1.0 + overshoot.max(0.0));
+        out.push((
+            Point2::new(center.x - half, center.y),
+            Point2::new(center.x + half, center.y),
+        ));
+        out.push((
+            Point2::new(center.x, center.y - half),
+            Point2::new(center.x, center.y + half),
+        ));
+    }
+    out
+}
+
+/// The thin lines of the simplified thread representation, in view coordinates.
+///
+/// For a view that does **not** look along the thread axis, the representation is two thin lines
+/// parallel to the axis at the minor radius (`0.85 × major`), spanning the threaded length. For an
+/// end view use [`simplified_thread_end_view`].
+pub fn simplified_thread_lines(
+    spec: &SimplifiedThreadSpec,
+    basis: &ViewBasis,
+) -> Result<Vec<(Point2<f64>, Point2<f64>)>, String> {
+    let axis = Vector3::from(spec.axis).normalize();
+    let view_dir = basis.view_dir_v();
+    if axis.dot(&view_dir).abs() > 0.999 {
+        return Err(
+            "simplified_thread: this view looks along the thread axis, so the end-view \
+             representation (a 3/4 minor-diameter circle) applies, not the two side lines"
+                .to_string(),
+        );
+    }
+    let origin = Point3::from(spec.origin);
+    let end = origin + axis * spec.length_mm;
+    // The minor-diameter line runs parallel to the axis, offset by the minor radius in the view
+    // plane, perpendicular to the projected axis.
+    let projected_axis = Vector2::new(axis.dot(&basis.right_v()), axis.dot(&basis.up_v()));
+    if projected_axis.norm() < 1e-9 {
+        return Err("simplified_thread: the thread axis projects to a point in this view".to_string());
+    }
+    let perpendicular = Vector2::new(-projected_axis.y, projected_axis.x).normalize();
+    let minor_radius = spec.major_radius_mm * SIMPLIFIED_THREAD_MINOR_DIAMETER_RATIO;
+    let a = basis.project(origin);
+    let b = basis.project(end);
+    let offset = perpendicular * minor_radius;
+    Ok(vec![(a + offset, b + offset), (a - offset, b - offset)])
+}
+
+/// The end-view simplified thread representation: a 270° arc at the minor radius.
+pub fn simplified_thread_end_view(spec: &SimplifiedThreadSpec, basis: &ViewBasis) -> Result<HlrCurve2D, String> {
+    let axis = Vector3::from(spec.axis).normalize();
+    if axis.dot(&basis.view_dir_v()).abs() <= 0.999 {
+        return Err(
+            "simplified_thread: the end-view representation needs a view along the thread axis; use \
+             simplified_thread_lines for a side view"
+                .to_string(),
+        );
+    }
+    let center = basis.project(Point3::from(spec.origin));
+    Ok(HlrCurve2D::Arc {
+        center,
+        semi_major: spec.major_radius_mm * SIMPLIFIED_THREAD_MINOR_DIAMETER_RATIO,
+        semi_minor: spec.major_radius_mm * SIMPLIFIED_THREAD_MINOR_DIAMETER_RATIO,
+        rotation_rad: 0.0,
+        start_angle_rad: 0.0,
+        end_angle_rad: 1.5 * std::f64::consts::PI,
+        ccw: true,
+        layer: HlrLineLayer::VisibleOutline,
+    })
+}
+
+/// The hatch angles of an assembly section: adjacent parts are hatched `45°` apart.
+pub fn assembly_hatch_angle(index: usize, base_angle_rad: f64) -> f64 {
+    base_angle_rad + ADJACENT_HATCH_ANGLE_STEP_RAD * index as f64
+}
+
+/// Cut every part of an assembly with one plane and hatch each part at its own angle.
+///
+/// This is the assembly-section rule of ISO 128-30: the same cut plane, but adjacent parts must be
+/// distinguishable, so their hatch runs at different angles (45° apart) instead of pretending to be
+/// one part.
+pub fn assembly_section_hatch(
+    parts: &[AssemblySectionPart<'_>],
+    plane: SectionPlane,
+    spacing_mm: f64,
+    base_angle_rad: f64,
+) -> Result<Vec<AssemblyHatchRegion>, String> {
+    if parts.is_empty() {
+        return Err("assembly_section: at least one part is required".into());
+    }
+    if !(spacing_mm.is_finite() && spacing_mm > 0.0) {
+        return Err(format!(
+            "assembly_section: the hatch spacing must be positive, got {spacing_mm}"
+        ));
+    }
+    let mut out = Vec::with_capacity(parts.len());
+    for (index, part) in parts.iter().enumerate() {
+        let slice = AnalyticalHlrEngine::section_view_2d_plane(part.solid, plane);
+        let angle = assembly_hatch_angle(index, base_angle_rad);
+        let hatch = hatch_lines(&slice.loops, spacing_mm, angle);
+        let area: f64 = slice.loops.iter().map(|lp| polygon_area_signed(lp).abs()).sum();
+        out.push(AssemblyHatchRegion {
+            part: part.name.to_string(),
+            angle_rad: angle,
+            loops: slice.loops,
+            hatch,
+            area_mm2: area,
+        });
+    }
+    Ok(out)
+}
+
+/// Write the drafting annotations of one projection as a standalone DXF document: a center mark
+/// through every projected circle/ellipse, and the simplified thread representation for each thread
+/// the caller declares.
+///
+/// The thread representation is never inferred from a cylindrical face: only a declared
+/// [`SimplifiedThreadSpec`] is drawn, so a plain bore cannot acquire phantom thread lines.
+pub fn export_annotation_dxf(
+    projection: &HlrViewProjection,
+    threads: &[SimplifiedThreadSpec],
+) -> Result<String, String> {
+    let marks = center_marks(&projection.curves, 0.08);
+    let mut thread_lines: Vec<(Point2<f64>, Point2<f64>)> = Vec::new();
+    let mut thread_arcs: Vec<HlrCurve2D> = Vec::new();
+    let basis = ViewBasis::for_view(projection.view);
+    for thread in threads {
+        match simplified_thread_lines(thread, &basis) {
+            Ok(lines) => thread_lines.extend(lines),
+            Err(_) => thread_arcs.push(simplified_thread_end_view(thread, &basis)?),
+        }
+    }
+    let mut bbox_min = Point2::new(f64::INFINITY, f64::INFINITY);
+    let mut bbox_max = Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY);
+    let mut expand = |p: Point2<f64>| {
+        bbox_min.x = bbox_min.x.min(p.x);
+        bbox_min.y = bbox_min.y.min(p.y);
+        bbox_max.x = bbox_max.x.max(p.x);
+        bbox_max.y = bbox_max.y.max(p.y);
+    };
+    for segment in &projection.segments {
+        expand(segment.p1);
+        expand(segment.p2);
+    }
+    for curve in &projection.curves {
+        for p in curve.points_for_bbox() {
+            expand(p);
+        }
+    }
+    for (a, b) in &thread_lines {
+        expand(*a);
+        expand(*b);
+    }
+    for curve in &thread_arcs {
+        for p in curve.points_for_bbox() {
+            expand(p);
+        }
+    }
+    if !bbox_min.x.is_finite() {
+        bbox_min = Point2::origin();
+        bbox_max = Point2::origin();
+    }
+    let view = detached_placement(projection.view, Point2::new(40.0, 40.0), bbox_min, bbox_max);
+    let mut dxf = String::with_capacity(8192);
+    write_dxf_preamble(&mut dxf);
+    let mut handles = 0x100;
+    for segment in &projection.segments {
+        write_dxf_line(
+            &mut dxf,
+            layer_name(segment.layer),
+            view.to_sheet(segment.p1),
+            view.to_sheet(segment.p2),
+            &mut handles,
+        );
+    }
+    for curve in &projection.curves {
+        write_dxf_curve(&mut dxf, curve, &view, &mut handles);
+    }
+    for (a, b) in &marks {
+        write_dxf_line(
+            &mut dxf,
+            "CENTER_AXIS",
+            view.to_sheet(*a),
+            view.to_sheet(*b),
+            &mut handles,
+        );
+    }
+    for (a, b) in &thread_lines {
+        write_dxf_line(&mut dxf, "FRAME", view.to_sheet(*a), view.to_sheet(*b), &mut handles);
+    }
+    for curve in &thread_arcs {
+        write_dxf_curve(&mut dxf, curve, &view, &mut handles);
+    }
+    write_dxf_end(&mut dxf);
+    Ok(dxf)
+}
+
+/// A placement that maps a view-local millimetre frame onto the sheet at `origin`.
+fn detached_placement(
+    view: OrthoProjectionView,
+    origin: Point2<f64>,
+    bbox_min: Point2<f64>,
+    bbox_max: Point2<f64>,
+) -> HlrPlacedView {
+    HlrPlacedView {
+        view,
+        label: String::new(),
+        basis: ViewBasis::for_view(view),
+        origin,
+        scale: 1.0,
+        bbox_min,
+        bbox_max,
+        segments: Vec::new(),
+        curves: Vec::new(),
+    }
+}
+
+/// Write a stepped section as a standalone DXF document (region outlines + per-step hatch + the
+/// stepped cutting trace).
+pub fn export_stepped_section_dxf(
+    solid: &BRepSolid,
+    spec: &SteppedSectionSpec,
+    spacing_mm: f64,
+) -> Result<String, String> {
+    let section = AnalyticalHlrEngine::stepped_section_view(solid, spec)?;
+    let mut dxf = String::with_capacity(8192);
+    write_dxf_preamble(&mut dxf);
+    let mut handles = 0x100;
+    let margin = 30.0;
+    let view = detached_placement(
+        OrthoProjectionView::Front,
+        Point2::new(
+            margin + (section.bbox_max.x - section.bbox_min.x) * 0.5,
+            margin + (section.bbox_max.y - section.bbox_min.y) * 0.5,
+        ),
+        section.bbox_min,
+        section.bbox_max,
+    );
+    let to_sheet = |p: Point2<f64>| -> Point2<f64> {
+        Point2::new(
+            view.origin.x + (p.x - view.bbox_min.x),
+            view.origin.y + (p.y - view.bbox_min.y),
+        )
+    };
+    for (index, region) in section.regions.iter().enumerate() {
+        for lp in &region.loops {
+            for pair in lp.windows(2) {
+                write_dxf_line(
+                    &mut dxf,
+                    "SECTION_VIEW",
+                    to_sheet(pair[0]),
+                    to_sheet(pair[1]),
+                    &mut handles,
+                );
+            }
+            if let (Some(first), Some(last)) = (lp.first(), lp.last()) {
+                write_dxf_line(
+                    &mut dxf,
+                    "SECTION_VIEW",
+                    to_sheet(*last),
+                    to_sheet(*first),
+                    &mut handles,
+                );
+            }
+        }
+        // Each step gets its own hatch; the angle alternates so a step boundary stays readable.
+        for (a, b) in hatch_lines(
+            &region.loops,
+            spacing_mm,
+            assembly_hatch_angle(index, std::f64::consts::FRAC_PI_4),
+        ) {
+            write_dxf_line(&mut dxf, "SECTION_HATCH", to_sheet(a), to_sheet(b), &mut handles);
+        }
+        write_dxf_text(
+            &mut dxf,
+            "DRAWING_LABELS",
+            Point2::new(view.origin.x, view.origin.y - 12.0 - 4.0 * index as f64),
+            &format!("STEP {} PLANE = {:.3}", index + 1, region.offset_mm),
+            2.5,
+            0.0,
+            &mut handles,
+        );
+    }
+    if section.cut_polyline.len() >= 2 {
+        for pair in section.cut_polyline.windows(2) {
+            write_dxf_line(
+                &mut dxf,
+                "SECTION_LINE",
+                to_sheet(pair[0]),
+                to_sheet(pair[1]),
+                &mut handles,
+            );
+        }
+    }
+    write_dxf_text(
+        &mut dxf,
+        "DRAWING_LABELS",
+        Point2::new(view.origin.x, view.origin.y - 6.0),
+        &format!("STEPPED SECTION {}", section_axis_letter(section.axis)),
+        3.0,
+        0.0,
+        &mut handles,
+    );
+    write_dxf_end(&mut dxf);
+    Ok(dxf)
+}
+
+/// Write a detail view as a standalone DXF document: the clipped geometry at the detail scale, the
+/// boundary circle and the label.
+pub fn export_detail_view_dxf(projection: &HlrViewProjection, spec: &DetailViewSpec) -> Result<String, String> {
+    let detail = AnalyticalHlrEngine::detail_view(projection, spec)?;
+    let mut dxf = String::with_capacity(8192);
+    write_dxf_preamble(&mut dxf);
+    let mut handles = 0x100;
+    let origin = Point2::new(120.0, 120.0);
+    let view = HlrPlacedView {
+        view: detail.parent,
+        label: detail.label.clone(),
+        basis: ViewBasis::for_view(detail.parent),
+        origin,
+        scale: detail.scale,
+        bbox_min: Point2::new(
+            detail.center_parent.x - detail.radius_parent_mm,
+            detail.center_parent.y - detail.radius_parent_mm,
+        ),
+        bbox_max: Point2::new(
+            detail.center_parent.x + detail.radius_parent_mm,
+            detail.center_parent.y + detail.radius_parent_mm,
+        ),
+        segments: Vec::new(),
+        curves: Vec::new(),
+    };
+    for segment in &detail.segments {
+        write_dxf_line(
+            &mut dxf,
+            layer_name(segment.layer),
+            view.to_sheet(segment.p1),
+            view.to_sheet(segment.p2),
+            &mut handles,
+        );
+    }
+    for curve in &detail.curves {
+        write_dxf_curve(&mut dxf, curve, &view, &mut handles);
+    }
+    // Boundary circle (thin, on the frame layer) and the label under it.
+    handles += 1;
+    write!(
+        dxf,
+        "0\nCIRCLE\n8\nFRAME\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n40\n{:.6}\n",
+        origin.x, origin.y, detail.boundary_radius_mm
+    )
+    .unwrap();
+    write_dxf_text(
+        &mut dxf,
+        "DRAWING_LABELS",
+        Point2::new(origin.x - detail.boundary_radius_mm, origin.y - 8.0),
+        &detail.label,
+        3.0,
+        0.0,
+        &mut handles,
+    );
+    write_dxf_text(
+        &mut dxf,
+        "DRAWING_LABELS",
+        Point2::new(origin.x - detail.boundary_radius_mm, origin.y - 13.0),
+        &format!("SCALE {:.2}:1", detail.scale),
+        2.5,
+        0.0,
+        &mut handles,
+    );
+    write_dxf_end(&mut dxf);
+    Ok(dxf)
+}
+
+/// Write an assembly section as a standalone DXF document: every part's cut outline, hatched at its
+/// own angle.
+pub fn export_assembly_section_dxf(
+    parts: &[AssemblySectionPart<'_>],
+    plane: SectionPlane,
+    spacing_mm: f64,
+) -> Result<String, String> {
+    let regions = assembly_section_hatch(parts, plane, spacing_mm, std::f64::consts::FRAC_PI_4)?;
+    let mut bbox_min = Point2::new(f64::INFINITY, f64::INFINITY);
+    let mut bbox_max = Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for region in &regions {
+        for lp in &region.loops {
+            for p in lp {
+                bbox_min.x = bbox_min.x.min(p.x);
+                bbox_min.y = bbox_min.y.min(p.y);
+                bbox_max.x = bbox_max.x.max(p.x);
+                bbox_max.y = bbox_max.y.max(p.y);
+            }
+        }
+    }
+    if !bbox_min.x.is_finite() {
+        bbox_min = Point2::origin();
+        bbox_max = Point2::origin();
+    }
+    let view = detached_placement(OrthoProjectionView::Front, Point2::new(40.0, 40.0), bbox_min, bbox_max);
+    let to_sheet = |p: Point2<f64>| -> Point2<f64> {
+        Point2::new(
+            view.origin.x + (p.x - view.bbox_min.x),
+            view.origin.y + (p.y - view.bbox_min.y),
+        )
+    };
+    let mut dxf = String::with_capacity(16384);
+    write_dxf_preamble(&mut dxf);
+    let mut handles = 0x100;
+    for (index, region) in regions.iter().enumerate() {
+        for lp in &region.loops {
+            for pair in lp.windows(2) {
+                write_dxf_line(
+                    &mut dxf,
+                    "SECTION_VIEW",
+                    to_sheet(pair[0]),
+                    to_sheet(pair[1]),
+                    &mut handles,
+                );
+            }
+            if let (Some(first), Some(last)) = (lp.first(), lp.last()) {
+                write_dxf_line(
+                    &mut dxf,
+                    "SECTION_VIEW",
+                    to_sheet(*last),
+                    to_sheet(*first),
+                    &mut handles,
+                );
+            }
+        }
+        for (a, b) in &region.hatch {
+            write_dxf_line(&mut dxf, "SECTION_HATCH", to_sheet(*a), to_sheet(*b), &mut handles);
+        }
+        write_dxf_text(
+            &mut dxf,
+            "DRAWING_LABELS",
+            Point2::new(view.origin.x, view.origin.y - 10.0 - 4.0 * index as f64),
+            &format!(
+                "PART {} HATCH {:.1} DEG",
+                region.part,
+                region.angle_rad.to_degrees().rem_euclid(180.0)
+            ),
+            2.5,
+            0.0,
+            &mut handles,
+        );
+    }
+    write_dxf_end(&mut dxf);
+    Ok(dxf)
 }
 
 #[cfg(test)]

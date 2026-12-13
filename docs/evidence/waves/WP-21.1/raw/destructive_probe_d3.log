@@ -1,0 +1,24 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.57s
+     Running tests\wp_21_1_drawing.rs (G:/newcad/target/wt/wp-21-1\debug\deps\wp_21_1_drawing-5799766ed6aa6577.exe)
+
+running 1 test
+test dedupe_merges_coincident_curves_of_every_kind ... FAILED
+
+failures:
+
+---- dedupe_merges_coincident_curves_of_every_kind stdout ----
+
+thread 'dedupe_merges_coincident_curves_of_every_kind' (10692) panicked at crates\aether-kernel\tests\wp_21_1_drawing.rs:462:5:
+assertion `left == right` failed: two coincident circles seen edge-on must yield exactly one polyline, got 2 ([[(7.0, 0.0), (13.0, 0.0)], [(7.0, 0.0), (13.0, 0.0)]])
+  left: 2
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    dedupe_merges_coincident_curves_of_every_kind
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_1_drawing`
