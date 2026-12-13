@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.22s
+     Running tests\wp_s9_open_bevel_01.rs (G:/newcad/target/wt/debug-s9\debug\deps\wp_s9_open_bevel_01-f2cd1060e0d4d147.exe)
+
+running 1 test
+test ninth_bevel_is_still_dropped_and_that_is_tracked ... Watertight warning on 'fillet': tri_boundary=3, tri_non_manifold=0, tri_misoriented=0, poly_boundary=3, poly_non_manifold=0, signed_vol=11634.45, 13 faces, 223 verts
+OPEN-BEVEL-01: build=analytic faces=13 r2_blends=8 of 9 selected, blend_area=746.624 mm^2, mesh_verts=1302, frac=0.03046236
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
