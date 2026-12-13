@@ -31,12 +31,8 @@ let f = extrude(sketch = tri, distance = 20.0mm)
 /// Evaluate the fixture on a **fresh** workspace and return `(before, after)` fillet volumes.
 fn fillet_volumes() -> (f64, f64) {
     let mut state = McpWorkspaceState::default();
-    let applied = dispatch_mcp_tool(
-        &mut state,
-        "aether_apply_code_patch",
-        &json!({ "source_code": SOURCE }),
-    )
-    .expect("MCP tool must dispatch");
+    let applied = dispatch_mcp_tool(&mut state, "aether_apply_code_patch", &json!({ "source_code": SOURCE }))
+        .expect("MCP tool must dispatch");
     assert_eq!(applied["supported"], true, "the fixture must evaluate: {applied}");
     let snapshot = state
         .snapshots
@@ -67,9 +63,7 @@ fn the_same_sketch_source_yields_the_same_fillet_solid_every_time() {
     let removed_fraction = (before - after) / before;
     // Printed so two independent processes can be diffed by eye (`-- --nocapture`): the numbers
     // below are the ones that used to alternate between runs.
-    println!(
-        "determinism probe: before={before:.6} after={after:.6} frac={removed_fraction:.8}"
-    );
+    println!("determinism probe: before={before:.6} after={after:.6} frac={removed_fraction:.8}");
     assert!(
         (removed_fraction - 0.03046).abs() < 5e-3,
         "the legal triangle fillet removes ~3.04% (got {:.5})",
