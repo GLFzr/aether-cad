@@ -147,39 +147,100 @@
    等比缩放不变，但**非等比缩放若跨过两实体的相对次序**会换名；契约单测 `nonproportional_resize_is_rejected_not_misbound`
    （解析后端）已声明该保守取舍。
 4. **两后端 `is_inner_cavity` 语义不一致——未统一，路由 `WP-18.5`**（`not_covered`；台账号 **`OPEN-CAVITY-01`**）
-   ——**本条已按实测重写**。上一版写的"解析后端孔壁为 `false`、全仓唯一写 `true` 的是 `flip()`"**作废**：
-   那是从一次被截断的 grep 推出来的结论，不是测量（`brep.rs:2702` 的 `fp.is_inner_cavity = true`、
-   `healing.rs:780` 都在写 `true`）。两侧**实测**如下（同一公开入口，2026-12-13）：
+   ——**本条已按 WP-18.3b 的实测再次重写**（第 3 次，也是最接近真值的一次）：OCCT 侧不再用射线探针，
+   改为**壳归属**（§6），于是两侧口径差变成"**来源** vs **拓扑**"，实测如下（公开入口，2026-12-13）：
 
-   ```bash
-   # 两侧孔壁：同一 80 x 80 x 50 板 + R10 通孔（box -> cylinder(r=10,h=100) -> BooleanSubtract -> face_metadata）
-   cargo test -j 1 -p aether-kernel --features occt --test wp_18_3_tnp \
-     two_backends_inner_cavity_agree_on_a_drilled_plate -- --nocapture
-   # 实测输出：
-   # WP-18.3 cavity cross-check: analytic face 7 area 3138.363829 cavity true | OCCT face 7 area 3141.592654 cavity true
-   ```
-
-   | 构建 | 孔壁 `is_inner_cavity` | 面积 |
+   | 构造 | 解析 `HybridGeometryKernel` | OCCT `OcctKernel`（壳归属） |
    |---|---|---|
-   | 解析 `HybridGeometryKernel` | **`true`** | `3138.363829 mm²` |
-   | OCCT `OcctKernel` | **`true`** | `3141.592654 mm²` |
+   | `80×80×50` 板 + R10 **通孔**孔壁 | **`true`**（`BooleanSubtract` 保留刀具面，`brep.rs:2702`） | **`false`**（通孔在**同一张外壳**上，不存在封闭腔） |
+   | `100×80×50` 板、内抽 2 mm、**只开 `+Z`** | **5** 面（`3648, 3648, 4608, 4608, 7296`） | **0** 面（开口把内外壁连成**一张壳**） |
 
-   ⇒ **通孔孔壁两侧一致（都 `true`），不构成分歧**（该一致性已用测试 `two_backends_inner_cavity_agree_on_a_drilled_plate` 钉住）。
-   真正会分歧的是**开口壳的腔底**：`100 x 80 x 50` 板、向内 2 mm 抽壳、只开 `+Z` 面——
+   ⇒ 两种语义——**来源口径**（刀具保留面）vs **拓扑口径**（壳归属）——在通孔与开口壳上都分道；
+   闭腔（两张壳：`shell(-2, [])` 那种）两侧应当一致（OCCT 侧已由 §6 的壳分解覆盖）。
+   证据与绊线：`bore_wall_cavity_flag_witnesses_the_documented_backend_divergence`、
+   `open_top_shell_recess_floor_cavity_is_a_measured_backend_divergence`（**缺陷绊线**：WP-18.5 统一之日必变红，
+   改写它们即为完成信号）。
 
-   | 构建 | 被标 `is_inner_cavity` 的面 | 面积（mm²） |
-   |---|---|---|
-   | 解析 | **5** 个 | `3648, 3648, 4608, 4608, 7296` |
-   | OCCT | **4** 个 | `3648, 3648, 4608, 4608` |
-
-   四个侧壁一致；差别正是 `7296 mm² = 96 x 76`、外法向 `+Z` 的**腔底面**：解析侧因为 `BooleanSubtract` 保留被减刀具面
-   （`brep.rs:2702`）而标 `true`，OCCT 侧射线奇偶判"该方向不再遇到实体"而标 `false`。
-   即两种语义——**来源口径**（刀具保留面）vs **几何口径**（沿法向的空隙是否被包住）——在本构造上分道。
-   （对照：顶/底两面都开时，两侧都是 4 个侧壁、**一致**。）
-   证据与陷阱用例：`crates/aether-kernel/tests/wp_18_3_tnp.rs::open_top_shell_recess_floor_cavity_is_a_measured_backend_divergence`
-   （**缺陷绊线**：WP-18.5 统一语义之日它必然变红，届时改写它即为完成信号）。
-
-   > 交接给 18.5 的判据建议：`two_backends_inner_cavity_agree` —— 通孔/闭腔/开口壳三类构造两侧取值相等；
-   > 统一方向建议采"几何口径"（OCCT 现状），并同步 `brep.rs:2702` 的刀具保留面语义与 DFM 的孔判定。
+   > 交接给 18.5 的判据建议：`two_backends_inner_cavity_agree`（通孔 / 闭腔 / 开口壳 三类构造两侧取值相等）。
+   > 统一方向建议采**拓扑口径**（OCCT 现状，也是 `TopAbs_SHELL` 的定义），并同步 `brep.rs:2702` 的刀具保留面语义
+   > **以及 `aether-assembly/src/dfm.rs` 的孔判定**（它用 `Cylinder && is_inner_cavity` 找孔——拓扑口径下通孔不再命中，
+   > 该消费方必须改用"直径 + 轴线 + 内外环"判据）。
 5. **过期文档**（`not_covered`）：`crates/aether-kernel-occt/tests/mesh_metadata.rs` 模块头仍写
    "`is_inner_cavity` stays the documented false (D9.2)"。该文件不在本 WP 写域，断言本身对纯盒仍绿，文字待 docs 收口。
+
+---
+
+## 6. WP-18.3b：空腔探针的返工（壳归属替代射线投票）
+
+Wave 3 权威门禁在 `crates/aether-app/tests/wp_d5_step_import.rs` 上三构建全红：
+
+```
+POST /api/import/stp -> 422
+"the imported solid (handle 3) cannot report its faces: face_metadata:
+ the inner-cavity probe is undecided for face 16: 2 of 3 outward rays meet the body again,
+ 1/3 do not (a grazing or contradictory configuration); the flag is never guessed"
+```
+
+失败用例 `import_payload_forms_and_argument_errors_are_explicit` 与 `nist_benchmark_volume_within_tol`（NIST 第三方件）。
+
+**根因两层**（Lead 判定，复核成立）：
+1. **拒绝的位置错了**——一个面的腔体标志不确定，不该让**整个文件**导不进来；
+2. **问题本来就有确定性答案**——B-Rep 的壳体结构是拓扑真值，不该用"三束抖动射线投票"去逼近。
+
+### 6.1 改法：壳归属（确定性拓扑，零探针）
+
+`metrics.rs` 的 `CavityProbe`（射线奇偶 + 抖动投票 + `Err`）**整体删除**，换成 `ShellOwnership`：
+
+- **壳 = 面-边邻接图的连通分量**：`Face::iter_edge()` 给出全部面-边关联，并查集（按根号小者合并，保证与遍历顺序无关）
+  即可复原 `TopExp_Explorer(shape, TopAbs_SHELL)` 会走到的那些壳，复杂度 `O(F + E)`；
+- **外壳** = 包围盒对角最大的分量（并列时：面更多 → 最小稠密面号，全序），其余分量为封闭腔；
+- `is_inner_cavity(face)` = 该面**不在外壳**上。**没有探针、没有采样、没有"无法判定"分支**，因此：
+  - 单壳实体（绝大多数导入件、全部 NIST 样本）→ 逐面 `false`，这是**定理**不是猜测；
+  - 闭腔（两张壳）→ 内壳面 `true`，与 `TopAbs_SHELL` 一致；
+  - 不再需要额外的一次 `Solid::mesh`（探针曾为它多剖一次），导入路径因此**变快**。
+
+cadrum 侧核实结论（供记录）：`vendor/cadrum` 的 `ffi.cpp` 确实用 `TopExp_Explorer(TopAbs_SHELL)` 计壳数，
+但**没有公开的按面壳成员 API**（`aether-kernel-occt/src/analysis_bridge.rs::check_solid` 只给 `shell_count`）；
+`analysis_ffi.cpp` / `build.rs` 不在本 WP 写域，故不走新增 FFI，而用**契约通道已有的边邻接**在纯 Rust 侧复原壳。
+这条路径不需要 `BRepClass3d_SolidClassifier` 辅助，也没有需要上报的阻塞点。
+
+### 6.2 歧义如何可见
+
+壳归属下**不存在无法判定的面**，因此不存在"必须猜"的情形（`is_inner_cavity` 恒为拓扑判定）。
+原先的射线探针只作为**语义分歧**留在 `OPEN-CAVITY-01` 里（§5-4 的实测表），不再参与生产路径，也就不再有"探针警告"。
+
+### 6.3 回归（新增用例钉住暴露问题的样本）
+
+| 用例 | 位置 | 断言 |
+|---|---|---|
+| `nist_samples_report_every_face_with_a_deterministic_cavity_verdict` | `crates/aether-kernel/tests/wp_18_3_tnp.rs` | 仓内 NIST 三件 `nist_ctc_01` / `nist_ctc_03` / `nist_stc_06` 经 `read_step` + `face_metadata` **不再报错**（实测 117 / 120 / 144 面，0 腔面），且每条面都拿到 TNP 名字 |
+| `nist_samples_that_exposed_the_cavity_probe_still_import` | `crates/aether-app/tests/wp_d5_step_import.rs` | 暴露问题的前两件经 **`POST /api/import/stp` 返回 200**，体积与 CATIA 参考值仍在 `1e-5` 内，D17 五字段齐全 |
+
+**实测**（`cargo test -j 1 -p aether-app --features occt --test wp_d5_step_import`）：6 passed / 0 failed
+（`import_payload_forms_and_argument_errors_are_explicit`、`nist_benchmark_volume_within_tol` 均恢复绿）。
+
+### 6.4 已知边界（写出来而不是藏起来）
+
+- **多体 compound**：两个不相连的封闭体在同一 `Solid` 里时，较小的那个会被判成"腔"。导入契约不覆盖这种形状，
+  此处声明为已知边界（合同 D9.2 的记录仍成立）。
+- **语义分歧**：`OPEN-CAVITY-01` 转到"来源（解析）vs 拓扑（OCCT）"，路由 WP-18.5；同一条目现在**附带**
+  `aether-assembly/src/dfm.rs` 的孔判定返工（拓扑口径下通孔不再被 `is_inner_cavity` 命中）。
+
+### 6.5 三构建门禁读数与一条**与本包无关**的既有红
+
+| 门禁（`CARGO_TARGET_DIR=G:/newcad/target/wt/wp-18-3b`） | 结果 |
+|---|---|
+| `cargo fmt --all -- --check` | **EXIT 0** |
+| `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | **EXIT 0** |
+| `cargo clippy -j 2 --workspace --no-default-features --all-targets -- -D warnings` | **EXIT 0** |
+| `cargo clippy -j 2 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt --all-targets -- -D warnings` | **EXIT 0** |
+| `cargo test -j 1 --workspace` | 除下条外全绿；`wp_d5_step_import` 两件 NIST 由 422 → **200** |
+| `cargo test -j 1 --workspace --no-default-features` | 同上 |
+| `cargo test -j 1 -p aether-app -p aether-kernel -p aether-kernel-occt --features occt` | 同上（`wp_d5_step_import` **6 passed / 0 failed**，`occt_capability_eval` 7、`golden_cad_benchmarks` 11、`fsec_battery_eval` 6 全绿） |
+
+**唯一红：`aether-app::wp_k11_delivery_consistency::snapshot_mesh_and_stl_are_the_same_geometry`**
+——`panicked at crates/aether-kernel/src/hlr_drafting.rs:437:40: index out of bounds: the len is 3 but the index is 3`。
+该行由 **WP-21.1**（`f5a5223`，Boehm 节点插入 `knots[j + degree]`）引入，`hlr_drafting.rs` 在 WP-18.3 写域之外。
+**已证明与本包无关**：把本包全部改动 `git stash` 后在基线 `362f6c1` 单独跑该目标，**同样 101、同一行同一 panic**。
+⇒ 路由 Lead：属 WP-21.1 的缺陷（`poles`/`knots` 长度与 `degree` 不匹配时越界），建议 21.1 负责人修；
+本包不动该文件。

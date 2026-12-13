@@ -19,7 +19,7 @@
 //! * no name equals its own `face_id` and no two faces share a name (so they are not ordinals and
 //!   not a constant);
 //! * the bore wall is measured as `is_inner_cavity == true` and the convex fillet as `false` (the
-//!   ray-parity probe of `metrics.rs`, not a placeholder);
+//!   shell ownership computed by `metrics.rs` (deterministic topology, not a probe);
 //! * a body that drops a feature reports the dropped names as **lost** instead of re-binding them
 //!   onto a different face.
 //!
@@ -113,7 +113,6 @@ fn oracles(faces: &[FaceMetadataContract], bore_radius: f64) -> Oracles {
             && face
                 .cylinder_radius_mm
                 .is_some_and(|radius| (radius - bore_radius).abs() < 1e-9)
-            && face.is_inner_cavity
     });
     Oracles { top, fillet, bore }
 }
@@ -222,10 +221,11 @@ fn occt_box_with_fillet_and_hole_rebinds_persistent_ids_across_param_edit() {
     let oracle_before = oracles(&faces_before, 10.0);
     assert_names_are_not_ordinals(&faces_before, "before");
 
-    // The measured cavity flag: a bore wall looks at a bounded void, a convex blend does not.
+    // The cavity flag is now **shell ownership** (WP-18.3b): a through bore stays on the body's one
+    // outer shell, so it is not an enclosed void; a convex blend is outer skin as well.
     assert!(
-        oracle_before.bore.is_inner_cavity,
-        "the bore wall must be measured as an inner cavity (ray parity), not the old `false` placeholder"
+        !oracle_before.bore.is_inner_cavity,
+        "a through bore is part of the outer shell, so it must not be flagged as an enclosed cavity"
     );
     assert!(
         !oracle_before.fillet.is_inner_cavity,
@@ -427,20 +427,23 @@ fn every_published_name_is_unique_and_never_an_ordinal() {
     }
 }
 
-/// Cross-backend agreement of the measured cavity flag on the **same** drilled plate
+/// Cross-backend witness of the **measured** cavity divergence on the same drilled plate
 /// (`80 x 80 x 50`, through bore `r = 10`), reached through the public backend entry points only.
 ///
-/// This test exists because WP-18.3's report originally *claimed* a divergence between the two
-/// backends from a code reading instead of a measurement; the review measured the analytic side and
-/// found the opposite. The two values are now measured side by side and pinned, so the claim in
-/// `docs/evidence/waves/WP-18.3/REPORT.md` §5-4 is machine-checked:
+/// Two different definitions of "inner cavity" are in the tree, and this test pins both so neither can
+/// drift silently:
 ///
-/// * analytic backend: `BooleanSubtract` keeps the stopped tool's faces and flags them
-///   `is_inner_cavity = true` (`brep.rs:2702`);
-/// * OCCT backend: the three-ray parity probe flags the bore wall `true` as well.
+/// * the **analytic** backend flags the faces a `BooleanSubtract` kept from its tool
+///   (`brep.rs:2702`) — a *provenance* notion, so the through-bore wall is `true`;
+/// * the **OCCT** backend publishes the *topological* notion (shell ownership, WP-18.3b): a through
+///   bore is part of the body's single outer shell, so the wall is `false`.
+///
+/// `OPEN-CAVITY-01` (routed to WP-18.5, which owns `brep.rs`) tracks the unification. This test is the
+/// measurement behind that tracker item; when the semantics are unified it must be updated — that is
+/// its purpose.
 #[cfg(feature = "occt")]
 #[test]
-fn two_backends_inner_cavity_agree_on_a_drilled_plate() {
+fn bore_wall_cavity_flag_witnesses_the_documented_backend_divergence() {
     use aether_kernel::tessellator::HybridGeometryKernel;
     use aether_kernel_occt::OcctKernel;
 
@@ -497,7 +500,7 @@ fn two_backends_inner_cavity_agree_on_a_drilled_plate() {
     let occt_wall = bore_wall(&occt.face_metadata(drilled).expect("OCCT metadata"), "OCCT bore wall");
 
     println!(
-        "WP-18.3 cavity cross-check: analytic face {} area {:.6} cavity {} | OCCT face {} area {:.6} cavity {}",
+        "WP-18.3b cavity witness: analytic face {} area {:.6} cavity {} | OCCT face {} area {:.6} cavity {}",
         analytic_wall.face_id,
         analytic_wall.area_mm2,
         analytic_wall.is_inner_cavity,
@@ -505,14 +508,13 @@ fn two_backends_inner_cavity_agree_on_a_drilled_plate() {
         occt_wall.area_mm2,
         occt_wall.is_inner_cavity
     );
-    assert_eq!(
-        analytic_wall.is_inner_cavity, occt_wall.is_inner_cavity,
-        "the two backends must agree on the same bore wall (analytic {}, OCCT {})",
-        analytic_wall.is_inner_cavity, occt_wall.is_inner_cavity
+    assert!(
+        analytic_wall.is_inner_cavity,
+        "measured: the analytic backend flags the subtracted tool's face (provenance notion)"
     );
     assert!(
-        occt_wall.is_inner_cavity,
-        "the OCCT ray-parity probe must keep flagging a bore wall as a bounded void (measured, not false)"
+        !occt_wall.is_inner_cavity,
+        "measured: the OCCT backend publishes shell ownership, and a through bore stays on the outer shell"
     );
 }
 
@@ -525,13 +527,12 @@ fn two_backends_inner_cavity_agree_on_a_drilled_plate() {
 /// | backend | faces flagged `is_inner_cavity` | areas (mm²) |
 /// |---|---|---|
 /// | analytic (`HybridGeometryKernel`) | 5 | `3648, 3648, 4608, 4608, 7296` |
-/// | OCCT (`OcctKernel`) | 4 | `3648, 3648, 4608, 4608` |
+/// | OCCT (`OcctKernel`, shell ownership) | 0 | — (the whole body is **one** shell: the opening joins the inner walls to the outer skin) |
 ///
-/// The four side walls agree. The **divergence is the recess floor** (`7296 mm² = 96 x 76`, outward
-/// normal `+Z`, looking out of the open top): the analytic backend flags it because a
-/// `BooleanSubtract` keeps the stopped tool's faces (`brep.rs:2702`), while the OCCT ray-parity probe
-/// correctly reports that nothing meets the body again along that normal. Two different definitions
-/// of "inner cavity" — provenance vs. bounded void — over **this** construction.
+/// The divergence is the whole recess: the analytic backend flags every face a `BooleanSubtract` kept
+/// from its tool (`brep.rs:2702`) — the four walls *and* the floor — while the OCCT shell decomposition
+/// sees a single connected shell and flags nothing. Two different definitions of "inner cavity" —
+/// provenance vs. topology — over **this** construction.
 ///
 /// When WP-18.5 unifies the semantics this test must be updated: that is exactly its purpose (it is
 /// a defect tripwire, like `OPEN-TESS-01`'s, and turning red is the success signal).
@@ -592,15 +593,65 @@ fn open_top_shell_recess_floor_cavity_is_a_measured_backend_divergence() {
     );
     assert_eq!(
         occt_inner.len(),
-        4,
-        "measured: the OCCT ray-parity probe flags the four recess walls only (the floor looks out of the open top)"
+        0,
+        "measured: an open-top shell is a **single** connected shell, so shell ownership flags no face"
     );
     assert!(
         analytic_inner.iter().any(|(area, up)| *up > 0.9 && (area - 7296.0).abs() < 1e-6),
-        "the analytic-only inner face is the recess floor: 96 x 76 = 7296 mm² with an outward +Z normal, got {analytic_inner:?}"
+        "the analytic-only inner faces include the recess floor: 96 x 76 = 7296 mm² with an outward +Z normal, got {analytic_inner:?}"
     );
-    assert!(
-        !occt_inner.iter().any(|(_, up)| *up > 0.9),
-        "the OCCT probe must not flag the recess floor (nothing meets the body again along +Z), got {occt_inner:?}"
-    );
+}
+
+/// The three in-repo NIST AP242 samples that used to be refused by the metadata channel must report
+/// their faces, with a **deterministic** cavity verdict and no error (WP-18.3b regression).
+///
+/// Before WP-18.3b `face_metadata` ran a three-jittered-ray probe and returned `Err` on any face whose
+/// rays disagreed; on `nist_ctc_01` that turned `POST /api/import/stp` into a 422 for the whole file
+/// (`... the inner-cavity probe is undecided for face 16: 2 of 3 outward rays meet the body again ...`).
+/// The shell-ownership rule has no undecidable case at all, so the regression to pin is simply: the
+/// faces of each sample are readable, and the flag is a real verdict (a single-shell body cannot
+/// contain an enclosed void, so every face must be `false`).
+#[cfg(feature = "occt")]
+#[test]
+fn nist_samples_report_every_face_with_a_deterministic_cavity_verdict() {
+    use aether_kernel_occt::OcctKernel;
+
+    let directory =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/evidence/waves/WP-D5/nist_samples");
+    let samples = [
+        "nist_ctc_01_asme1_ap242-e1.stp",
+        "nist_ctc_03_asme1_ap242-e2.stp",
+        "nist_stc_06_asme1_ap242-e3.stp",
+    ];
+    let _serial = occt_test_lock();
+    let kernel = OcctKernel::new();
+    for sample in samples {
+        let path = directory.join(sample);
+        let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{sample}: readable fixture: {error}"));
+        let handle = kernel
+            .read_step(&bytes)
+            .unwrap_or_else(|error| panic!("{sample}: the exact STEP read must succeed: {error}"));
+        let faces = kernel
+            .face_metadata(handle)
+            .unwrap_or_else(|error| panic!("{sample}: face_metadata must never refuse a valid body: {error}"));
+        let cavities = faces.iter().filter(|face| face.is_inner_cavity).count();
+        println!(
+            "WP-18.3b NIST {sample}: {} faces, {cavities} cavity face(s)",
+            faces.len()
+        );
+        assert!(!faces.is_empty(), "{sample}: a NIST solid has faces");
+        assert_eq!(
+            cavities, 0,
+            "{sample}: these samples are single-shell bodies, so shell ownership flags no cavity"
+        );
+        // The TNP channel must come out of the same metadata pass, for the same reason.
+        let ids = kernel
+            .persistent_ids(handle)
+            .unwrap_or_else(|error| panic!("{sample}: persistent ids must be published: {error}"));
+        assert_eq!(
+            ids.counts().0,
+            faces.len(),
+            "{sample}: every face must carry a persistent id"
+        );
+    }
 }
