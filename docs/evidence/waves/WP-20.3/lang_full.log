@@ -1,5 +1,5 @@
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-20-3\crates\aether-lang)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.72s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.49s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-20-3\debug\deps\aether_lang-4b07a455453a9d6a.exe)
 
 running 24 tests
@@ -66,14 +66,16 @@ test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
      Running tests\wp203_acceptance.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp203_acceptance-3e08bc7fe2340b39.exe)
 
-running 13 tests
+running 15 tests
 test a_value_that_cannot_evaluate_is_refused_not_written ... ok
+test an_edit_on_a_model_that_never_evaluated_says_it_was_not_validated ... ok
 test ast_rewriter_delete_suppress_reorder_roundtrip ... ok
 test control_flow_on_a_param_is_refused_instead_of_folded ... ok
 test deleting_a_referenced_pipeline_lists_its_referencers ... ok
 test deleting_the_base_step_lists_the_downstream_consumers ... ok
 test dsl_v2_fn_for_if_import_and_cache_hits ... ok
 test import_refuses_declarations_it_cannot_carry ... ok
+test import_refuses_parameter_declarations ... ok
 test macro_expanded_steps_are_not_structurally_editable ... ok
 test rewritten_value_stays_inside_the_declared_envelope ... ok
 test suppressing_the_base_step_is_refused ... ok
@@ -81,14 +83,14 @@ test unknown_math_function_is_refused_with_the_supported_list ... ok
 test upsert_feature_args_replaces_adds_and_keeps_every_other_byte ... ok
 test upsert_sketch_block_replaces_and_appends_losslessly ... ok
 
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 
      Running tests\wp203_measurements.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp203_measurements-79431fd41fd24532.exe)
 
 running 1 test
 test measurements ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
 
      Running tests\wp203_proven_red.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp203_proven_red-e59a0b24af13cb9d.exe)
 
@@ -132,7 +134,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.50s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.45s
 
      Running tests\wp_i8_gear_dsl.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp_i8_gear_dsl-9315a3127ce0a01e.exe)
 
@@ -214,7 +216,7 @@ test overlapping_fillet_request_is_hard_error ... ok
 test slanted_face_fillet_not_rejected ... ok
 test structural_bbox_evidence_refuses_cut_through_fillet ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
 
      Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/wp-20-3\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
 
@@ -228,7 +230,7 @@ test pattern_count_over_32_is_error ... ok
 test thread_is_rejected_with_hint ... ok
 test unknown_unit_is_error ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.97s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.92s
 
    Doc-tests aether_lang
 

@@ -6,6 +6,39 @@ use crate::ast::{Expr, FeaturePipeline, ModuleAst, ParamDecl, PartSourceDecl, Pi
 use crate::evaluator::eval_expr_scalar;
 use crate::parser::parse_aether_module;
 
+/// The result of a rewrite that writes a **value** into the model.
+///
+/// [`Self::validated`] answers the one question a caller of `POST /api/edit` must be able to ask:
+/// *did the rewriter actually evaluate what it just wrote?* It is `true` on the normal path. It is
+/// `false` when the **input** module already did not evaluate (an assembly module, a feature the
+/// kernel cannot build, a model with an unresolved reference): the edit is still accepted — the
+/// caller's old breakage is not this edit's fault — but the caller must not read the `Ok` as
+/// "this result was evaluated", and [`Self::validation_note`] says so.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RewriteOutcome {
+    pub source: String,
+    pub validated: bool,
+    pub validation_note: Option<String>,
+}
+
+impl RewriteOutcome {
+    fn validated(source: String) -> Self {
+        Self {
+            source,
+            validated: true,
+            validation_note: None,
+        }
+    }
+
+    fn not_validated(source: String, reason: &str) -> Self {
+        Self {
+            source,
+            validated: false,
+            validation_note: Some(reason.to_string()),
+        }
+    }
+}
+
 /// Three-level lossless bidirectional AST rewriter preserving all comments and parametric formulas.
 ///
 /// Every operation in this type is a **byte-splice**: it replaces exactly one source range and
@@ -30,6 +63,18 @@ impl BidirectionalAstRewriter {
         arg_name: &str,
         new_value: f64,
     ) -> Result<String, String> {
+        Self::rewrite_step_argument_checked(src, module, step_index, arg_name, new_value).map(plain)
+    }
+
+    /// [`Self::rewrite_step_argument`], plus the [`RewriteOutcome`] verdict: `validated` says whether
+    /// the written value was actually evaluated (see [`RewriteOutcome`]).
+    pub fn rewrite_step_argument_checked(
+        src: &str,
+        module: &ModuleAst,
+        step_index: usize,
+        arg_name: &str,
+        new_value: f64,
+    ) -> Result<RewriteOutcome, String> {
         let located = locate_step(module, step_index)?;
         let arg = located
             .call
@@ -66,7 +111,7 @@ impl BidirectionalAstRewriter {
                     .iter()
                     .find(|p| &p.name == ident_name)
                     .ok_or_else(|| format!("Parameter '{}' not declared", ident_name))?;
-                rewrite_param_literal(src, param, new_value)
+                rewrite_param_literal_checked(src, param, new_value)
             }
             ParamMutabilityKind::CompoundExpression => {
                 let unit = literal_unit(&arg.value);
@@ -101,12 +146,22 @@ impl BidirectionalAstRewriter {
         param_name: &str,
         new_value: f64,
     ) -> Result<String, String> {
+        Self::rewrite_param_value_checked(src, module, param_name, new_value).map(plain)
+    }
+
+    /// [`Self::rewrite_param_value`], plus the [`RewriteOutcome`] verdict.
+    pub fn rewrite_param_value_checked(
+        src: &str,
+        module: &ModuleAst,
+        param_name: &str,
+        new_value: f64,
+    ) -> Result<RewriteOutcome, String> {
         let param = module
             .params
             .iter()
             .find(|p| p.name == param_name)
             .ok_or_else(|| format!("Parameter '{}' not found", param_name))?;
-        rewrite_param_literal(src, param, new_value)
+        rewrite_param_literal_checked(src, param, new_value)
     }
 
     /// Append a new pipe stage (e.g. `|> fillet(...)`) right before the terminating `;` of a feature.
@@ -345,10 +400,20 @@ impl BidirectionalAstRewriter {
         step_index: usize,
         args: &[(&str, &str)],
     ) -> Result<String, String> {
+        Self::upsert_feature_args_checked(src, module, step_index, args).map(plain)
+    }
+
+    /// [`Self::upsert_feature_args`], plus the [`RewriteOutcome`] verdict.
+    pub fn upsert_feature_args_checked(
+        src: &str,
+        module: &ModuleAst,
+        step_index: usize,
+        args: &[(&str, &str)],
+    ) -> Result<RewriteOutcome, String> {
         let located = locate_step(module, step_index)?;
         ensure_editable_step(&located)?;
         if args.is_empty() {
-            return Ok(src.to_string());
+            return Ok(RewriteOutcome::validated(src.to_string()));
         }
         let mut edits: Vec<(usize, usize, String)> = Vec::new();
         let mut appended: Vec<String> = Vec::new();
@@ -397,6 +462,16 @@ impl BidirectionalAstRewriter {
     /// other line of the file keeps its bytes. Appending a new block only adds bytes at the end of
     /// the file.
     pub fn upsert_sketch_block(src: &str, module: &ModuleAst, name: &str, block: &str) -> Result<String, String> {
+        Self::upsert_sketch_block_checked(src, module, name, block).map(plain)
+    }
+
+    /// [`Self::upsert_sketch_block`], plus the [`RewriteOutcome`] verdict.
+    pub fn upsert_sketch_block_checked(
+        src: &str,
+        module: &ModuleAst,
+        name: &str,
+        block: &str,
+    ) -> Result<RewriteOutcome, String> {
         let block = block.trim();
         let block_decl = parse_aether_module(block)
             .map_err(|error| format!("upsert_sketch_block: the block text does not compile: {error}"))?;
@@ -448,7 +523,9 @@ impl BidirectionalAstRewriter {
                 expected_items
             ));
         }
-        Ok(out)
+        // A sketch can also be *written* into an unusable state (over-constrained, no closed
+        // contour): the write-back must not hand the canvas a block the model cannot use.
+        finish_evaluable(src, out)
     }
 }
 
@@ -562,13 +639,13 @@ fn finish(_before: &str, after: String) -> Result<String, String> {
 /// assembly module, which the single-part evaluator refuses by design, or a model whose feature the
 /// kernel cannot build): the rewritten text is returned unchanged, so this guard only ever catches
 /// failures the edit introduced.
-fn finish_evaluable(original: &str, after: String) -> Result<String, String> {
+fn finish_evaluable(original: &str, after: String) -> Result<RewriteOutcome, String> {
     let reparsed = parse_aether_module(&after)
         .map_err(|error| format!("the rewrite produced source that does not compile: {error}"))?;
     let kernel = aether_kernel::tessellator::HybridGeometryKernel::new();
     let mut evaluator = crate::evaluator::IncrementalDagEvaluator::new();
     match evaluator.evaluate(&reparsed, &kernel) {
-        Ok(_) => Ok(after),
+        Ok(_) => Ok(RewriteOutcome::validated(after)),
         Err(error) => {
             let already_broken = parse_aether_module(original)
                 .map(|module| {
@@ -578,7 +655,12 @@ fn finish_evaluable(original: &str, after: String) -> Result<String, String> {
                 })
                 .unwrap_or(true);
             if already_broken {
-                return Ok(after);
+                // Honest, not silent: the edit went through, but this result was NOT evaluated, and
+                // the caller is told exactly that (a bare `Ok` would read as "verified").
+                return Ok(RewriteOutcome::not_validated(
+                    after,
+                    "the input module did not evaluate before the edit, so the edit was not validated",
+                ));
             }
             Err(format!(
                 "the rewrite produced a module that does not evaluate (the edit is refused so the \
@@ -586,6 +668,12 @@ fn finish_evaluable(original: &str, after: String) -> Result<String, String> {
             ))
         }
     }
+}
+
+/// The `String`-only view of a [`RewriteOutcome`]: the source text, with the validation verdict
+/// dropped. Callers that must know whether the result was evaluated use the `*_checked` variant.
+fn plain(outcome: RewriteOutcome) -> String {
+    outcome.source
 }
 
 /// Extend `[start, end)` to whole lines when the statement sits alone on them.
@@ -737,7 +825,7 @@ fn format_literal_inside(value: f64, unit: PhysicalUnit, param: Option<&ParamDec
     format!("{value}{}", unit_suffix_str(unit))
 }
 
-fn rewrite_param_literal(src: &str, param: &ParamDecl, new_value: f64) -> Result<String, String> {
+fn rewrite_param_literal_checked(src: &str, param: &ParamDecl, new_value: f64) -> Result<RewriteOutcome, String> {
     let converted = to_declared_unit(new_value, param.unit);
     let clamped = clamp_to_declared_bounds(converted, param);
     let replacement = format_literal_inside(clamped, param.unit, Some(param));
