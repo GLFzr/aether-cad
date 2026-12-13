@@ -27,7 +27,7 @@
 |---|---|---|---|---|---|---|---|
 | WP-18.1 | OCCT 跨平台 FFI 编译基建 + `BinTools` 检查桥 | 已删 | 已回收 | 已回收 | `merged 1279310`（114 passed / 20 二进制 + gear 5） | `可信 1ff136d` + `增量复核 b81aec6`（阻塞已核销） | ✅ **closed** |
 | WP-18.4 | `disc32` 性能、抽壳根治、`R02/R03`/`S09` 接线 | 已删 | 已回收 | 已回收 | `merged e00604f`（kernel 207 + app 218 + spec_eval 9；disc32 0.22 s） | `可信 f21bc3b` + `增量复核 0915f72` | ✅ **closed** |
-| WP-18.2 | M17 七通道打通（Path A） | `task/wp-18-2` | `.worktrees/wp-18-2` | `target/wt/wp-18-2` | `running`（含 2 条既有测试的授权窄改） | `—` | `dispatched` |
+| WP-18.2 | M17 七通道打通（Path A） | `task/wp-18-2` | `.worktrees/wp-18-2` | `target/wt/wp-18-2` | `done f250b4d`（kernel 216 / app 218 / mcp 78；四通道 exit 0） | `可信 bc8254b`（0 阻塞，5 条非阻塞） | `in_review`（P1/P4 必修中） |
 | WP-20.2 | `.aether` 草图语言 + AST Span + `solve_sketch_json` | 已删 | 已回收 | 已回收 | `merged 89586a9`（lang **92 passed**；环域 rel 1.7e-15；棱台 rel 1.2e-16） | `可信 15810c0` + `核销 834feaa` | ✅ **closed** |
 | WP-20.1 | `PlanarSketchSolver` 工业化扩充 | `task/wp-20-1`（已删） | 已回收 | 已回收 | `merged bf3bc38` | `可信 f02f7fe` + `复审判可信 ae152cb` | ✅ **closed**（34 passed / panic 0） |
 
@@ -65,6 +65,10 @@
 | WP-20.1 审查 | P2 | 零雅可比行被当秩亏 → 已满足的基准线约束被报 `OverConstrained` | FIX-3：区分"冗余但已满足"与"冲突" — **WP-20.2 判据前置** | ✅ `closed 1da9469`（红→绿 4 组复现） |
 | WP-20.1 审查 | P3 | `unpack_vars` 半径钳制晚于残差计算 | FIX-4：先钳制再算残差 | ✅ `closed 1da9469`（红→绿 4 组复现） |
 | WP-20.1 审查 | P3 | `proven_red.json` 数字/路径陈旧（24 vs 25、`math_full.log` vs `math_full4.log`） | FIX-5：按实测改正，不许为旧数字删测试 | ✅ `closed 1da9469`（红→绿 4 组复现） |
+| WP-18.2 审查 | **P1 必修** | `aether-contracts/src/lib.rs:889` 公开契约文档仍写 "up to 1.2 %"，实测 8.74%，且未提 `OPEN-TESS-01` | 改成实测范围（12×R1 1.20 % / 12×R2 8.74 %）+ 缺陷性质 + "20 % 是临时失效护栏非精度承诺" | `follow-up running` |
+| WP-18.2 审查 | **P4 必修** | `min_distance` 对**斜交平面**仍报 `exact + 0 误差` 且无用例覆盖（静默错误形态） | 补斜交平面用例 + 独立解析对照；不精确就把 `exact` 标记改掉，算不了就显式拒绝 | `follow-up running` |
+| WP-18.2 发现 | **OPEN-TESS-01** | `exact_tessellator` 对被裁剪球面（三圆角交汇 corner blend）三角化失真：12×R1 **1.2005 %**、12×R2 **8.7408 %**（单边 R2 为 0） | 已立独立跟踪项：绊线用例断言缺陷存在（`>1e-3` / `>1e-2`）+ 两体积均公开 + 20 % 标临时护栏；**待单开工作包修 tessellator 后收回 `1e-6`** | `open`（待新 WP） |
+| WP-18.2 审查 | 采纳 | 我派单 §5.2 的 D2b 分层写错：改坏 `extract_drafting_brep` 不会让 drawing/hlr 红（它们消费 `drafting_solid`）；D2a 才会 | 采纳审查更正，已记 | `closed` |
 | WP-20.2 审查 | 豁免 | `crates/aether-lang/src/lib.rs:6` 的 `pub mod sketch;` 落在 PLAN_V3 写域清单之外 | **追认豁免**：新建 `sketch.rs` 必须在模块树注册否则不可达，属机械必需，代理已主动披露；仅此一行，无其它越界 | `closed` |
 | WP-20.2 审查 | 收口 | ①`fixed=7` 第 7 条无回归用例；②drafted 多边形锥台只断言 `volume>0`+`watertight`（形状错也满足）；③§6/§1/§4.1 三处索引与措辞不自洽 | ①补未知语句 `Err`+建议列表用例；②补锥台**解析式**对照 `rel≤1e-9`；③订正文字 | `follow-up running` |
 | WP-18.2 施工 | 裁决 | 第三处冲突测试 `wp_w10_cli_selection.rs::face_pair_measurement_is_refused_instead_of_approximated`（断言 `measure --faces` 必被拒）+ `docs/CLI.md` 旧口径 | **授权两处**：①该函数改为三条并存（空工作区诚实 exit 3 / 有几何+合法面对 exit 0 且值精确 / 非法面对仍显式拒绝）——缺第 3 条即退化为假绿；②docs 只许"文档追二进制"，禁为过 doc-gate 而缩短产品 usage；③要求一次性扫完全仓同类期望值并列表上报，禁止逐条往返 | `in progress` |
