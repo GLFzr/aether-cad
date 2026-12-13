@@ -813,6 +813,7 @@ mod tests {
                 dihedral_angle_deg: 90.0,
                 convexity: EdgeConvexityTag::Concave,
                 adjacent_face_ids: vec![1, 2],
+                persistent_id: None,
             }],
             healing_warning: None,
             density_kg_m3: None,

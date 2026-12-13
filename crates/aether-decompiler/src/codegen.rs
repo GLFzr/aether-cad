@@ -286,6 +286,7 @@ mod tests {
                 provenance_feature: "step_import".into(),
                 is_inner_cavity: false,
                 cylinder_radius_mm: None,
+                persistent_id: None,
             },
             FaceMetadataContract {
                 face_id: 2,
@@ -298,6 +299,7 @@ mod tests {
                 provenance_feature: "step_import".into(),
                 is_inner_cavity: false,
                 cylinder_radius_mm: None,
+                persistent_id: None,
             },
         ];
 
@@ -309,6 +311,7 @@ mod tests {
             dihedral_angle_deg: 270.0,
             convexity: EdgeConvexityTag::Convex,
             adjacent_face_ids: vec![1, 2],
+            persistent_id: None,
         }];
 
         // Central counterbored hole (face 10: R=12 upper, face 11: step plane, face 12: R=6 lower)
@@ -323,6 +326,7 @@ mod tests {
             provenance_feature: "step_import".into(),
             is_inner_cavity: true,
             cylinder_radius_mm: Some(12.0),
+            persistent_id: None,
         });
         faces.push(FaceMetadataContract {
             face_id: 11,
@@ -335,6 +339,7 @@ mod tests {
             provenance_feature: "step_import".into(),
             is_inner_cavity: true,
             cylinder_radius_mm: None,
+            persistent_id: None,
         });
         faces.push(FaceMetadataContract {
             face_id: 12,
@@ -347,6 +352,7 @@ mod tests {
             provenance_feature: "step_import".into(),
             is_inner_cavity: true,
             cylinder_radius_mm: Some(6.0),
+            persistent_id: None,
         });
         edges.push(EdgeMetadataContract {
             edge_id: 10,
@@ -356,6 +362,7 @@ mod tests {
             dihedral_angle_deg: 90.0,
             convexity: EdgeConvexityTag::Concave,
             adjacent_face_ids: vec![10, 11],
+            persistent_id: None,
         });
         edges.push(EdgeMetadataContract {
             edge_id: 11,
@@ -365,6 +372,7 @@ mod tests {
             dihedral_angle_deg: 270.0,
             convexity: EdgeConvexityTag::Convex,
             adjacent_face_ids: vec![11, 12],
+            persistent_id: None,
         });
 
         // 6x Ø8mm holes on PCD=80mm (R_pcd = 40mm)
@@ -384,6 +392,7 @@ mod tests {
                 provenance_feature: "step_import".into(),
                 is_inner_cavity: true,
                 cylinder_radius_mm: Some(4.0),
+                persistent_id: None,
             });
             edges.push(EdgeMetadataContract {
                 edge_id: 20 + k as u32,
@@ -393,6 +402,7 @@ mod tests {
                 dihedral_angle_deg: 270.0,
                 convexity: EdgeConvexityTag::Convex,
                 adjacent_face_ids: vec![1, fid],
+                persistent_id: None,
             });
         }
 
@@ -410,6 +420,7 @@ mod tests {
                 provenance_feature: "step_import".into(),
                 is_inner_cavity: false,
                 cylinder_radius_mm: Some(3.0),
+                persistent_id: None,
             });
             edges.push(EdgeMetadataContract {
                 edge_id: 50 + k as u32 * 2,
@@ -419,6 +430,7 @@ mod tests {
                 dihedral_angle_deg: 180.0,
                 convexity: EdgeConvexityTag::SmoothTangent,
                 adjacent_face_ids: vec![1, fid],
+                persistent_id: None,
             });
             edges.push(EdgeMetadataContract {
                 edge_id: 51 + k as u32 * 2,
@@ -428,6 +440,7 @@ mod tests {
                 dihedral_angle_deg: 180.0,
                 convexity: EdgeConvexityTag::SmoothTangent,
                 adjacent_face_ids: vec![2, fid],
+                persistent_id: None,
             });
         }
 

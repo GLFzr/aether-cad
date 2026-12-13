@@ -452,6 +452,7 @@ mod tests {
             provenance_feature: "dfm-test".into(),
             is_inner_cavity,
             cylinder_radius_mm,
+            persistent_id: None,
         }
     }
 
