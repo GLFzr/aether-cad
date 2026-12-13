@@ -1,0 +1,4 @@
+@param(group = "Body", min = 50mm, max = 200mm) param dx = 100.0mm;
+@param(group = "Body", min = 40mm, max = 200mm) param dy = 80.0mm;
+@param(group = "Body", min = 20mm, max = 100mm) param dz = 50.0mm;
+let body = box(dx = dx, dy = dy, dz = dz) |> fillet(target = edges(convex), radius = 1.0mm);

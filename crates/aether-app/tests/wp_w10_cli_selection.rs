@@ -11,7 +11,10 @@
 //!    they actually return: `rollback 0` must report step 0's own 4000 mm^3 while the untruncated
 //!    fillet measures 3839.03 mm^3, and `interference` must return the assembly narrow phase's own
 //!    `pairs`/`interference_volume_mm3`/`min_distance_mm`/`distance_accuracy` fields. `measure --faces`
-//!    is the one command left that has to refuse.
+//!    is a **real** channel since WP-18.2/M17 (the kernel measures the pair on the handle's exact
+//!    B-Rep), so this file pins all three of its behaviours: no solid → exit 3 with an honest "there is
+//!    nothing to measure", a legal pair → exit 0 with the analytic distance, an invalid face id → an
+//!    explicit refusal that names the pair.
 //! 2. **The parity matrix matches the UI catalog exactly.** `docs/cli_parity.json` is parsed with
 //!    `serde_json` and its id set is compared against the ids extracted **from
 //!    `apps/workbench-ui/src/commands/catalog.ts` itself** — the counts are derived, not copied, so a
@@ -641,21 +644,115 @@ fn rollback_out_of_range_is_refused_with_the_valid_range() {
 
 #[test]
 fn face_pair_measurement_is_refused_instead_of_approximated() {
+    // WP-18.2 / M17 turned `--faces` into a real channel (the kernel now measures a face pair on the
+    // handle's exact B-Rep), so this test pins **all three** behaviours that matter — the refusal is
+    // still there, it is just no longer applied to legitimate input:
+    //
+    // 1. no workspace      → exit 3 with an honest "there is no solid to measure" (not "the kernel
+    //                        has no such entry", which would now be false);
+    // 2. geometry + a legal face pair → exit 0 and the *analytic* distance (a 20 x 20 x 10 block is
+    //                        10 mm tall, so a top-to-bottom measurement must be exactly 10.0);
+    // 3. geometry + an invalid face id → still an explicit refusal naming the offending pair.
+
+    // (1) Empty workspace: refused, honestly.
     let run = invoke(&["measure", "--faces", "2,7"]);
-    assert_eq!(run.code, 3, "no face-pair distance exists, so this is a refusal");
+    assert_eq!(run.code, 3, "an empty workspace is a refusal, never a fabricated zero");
     let envelope = run.json();
     assert_eq!(envelope["ok"], Value::Bool(false));
     let reason = envelope["error"]["reason"].as_str().unwrap_or("");
-    assert!(reason.contains("face pair"), "reason: {reason}");
     assert!(
-        envelope["error"]["detail"]
-            .as_str()
-            .unwrap_or("")
-            .contains("内核未暴露该路由/工具"),
-        "detail: {envelope}"
+        reason.contains("no evaluated solid"),
+        "the refusal must say there is nothing to measure; got {reason:?}"
+    );
+    assert!(
+        !reason.contains("内核未暴露") && !reason.contains("no route"),
+        "the entry exists since WP-18.2, so the refusal must not claim it is missing; got {reason:?}"
     );
     // Mixing the two forms is a usage error, not a preference for one of them.
     assert_eq!(invoke(&["measure", "--faces", "2,7", "--from", "0,0,0"]).code, 2);
+
+    // (2) With geometry: the kernel's own number, exactly.
+    let eval = invoke(&["eval", "--source", FILLET_SOURCE, "--pretty"]);
+    assert_eq!(eval.code, 0, "the fixture must evaluate; stderr={}", eval.stderr);
+    let eval_json = eval.json();
+    let snapshots = eval_json["data"]["snapshots"]
+        .as_array()
+        .expect("eval publishes its timeline");
+    let faces = snapshots
+        .last()
+        .expect("a final snapshot")
+        .get("faces")
+        .and_then(Value::as_array)
+        .expect("the snapshot publishes its faces");
+    let face_id_with_normal = |z: f64| -> Option<u32> {
+        faces
+            .iter()
+            .find(|face| {
+                let normal = face["normal"].as_array().unwrap_or(&Vec::new()).clone();
+                normal.get(2).and_then(Value::as_f64).map(|nz| (nz - z).abs() < 1e-9) == Some(true)
+            })
+            .and_then(|face| face["face_id"].as_u64())
+            .and_then(|id| u32::try_from(id).ok())
+    };
+    let bottom = face_id_with_normal(-1.0).expect("the block has a bottom face");
+    let top = face_id_with_normal(1.0).expect("the block has a top face");
+    let script_path = std::env::temp_dir().join(format!("wp_w10_measure_faces_{}.json", std::process::id()));
+    let script = json!({
+        "commands": [
+            ["eval", "--source", FILLET_SOURCE],
+            ["measure", "--faces", format!("{bottom},{top}")],
+        ]
+    });
+    std::fs::write(&script_path, script.to_string()).expect("write the script");
+    let run = invoke(&["script", script_path.to_str().expect("utf-8 path")]);
+    assert_eq!(run.code, 0, "a legal face pair must be measured; stderr={}", run.stderr);
+    let envelope = run.json();
+    let results = envelope["data"]["results"].as_array().expect("per-command results");
+    let measured = &results[1];
+    assert_eq!(measured["ok"], Value::Bool(true), "{measured}");
+    let distance = measured["data"]["distance_mm"].as_f64().expect("a measured distance");
+    assert!(
+        (distance - 10.0).abs() < 1e-12,
+        "the block is exactly 10 mm tall, so a top-to-bottom measurement is 10.0; got {distance}"
+    );
+    assert_eq!(
+        measured["data"]["exact"],
+        Value::Bool(true),
+        "two planar faces are measured exactly: {measured}"
+    );
+    assert_eq!(
+        measured["data"]["error_bound_mm"].as_f64(),
+        Some(0.0),
+        "an exact answer carries a zero bound: {measured}"
+    );
+
+    // (3) With geometry but an invalid face id: still refused, and it names the pair.
+    let bad_slots = std::env::temp_dir().join(format!("wp_w10_measure_bad_{}.json", std::process::id()));
+    let bad_script = json!({
+        "commands": [
+            ["eval", "--source", FILLET_SOURCE],
+            ["measure", "--faces", format!("{bottom},99999")],
+        ]
+    });
+    std::fs::write(&bad_slots, bad_script.to_string()).expect("write the bad script");
+    let run = invoke(&["script", bad_slots.to_str().expect("utf-8 path")]);
+    assert_ne!(run.code, 0, "an unknown face id must never produce a number");
+    let envelope = run.json();
+    let results = envelope["data"]["results"].as_array().expect("per-command results");
+    let refused = &results[1];
+    assert_eq!(refused["ok"], Value::Bool(false), "{refused}");
+    let reason = refused["error"]["reason"].as_str().unwrap_or("");
+    assert!(
+        reason.contains("99999") && reason.contains("does not exist"),
+        "the refusal must name the invalid face and reject it; got {reason:?}"
+    );
+    // No distance may leak out of a refused measurement.
+    assert!(
+        refused["data"].get("distance_mm").is_none(),
+        "a refusal must not carry a distance: {refused}"
+    );
+    let _ = std::fs::remove_file(&script_path);
+    let _ = std::fs::remove_file(&bad_slots);
 }
 
 // ---------------------------------------------------------------------------

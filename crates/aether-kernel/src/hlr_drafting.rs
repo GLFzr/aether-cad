@@ -21,9 +21,13 @@
 //! only for the triangle-mesh section cut (which is exact for a planar cut through a planar/curve
 //! tessellation).
 use crate::brep::{AnalyticalSurface, BRepFace, BRepSolid};
-use crate::exact_brep::{ExactCurve3D, TopoEdge};
+use crate::exact_brep::{
+    ExactCurve3D, ExactManifoldSolidBRep, ExactSurface3D, TopoAdvancedFace, TopoEdge, TopoShell, TopoVertex,
+};
+use crate::step_parser::StepPart21Parser;
 use nalgebra::{Point2, Point3, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,21 +144,81 @@ pub enum HlrCurve2D {
         points: Vec<Point2<f64>>,
         layer: HlrLineLayer,
     },
+    /// **Exact** arc of a conic in view coordinates: the orthographic projection of a 3D circle or
+    /// ellipse is an ellipse, and its parameter range survives the projection, so an open curved
+    /// edge is emitted as a true elliptical-arc segment instead of a chain of chords (WP-18.2).
+    ///
+    /// The arc is the set `center + R(rotation) · (semi_major·cos φ, semi_minor·sin φ)` for `φ`
+    /// running from [`Self::Arc::start_angle_rad`] to [`Self::Arc::end_angle_rad`] in the direction
+    /// [`Self::Arc::ccw`] (increasing φ). Writers turn it into an SVG `A` command or a DXF
+    /// `ELLIPSE` with a real parameter range.
+    Arc {
+        center: Point2<f64>,
+        semi_major: f64,
+        semi_minor: f64,
+        /// Rotation of the major axis, radians CCW.
+        rotation_rad: f64,
+        start_angle_rad: f64,
+        end_angle_rad: f64,
+        /// `true` when the arc runs towards increasing `φ`.
+        ccw: bool,
+        layer: HlrLineLayer,
+    },
 }
 
 impl HlrCurve2D {
     pub fn layer(&self) -> HlrLineLayer {
         match self {
-            Self::Circle { layer, .. } | Self::Ellipse { layer, .. } | Self::Polyline { layer, .. } => *layer,
+            Self::Circle { layer, .. }
+            | Self::Ellipse { layer, .. }
+            | Self::Polyline { layer, .. }
+            | Self::Arc { layer, .. } => *layer,
         }
     }
 
     fn set_layer(&mut self, new_layer: HlrLineLayer) {
         match self {
-            Self::Circle { layer, .. } | Self::Ellipse { layer, .. } | Self::Polyline { layer, .. } => {
+            Self::Circle { layer, .. }
+            | Self::Ellipse { layer, .. }
+            | Self::Polyline { layer, .. }
+            | Self::Arc { layer, .. } => {
                 *layer = new_layer;
             }
         }
+    }
+
+    /// The point of an [`Self::Arc`] at parameter `phi` (ellipse frame, before rotation).
+    fn arc_point_at(center: Point2<f64>, semi_major: f64, semi_minor: f64, rotation_rad: f64, phi: f64) -> Point2<f64> {
+        let (s, c) = phi.sin_cos();
+        let local = Vector2::new(semi_major * c, semi_minor * s);
+        let (sr, cr) = rotation_rad.sin_cos();
+        center + Vector2::new(local.x * cr - local.y * sr, local.x * sr + local.y * cr)
+    }
+
+    /// The arc's end points and the signed sweep it spans, in view coordinates.
+    fn arc_span(&self) -> Option<(Point2<f64>, Point2<f64>, f64)> {
+        let Self::Arc {
+            center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            start_angle_rad,
+            end_angle_rad,
+            ccw,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        let start = Self::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, *start_angle_rad);
+        let end = Self::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, *end_angle_rad);
+        let mut sweep = *end_angle_rad - *start_angle_rad;
+        if *ccw && sweep < 0.0 {
+            sweep += std::f64::consts::TAU;
+        } else if !*ccw && sweep > 0.0 {
+            sweep -= std::f64::consts::TAU;
+        }
+        Some((start, end, sweep))
     }
 
     fn points_for_bbox(&self) -> Vec<Point2<f64>> {
@@ -179,6 +243,39 @@ impl HlrCurve2D {
                 ]
             }
             Self::Polyline { points, .. } => points.clone(),
+            Self::Arc {
+                center,
+                semi_major,
+                semi_minor,
+                rotation_rad,
+                start_angle_rad,
+                end_angle_rad,
+                ccw,
+                ..
+            } => {
+                // A 32-sample outline of the arc: the bbox is a layout input, and every sample is an
+                // exact point of the conic, so the outline is exact to the sampling density.
+                let sweep = {
+                    let mut d = *end_angle_rad - *start_angle_rad;
+                    if *ccw && d < 0.0 {
+                        d += std::f64::consts::TAU;
+                    } else if !*ccw && d > 0.0 {
+                        d -= std::f64::consts::TAU;
+                    }
+                    d
+                };
+                (0..=32)
+                    .map(|i| {
+                        Self::arc_point_at(
+                            *center,
+                            *semi_major,
+                            *semi_minor,
+                            *rotation_rad,
+                            *start_angle_rad + sweep * (i as f64) / 32.0,
+                        )
+                    })
+                    .collect()
+            }
         }
     }
 }
@@ -1991,15 +2088,170 @@ fn extract_exact_curves_2d(solid: &BRepSolid, basis: &ViewBasis) -> Vec<HlrCurve
         if layers.is_empty() {
             continue;
         }
+        // WP-18.2: an open circle/ellipse edge projects onto a **conic** with a preserved parameter
+        // range, so it is emitted as an exact arc instead of 48 chords. A closed curve keeps the
+        // existing full `Circle`/`Ellipse` path below (no regression for rims/holes).
+        if !closed {
+            if let Some(arcs) = exact_conic_arc_runs(
+                &edge.curve_3d,
+                edge.t_start,
+                edge.t_end,
+                basis,
+                &layers,
+                samples_3d.len(),
+            ) {
+                out.extend(arcs);
+                continue;
+            }
+        }
         out.extend(curve_from_samples(&samples_2d, &layers, closed));
     }
     out
 }
 
-fn curve_geometry_key(curve: &HlrCurve2D) -> Option<[i64; 6]> {
+/// The orthographic projection of a 3D circle / ellipse: an ellipse plus the frame that maps a 3D
+/// curve parameter to an ellipse parameter (the projection is linear, so the parameter survives).
+struct ProjectedConic {
+    center: Point2<f64>,
+    semi_major: f64,
+    semi_minor: f64,
+    rotation_rad: f64,
+    /// Column-orthonormal factor and the reciprocal singular values, used to recover `φ(t)`.
+    u: nalgebra::Matrix2<f64>,
+    inv_singular: Vector2<f64>,
+}
+
+/// Project a 3D conic into the view plane. `None` for a non-conic curve or an edge-on projection
+/// (a circle seen exactly side-on is a segment, not an arc — the polyline path handles that).
+fn projected_conic(curve: &ExactCurve3D, basis: &ViewBasis) -> Option<ProjectedConic> {
+    let right = basis.right_v();
+    let up = basis.up_v();
+    let project = |v: Vector3<f64>| Vector2::new(v.dot(&right), v.dot(&up));
+    let (center3, u3, v3) = match curve {
+        ExactCurve3D::Circle { placement, radius } => (
+            placement.location,
+            placement.ref_direction_x * *radius,
+            placement.axis_y() * *radius,
+        ),
+        ExactCurve3D::Ellipse {
+            placement,
+            semi_axis_1,
+            semi_axis_2,
+        } => (
+            placement.location,
+            placement.ref_direction_x * *semi_axis_1,
+            placement.axis_y() * *semi_axis_2,
+        ),
+        _ => return None,
+    };
+    let center = project(center3.coords);
+    let u2 = project(u3);
+    let v2 = project(v3);
+    // P(t) = center + M·[cos t, sin t] with the two conjugate semi-diameters as columns.
+    let m = nalgebra::Matrix2::new(u2.x, v2.x, u2.y, v2.y);
+    let svd = m.svd(true, true);
+    let semi_major = svd.singular_values[0];
+    let semi_minor = svd.singular_values[1];
+    if !semi_major.is_finite() || semi_major <= 1e-12 {
+        return None;
+    }
+    if semi_minor <= semi_major * 1e-9 {
+        // Edge-on: the conic collapses to a segment, so an "arc" would be a lie.
+        return None;
+    }
+    let u = svd.u?;
+    let rotation_rad = u[(1, 0)].atan2(u[(0, 0)]);
+    Some(ProjectedConic {
+        center: Point2::from(center),
+        semi_major,
+        semi_minor,
+        rotation_rad,
+        u,
+        inv_singular: Vector2::new(1.0 / semi_major, 1.0 / semi_minor),
+    })
+}
+
+impl ProjectedConic {
+    /// Ellipse parameter `φ` of the projected point `p` (the caller projects the 3D point with the
+    /// same basis, so this only undoes the linear map).
+    fn phi_of(&self, p: Vector2<f64>) -> f64 {
+        let local = self.u.transpose() * (p - self.center.coords);
+        let w = Vector2::new(local.x * self.inv_singular.x, local.y * self.inv_singular.y);
+        w.y.atan2(w.x)
+    }
+}
+
+/// The exact conic-arc runs of one curved edge, one [`HlrCurve2D::Arc`] per visibility run.
+fn exact_conic_arc_runs(
+    curve: &ExactCurve3D,
+    t_start: f64,
+    t_end: f64,
+    basis: &ViewBasis,
+    layers: &[HlrLineLayer],
+    sample_count: usize,
+) -> Option<Vec<HlrCurve2D>> {
+    let conic = projected_conic(curve, basis)?;
+    let segments = layers.len();
+    if segments == 0 || sample_count < 2 {
+        return None;
+    }
+    let right = basis.right_v();
+    let up = basis.up_v();
+    let phi_at = |t: f64| -> f64 {
+        let (point, _) = curve.evaluate_d1(t);
+        conic.phi_of(Vector2::new(point.coords.dot(&right), point.coords.dot(&up)))
+    };
+    // Unwrap the parameter along the curve so the arc direction and the sweep are exact even when
+    // the curve crosses the atan2 branch cut.
+    let mut phis = Vec::with_capacity(sample_count);
+    phis.push(phi_at(t_start));
+    for index in 1..sample_count {
+        let t = t_start + (t_end - t_start) * (index as f64) / ((sample_count - 1) as f64);
+        let raw = phi_at(t);
+        let previous = *phis.last().unwrap();
+        let mut delta = raw - previous;
+        while delta > std::f64::consts::PI {
+            delta -= std::f64::consts::TAU;
+        }
+        while delta < -std::f64::consts::PI {
+            delta += std::f64::consts::TAU;
+        }
+        phis.push(previous + delta);
+    }
+    let mut out = Vec::new();
+    let mut run_start = 0usize;
+    for segment in 0..segments {
+        let last = segment + 1 == segments;
+        if !last && layers[segment] == layers[segment + 1] {
+            continue;
+        }
+        let run_end = segment + 1;
+        let sweep = phis[run_end] - phis[run_start];
+        if sweep.abs() > 1e-9 {
+            out.push(HlrCurve2D::Arc {
+                center: conic.center,
+                semi_major: conic.semi_major,
+                semi_minor: conic.semi_minor,
+                rotation_rad: conic.rotation_rad,
+                start_angle_rad: phis[run_start],
+                end_angle_rad: phis[run_end],
+                ccw: sweep > 0.0,
+                layer: layers[segment],
+            });
+        }
+        run_start = run_end;
+    }
+    if out.is_empty() {
+        None
+    } else {
+        Some(out)
+    }
+}
+
+fn curve_geometry_key(curve: &HlrCurve2D) -> Option<[i64; 8]> {
     let q = |v: f64| (v * 1e6).round() as i64;
     match curve {
-        HlrCurve2D::Circle { center, radius, .. } => Some([0, q(center.x), q(center.y), q(*radius), 0, 0]),
+        HlrCurve2D::Circle { center, radius, .. } => Some([0, q(center.x), q(center.y), q(*radius), 0, 0, 0, 0]),
         HlrCurve2D::Ellipse {
             center,
             semi_major,
@@ -2013,8 +2265,29 @@ fn curve_geometry_key(curve: &HlrCurve2D) -> Option<[i64; 6]> {
             q(*semi_major),
             q(*semi_minor),
             q(rotation_rad.to_degrees()),
+            0,
+            0,
         ]),
         HlrCurve2D::Polyline { .. } => None,
+        HlrCurve2D::Arc {
+            center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            start_angle_rad,
+            end_angle_rad,
+            ccw,
+            ..
+        } => Some([
+            2,
+            q(center.x),
+            q(center.y),
+            q(*semi_major),
+            q(*semi_minor),
+            q(rotation_rad.to_degrees()),
+            q(start_angle_rad.to_degrees()),
+            q(end_angle_rad.to_degrees()) * if *ccw { 1 } else { -1 },
+        ]),
     }
 }
 
@@ -2022,7 +2295,7 @@ fn curve_geometry_key(curve: &HlrCurve2D) -> Option<[i64; 6]> {
 /// onto each other); keep a visible style over a hidden one.
 fn dedupe_curves(curves: &mut Vec<HlrCurve2D>) {
     let mut kept: Vec<HlrCurve2D> = Vec::with_capacity(curves.len());
-    let mut keys: Vec<[i64; 6]> = Vec::new();
+    let mut keys: Vec<[i64; 8]> = Vec::new();
     for curve in curves.drain(..) {
         match curve_geometry_key(&curve) {
             Some(key) => {
@@ -3099,6 +3372,42 @@ impl ComposedDrawing {
                         )
                         .unwrap();
                     }
+                    HlrCurve2D::Arc { .. } => {
+                        // WP-18.2: a projected conic edge is a real elliptical arc, so the SVG
+                        // carries an `A` command (with a true parameter range) instead of chords.
+                        let Some((start_v, end_v, sweep)) = curve.arc_span() else {
+                            continue;
+                        };
+                        let start = y_down(placed.to_sheet(start_v));
+                        let end = y_down(placed.to_sheet(end_v));
+                        let HlrCurve2D::Arc {
+                            semi_major,
+                            semi_minor,
+                            rotation_rad,
+                            ccw,
+                            ..
+                        } = curve
+                        else {
+                            continue;
+                        };
+                        writeln!(
+                            svg,
+                            r#"<path d="M{:.3},{:.3} A{:.3},{:.3} {:.6} {} {} {:.3},{:.3}" fill="none" stroke="{}" stroke-width="{}"{} />"#,
+                            start.0,
+                            start.1,
+                            semi_major * placed.scale,
+                            semi_minor * placed.scale,
+                            -rotation_rad.to_degrees(),
+                            u8::from(sweep.abs() > std::f64::consts::PI),
+                            if *ccw { 0 } else { 1 },
+                            end.0,
+                            end.1,
+                            stroke,
+                            width,
+                            dash
+                        )
+                        .unwrap();
+                    }
                 }
             }
             let label = y_down(Point2::new(
@@ -3300,6 +3609,40 @@ fn write_svg_curve(svg: &mut String, placed: &HlrPlacedView, curve: &HlrCurve2D)
                 )
                 .unwrap();
             }
+        }
+        HlrCurve2D::Arc { .. } => {
+            let Some((start_v, end_v, sweep)) = curve.arc_span() else {
+                return;
+            };
+            let start = placed.to_sheet(start_v);
+            let end = placed.to_sheet(end_v);
+            let HlrCurve2D::Arc {
+                semi_major,
+                semi_minor,
+                rotation_rad,
+                ccw,
+                ..
+            } = curve
+            else {
+                return;
+            };
+            writeln!(
+                svg,
+                r#"<path d="M{:.3},{:.3} A{:.3},{:.3} {:.6} {} {} {:.3},{:.3}" fill="none" stroke="{}" stroke-width="{}"{} />"#,
+                start.x,
+                start.y,
+                semi_major * placed.scale,
+                semi_minor * placed.scale,
+                rotation_rad.to_degrees(),
+                u8::from(sweep.abs() > std::f64::consts::PI),
+                if *ccw { 1 } else { 0 },
+                end.x,
+                end.y,
+                stroke,
+                width,
+                dash
+            )
+            .unwrap();
         }
     }
 }
@@ -3780,6 +4123,42 @@ fn write_dxf_curve(dxf: &mut String, curve: &HlrCurve2D, placed: &HlrPlacedView,
                 write_dxf_line(dxf, layer_name(*layer), a, b, handles);
             }
         }
+        HlrCurve2D::Arc {
+            center,
+            semi_major,
+            semi_minor,
+            rotation_rad,
+            start_angle_rad,
+            end_angle_rad,
+            ccw,
+            layer,
+        } => {
+            // A DXF `ELLIPSE` carries a real parameter range, so the arc stays exact. The range is
+            // traversed CCW from 41 to 42, so a clockwise arc swaps the pair instead of being drawn
+            // the wrong way round.
+            let c = placed.to_sheet(*center);
+            *handles += 1;
+            let (s, co) = rotation_rad.sin_cos();
+            let major = Vector2::new(co, s) * (semi_major * placed.scale);
+            let (start_param, end_param) = if *ccw {
+                (*start_angle_rad, *end_angle_rad)
+            } else {
+                (*end_angle_rad, *start_angle_rad)
+            };
+            write!(
+                dxf,
+                "0\nELLIPSE\n8\n{}\n10\n{:.6}\n20\n{:.6}\n30\n0.0\n11\n{:.6}\n21\n{:.6}\n31\n0.0\n40\n{:.6}\n41\n{:.6}\n42\n{:.6}\n",
+                layer_name(*layer),
+                c.x,
+                c.y,
+                major.x,
+                major.y,
+                semi_minor / semi_major.max(1e-12),
+                start_param,
+                end_param
+            )
+            .unwrap();
+        }
     }
 }
 
@@ -3924,6 +4303,488 @@ fn export_of(drawing: ComposedDrawing, text: String) -> DrawingExport {
     }
 }
 
+// ---------------------------------------------------------------------------
+// WP-18.2 / M17 — the drafting B-Rep source for a handle that has no analytic solid
+// ---------------------------------------------------------------------------
+
+/// The support-surface class name of one exact surface, as the drafting report spells it.
+pub fn exact_surface_class_name(surface: &ExactSurface3D) -> &'static str {
+    match surface {
+        ExactSurface3D::Plane { .. } => "plane",
+        ExactSurface3D::Cylindrical { .. } => "cylinder",
+        ExactSurface3D::Conical { .. } => "cone",
+        ExactSurface3D::Spherical { .. } => "sphere",
+        ExactSurface3D::Toroidal { .. } => "torus",
+        ExactSurface3D::BSplineSurfaceWithKnots { .. } => "bspline_surface",
+    }
+}
+
+/// Rebuild the exact B-Rep of a body from an ISO 10303-21 payload the owning backend wrote, and
+/// tessellate it into the [`BRepSolid`] every drafting channel in this module consumes.
+///
+/// This is the WP-18.2 "Path A" bridge: an OCCT-owned handle has no analytic solid (contract D9 /
+/// D10 invariant 3), but OCCT **is** the export authority for that handle (contract D16 #19), so
+/// its own STEP payload carries the body's exact surfaces and 3D curves — planes, cylinders, cones,
+/// spheres, tori and B-splines with their real poles, knots and weights. Reading that payload back
+/// is an *exact* transfer, not a re-tessellation, which is why the resulting [`BRepSolid`] carries
+/// `exact_brep: Some(..)` and the HLR/drawing/section writers can emit true arcs instead of chords.
+///
+/// What is refused (explicitly, never silently approximated):
+///
+/// * a payload with no B-Rep body at all;
+/// * a `FACETED_BREP` payload — the facets are the geometry, so a "drafting B-Rep" built from it
+///   would present chords as exact curved surfaces (the S06/A07 honesty rule);
+/// * a payload whose reconstruction tessellates to zero volume or zero faces.
+///
+/// `BREP_WITH_VOIDS` (a hollow / shelled body: one `CLOSED_SHELL` plus one
+/// `ORIENTED_CLOSED_SHELL(.F.)` per cavity) is **not** refused: each shell is read on its own and
+/// the results are merged back into `outer_shell` + `void_shells`, so a shelled part keeps its
+/// cavity instead of being drafted as if it were solid.
+pub fn drafting_solid_from_step(step_text: &str) -> Result<BRepSolid, String> {
+    let text = step_text.trim();
+    if text.is_empty() {
+        return Err("drafting_solid_from_step: the payload is empty".into());
+    }
+    if !text.contains("ISO-10303-21;") {
+        return Err("drafting_solid_from_step: the payload is not an ISO 10303-21 file".into());
+    }
+    let data = step_data_section(text)?;
+    let mut exact = if let Some(with_voids) = step_brep_with_voids(data)? {
+        let outer_statement = format!("MANIFOLD_SOLID_BREP('drafting',#{})", with_voids.outer_shell);
+        let outer =
+            StepPart21Parser::parse_stp_to_solid(&synthetic_step(data, &outer_statement, with_voids.next_id))
+                .map_err(|error| format!("drafting_solid_from_step: the outer shell could not be rebuilt: {error}"))?;
+        let mut voids = Vec::with_capacity(with_voids.void_shells.len());
+        for (index, shell) in with_voids.void_shells.iter().enumerate() {
+            let statement = format!("MANIFOLD_SOLID_BREP('void_{index}',#{shell})");
+            let void = StepPart21Parser::parse_stp_to_solid(&synthetic_step(
+                data,
+                &statement,
+                with_voids.next_id + 1 + index as u32,
+            ))
+            .map_err(|error| format!("drafting_solid_from_step: void shell #{shell} could not be rebuilt: {error}"))?;
+            voids.push(void);
+        }
+        merge_exact_breps(outer, voids)?
+    } else if data.contains("MANIFOLD_SOLID_BREP") {
+        StepPart21Parser::parse_stp_to_solid(text)
+            .map_err(|error| format!("drafting_solid_from_step: the STEP B-Rep could not be rebuilt: {error}"))?
+    } else if data.contains("FACETED_BREP") {
+        return Err(
+            "drafting_solid_from_step: the payload is a FACETED_BREP (the facets *are* the geometry), so a \
+             drafting B-Rep built from it would draw chords as if they were exact arcs; the drafting channels \
+             need the exact B-Rep (contract D17 / S06)"
+                .into(),
+        );
+    } else {
+        return Err(
+            "drafting_solid_from_step: the payload carries no MANIFOLD_SOLID_BREP / BREP_WITH_VOIDS body".into(),
+        );
+    };
+    infer_missing_outer_bounds(&mut exact)?;
+    let solid = crate::exact_tessellator::tessellate_exact_brep_to_solid_chord_refined_checked(&exact);
+    if solid.faces.is_empty() || solid.volume_mm3 <= 0.0 || solid.volume_mm3.is_nan() {
+        return Err(format!(
+            "drafting_solid_from_step: the reconstructed body is empty (volume_mm3={}, faces={}); refusing to \
+             report a usable drafting B-Rep",
+            solid.volume_mm3,
+            solid.faces.len()
+        ));
+    }
+    Ok(solid)
+}
+
+/// Mark the outer bound of every face that has none.
+///
+/// OCCT's STEP writer emits **every** bound as `FACE_BOUND` (measured on the committed
+/// `s06_manifold.aether_occt.stp`: 45 `FACE_BOUND`, 0 `FACE_OUTER_BOUND`), while the drafting
+/// tessellator needs to know which bound is the outer wire — without it, every face of an
+/// OCCT-written body is skipped and the "rebuilt" solid is empty (measured: volume 0, 0 faces).
+///
+/// The inference is the geometric definition of an outer wire on a well-formed face: a face with a
+/// single bound has that bound as its outer wire, and on a face with holes every hole lies inside
+/// the outer wire, so the bound with the larger extent is the outer one. "Extent" is the diagonal of
+/// the bound's own 3D bounding box, sampled on the exact curve. A face whose two largest bounds have
+/// the same extent (within 1e-6 relative) is **refused**: there the inference would be a guess.
+fn infer_missing_outer_bounds(exact: &mut ExactManifoldSolidBRep) -> Result<(), String> {
+    let mut chosen: Vec<(u32, usize)> = Vec::new();
+    for (face_id, face) in &exact.faces {
+        if face.bounds.is_empty() || face.bounds.iter().any(|bound| bound.is_outer_bound) {
+            continue;
+        }
+        let mut extents: Vec<(usize, f64)> = face
+            .bounds
+            .iter()
+            .enumerate()
+            .map(|(index, bound)| (index, bound_extent_diagonal(&exact.edges, bound)))
+            .collect();
+        extents.sort_by(|left, right| right.1.partial_cmp(&left.1).unwrap_or(std::cmp::Ordering::Equal));
+        let (best, best_extent) = extents[0];
+        if extents.len() > 1 {
+            let runner_up = extents[1].1;
+            if (best_extent - runner_up).abs() <= best_extent.abs().max(1.0) * 1e-6 {
+                return Err(format!(
+                    "drafting_solid_from_step: face {face_id} carries {} bounds, none marked \
+                     FACE_OUTER_BOUND, and the two largest cannot be told apart (extents {best_extent:.6} vs \
+                     {runner_up:.6}); refusing to guess which wire is the outer one",
+                    face.bounds.len()
+                ));
+            }
+        }
+        chosen.push((*face_id, best));
+    }
+    for (face_id, index) in chosen {
+        if let Some(face) = exact.faces.get_mut(&face_id) {
+            face.bounds[index].is_outer_bound = true;
+        }
+    }
+    Ok(())
+}
+
+/// Diagonal of one bound's 3D bounding box, sampled on the bound's exact curves.
+fn bound_extent_diagonal(edges: &BTreeMap<u32, TopoEdge>, bound: &crate::exact_brep::TopoLoop) -> f64 {
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
+    for coedge in &bound.coedges {
+        let Some(edge) = edges.get(&coedge.edge_id) else {
+            continue;
+        };
+        for i in 0..=8 {
+            let t = edge.t_start + (edge.t_end - edge.t_start) * (i as f64) / 8.0;
+            let (point, _) = edge.curve_3d.evaluate_d1(t);
+            if !point.coords.iter().all(|coordinate| coordinate.is_finite()) {
+                continue;
+            }
+            for axis in 0..3 {
+                min[axis] = min[axis].min(point[axis]);
+                max[axis] = max[axis].max(point[axis]);
+            }
+        }
+    }
+    let span = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+    if !span.iter().all(|value| value.is_finite()) {
+        return 0.0;
+    }
+    (span[0] * span[0] + span[1] * span[1] + span[2] * span[2]).sqrt()
+}
+
+/// The `DATA; … ENDSEC;` statements of one ISO 10303-21 file (the shell/face/edge graph).
+fn step_data_section(text: &str) -> Result<&str, String> {
+    let start = text
+        .find("DATA;")
+        .ok_or_else(|| "drafting_solid_from_step: missing DATA; section".to_string())?;
+    let body = &text[start + "DATA;".len()..];
+    let end = body
+        .find("ENDSEC;")
+        .ok_or_else(|| "drafting_solid_from_step: missing ENDSEC; after DATA".to_string())?;
+    Ok(&body[..end])
+}
+
+/// Wrap one body statement around an existing `DATA;` statement block.
+///
+/// The reader scans the entity table for the first `MANIFOLD_SOLID_BREP`, so a synthetic statement
+/// appended *after* the original block is the body it will rebuild while every shell/face/edge
+/// entity the statement references is still the file's own.
+fn synthetic_step(data: &str, body_statement: &str, id: u32) -> String {
+    format!(
+        "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('AETHER drafting bridge'),'2;1');\n\
+         FILE_NAME('drafting.stp','1979-01-01T00:00:00',(''),(''),'AETHER','AETHER','');\n\
+         FILE_SCHEMA(('AUTOMOTIVE_DESIGN {{ 1 0 10303 214 1 1 1 1 }}'));\nENDSEC;\nDATA;\n{}\n\
+         #{} = {};\nENDSEC;\nEND-ISO-10303-21;\n",
+        data.trim_end(),
+        id,
+        body_statement
+    )
+}
+
+/// The one `BREP_WITH_VOIDS` body of a payload, split into the references the reader needs.
+struct StepBrepWithVoids {
+    outer_shell: u32,
+    void_shells: Vec<u32>,
+    /// First unused entity id (the synthetic wrapper statements start here).
+    next_id: u32,
+}
+
+/// Locate and decode `BREP_WITH_VOIDS('name',#outer,(#void,…))`, resolving each `ORIENTED_CLOSED_SHELL`.
+fn step_brep_with_voids(data: &str) -> Result<Option<StepBrepWithVoids>, String> {
+    let Some(offset) = data.find("BREP_WITH_VOIDS") else {
+        return Ok(None);
+    };
+    let tail = &data[offset + "BREP_WITH_VOIDS".len()..];
+    let open = tail
+        .find('(')
+        .ok_or_else(|| "drafting_solid_from_step: BREP_WITH_VOIDS has no argument list".to_string())?;
+    let (args, _) = balanced_call(&tail[open..])?;
+    let parts = split_step_arguments(&args);
+    if parts.len() < 3 {
+        return Err(format!(
+            "drafting_solid_from_step: BREP_WITH_VOIDS carries {} argument(s), expected (name, outer_shell, \
+             (voids…))",
+            parts.len()
+        ));
+    }
+    let outer_shell = parse_step_ref(&parts[1])
+        .ok_or_else(|| "drafting_solid_from_step: BREP_WITH_VOIDS has no outer shell reference".to_string())?;
+    let mut void_shells = Vec::new();
+    for raw in parse_step_ref_list(&parts[2]) {
+        // The void is normally an `ORIENTED_CLOSED_SHELL(name, *, #shell, .F.)`; some writers put the
+        // `CLOSED_SHELL` itself in the list, so both are accepted and the shell reference is taken.
+        let statement = step_statement_of(data, raw);
+        let shell = match statement {
+            Some(body) if body.trim_start().starts_with("ORIENTED_CLOSED_SHELL") => {
+                let inner_open = body
+                    .find('(')
+                    .ok_or_else(|| "drafting_solid_from_step: malformed ORIENTED_CLOSED_SHELL".to_string())?;
+                let (inner, _) = balanced_call(&body[inner_open..])?;
+                let inner_parts = split_step_arguments(&inner);
+                inner_parts
+                    .iter()
+                    .rev()
+                    .find_map(|part| parse_step_ref(part))
+                    .ok_or_else(|| "drafting_solid_from_step: ORIENTED_CLOSED_SHELL names no shell".to_string())?
+            }
+            _ => raw,
+        };
+        void_shells.push(shell);
+    }
+    let next_id = max_step_entity_id(data).saturating_add(1);
+    Ok(Some(StepBrepWithVoids {
+        outer_shell,
+        void_shells,
+        next_id,
+    }))
+}
+
+/// The statement body of entity `#id` (`"ADVANCED_FACE('',(#18),#33,.F.)"`), if present.
+fn step_statement_of(data: &str, id: u32) -> Option<String> {
+    let needle = format!("#{id}");
+    let mut search = 0usize;
+    while let Some(found) = data[search..].find(&needle) {
+        let at = search + found;
+        let after = &data[at + needle.len()..];
+        let trimmed = after.trim_start();
+        if let Some(rest) = trimmed.strip_prefix('=') {
+            let body = rest.trim_start();
+            let end = body.find(';').unwrap_or(body.len());
+            return Some(body[..end].trim().to_string());
+        }
+        search = at + needle.len();
+    }
+    None
+}
+
+/// Largest `#id` referenced anywhere in the payload.
+fn max_step_entity_id(data: &str) -> u32 {
+    let bytes = data.as_bytes();
+    let mut max_id = 0u32;
+    let mut index = 0usize;
+    while index < bytes.len() {
+        if bytes[index] == b'#' {
+            let mut value: u32 = 0;
+            let mut digits = 0usize;
+            let mut cursor = index + 1;
+            while cursor < bytes.len() && bytes[cursor].is_ascii_digit() {
+                value = value.saturating_mul(10).saturating_add((bytes[cursor] - b'0') as u32);
+                digits += 1;
+                cursor += 1;
+            }
+            if digits > 0 {
+                max_id = max_id.max(value);
+                index = cursor;
+                continue;
+            }
+        }
+        index += 1;
+    }
+    max_id
+}
+
+/// The text between a `(` and its matching `)`, plus the byte length consumed.
+fn balanced_call(text: &str) -> Result<(String, usize), String> {
+    let bytes = text.as_bytes();
+    if bytes.first() != Some(&b'(') {
+        return Err("drafting_solid_from_step: expected an argument list".into());
+    }
+    let mut depth = 0usize;
+    let mut in_string = false;
+    for (index, byte) in bytes.iter().enumerate() {
+        match byte {
+            b'\'' => in_string = !in_string,
+            b'(' if !in_string => depth += 1,
+            b')' if !in_string => {
+                depth -= 1;
+                if depth == 0 {
+                    return Ok((text[1..index].to_string(), index + 1));
+                }
+            }
+            _ => {}
+        }
+    }
+    Err("drafting_solid_from_step: unbalanced parentheses in the payload".into())
+}
+
+/// Split a STEP argument list at its top-level commas (strings, nested calls and typed parameters
+/// are kept whole).
+fn split_step_arguments(args: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    let mut depth = 0usize;
+    let mut in_string = false;
+    for byte in args.bytes() {
+        match byte {
+            b'\'' => {
+                in_string = !in_string;
+                current.push('\'');
+            }
+            b'(' if !in_string => {
+                depth += 1;
+                current.push('(');
+            }
+            b')' if !in_string => {
+                depth = depth.saturating_sub(1);
+                current.push(')');
+            }
+            b',' if !in_string && depth == 0 => {
+                parts.push(current.trim().to_string());
+                current.clear();
+            }
+            other => current.push(other as char),
+        }
+    }
+    if !current.trim().is_empty() {
+        parts.push(current.trim().to_string());
+    }
+    parts
+}
+
+/// `#123` (optionally `*` / typed wrappers) → `Some(123)`.
+fn parse_step_ref(token: &str) -> Option<u32> {
+    let token = token.trim();
+    let hash = token.find('#')?;
+    let digits: String = token[hash + 1..].chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
+}
+
+/// `(#1,#2,#3)` → `[1, 2, 3]`.
+fn parse_step_ref_list(token: &str) -> Vec<u32> {
+    let token = token.trim();
+    let inner = token
+        .strip_prefix('(')
+        .and_then(|rest| rest.strip_suffix(')'))
+        .unwrap_or(token);
+    split_step_arguments(inner)
+        .iter()
+        .filter_map(|part| parse_step_ref(part))
+        .collect()
+}
+
+/// Renumber every entity id of `exact` by `offset` so two independently read shells can live in one
+/// body without their `BTreeMap` keys colliding.
+fn remap_exact_ids(exact: &ExactManifoldSolidBRep, offset: u32) -> Result<ExactManifoldSolidBRep, String> {
+    let shift = |id: u32| -> Result<u32, String> {
+        id.checked_add(offset)
+            .ok_or_else(|| format!("drafting_solid_from_step: entity id {id} overflows when offset by {offset}"))
+    };
+    let mut out = exact.clone();
+    out.vertices = exact
+        .vertices
+        .iter()
+        .map(|(id, vertex)| {
+            let mut vertex = vertex.clone();
+            vertex.id = shift(*id)?;
+            Ok((vertex.id, vertex))
+        })
+        .collect::<Result<BTreeMap<u32, TopoVertex>, String>>()?;
+    out.edges = exact
+        .edges
+        .iter()
+        .map(|(id, edge)| {
+            let mut edge = edge.clone();
+            edge.id = shift(*id)?;
+            edge.start_vertex_id = shift(edge.start_vertex_id)?;
+            edge.end_vertex_id = shift(edge.end_vertex_id)?;
+            Ok((edge.id, edge))
+        })
+        .collect::<Result<BTreeMap<u32, TopoEdge>, String>>()?;
+    out.faces = exact
+        .faces
+        .iter()
+        .map(|(id, face)| {
+            let mut face = face.clone();
+            face.id = shift(*id)?;
+            for bound in &mut face.bounds {
+                bound.id = shift(bound.id)?;
+                for coedge in &mut bound.coedges {
+                    coedge.edge_id = shift(coedge.edge_id)?;
+                }
+            }
+            Ok((face.id, face))
+        })
+        .collect::<Result<BTreeMap<u32, TopoAdvancedFace>, String>>()?;
+    out.outer_shell.id = shift(exact.outer_shell.id)?;
+    out.outer_shell.face_ids = exact
+        .outer_shell
+        .face_ids
+        .iter()
+        .map(|id| shift(*id))
+        .collect::<Result<Vec<u32>, String>>()?;
+    out.void_shells = exact
+        .void_shells
+        .iter()
+        .map(|shell| {
+            let mut shell = shell.clone();
+            shell.id = shift(shell.id)?;
+            shell.face_ids = shell
+                .face_ids
+                .iter()
+                .map(|id| shift(*id))
+                .collect::<Result<Vec<u32>, String>>()?;
+            Ok(shell)
+        })
+        .collect::<Result<Vec<TopoShell>, String>>()?;
+    Ok(out)
+}
+
+/// Merge an outer body with its cavity shells into one `BREP_WITH_VOIDS` exact B-Rep.
+fn merge_exact_breps(
+    outer: ExactManifoldSolidBRep,
+    voids: Vec<ExactManifoldSolidBRep>,
+) -> Result<ExactManifoldSolidBRep, String> {
+    let mut merged = outer;
+    let mut next_id = merged
+        .vertices
+        .keys()
+        .chain(merged.edges.keys())
+        .chain(merged.faces.keys())
+        .copied()
+        .max()
+        .unwrap_or(0)
+        .max(merged.outer_shell.id)
+        .saturating_add(1);
+    for void in voids {
+        let shifted = remap_exact_ids(&void, next_id)?;
+        next_id = shifted
+            .vertices
+            .keys()
+            .chain(shifted.edges.keys())
+            .chain(shifted.faces.keys())
+            .copied()
+            .max()
+            .unwrap_or(next_id)
+            .max(shifted.outer_shell.id)
+            .saturating_add(1);
+        merged.vertices.extend(shifted.vertices);
+        merged.edges.extend(shifted.edges);
+        merged.faces.extend(shifted.faces);
+        merged.void_shells.push(shifted.outer_shell);
+        merged.void_shells.extend(shifted.void_shells);
+    }
+    if merged.outer_shell.face_ids.is_empty() {
+        return Err("drafting_solid_from_step: the rebuilt outer shell carries no face".into());
+    }
+    Ok(merged)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3984,5 +4845,219 @@ mod tests {
             let up_check = r.cross(&d);
             assert!((up_check - u).norm() < 1e-12, "{view:?} up = right x view_dir");
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// WP-18.2 / M17 — the drafting bridge's own acceptance tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod wp_18_2_drafting_bridge_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    /// An OCCT-written STEP payload committed as evidence: 28 faces (planes, cylinders, B-spline
+    /// patches) and 68 edges (lines, circles, ellipses, B-splines). It is the real output of the
+    /// export authority this bridge has to read, not a hand-written stub.
+    fn occt_written_step() -> String {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/evidence/deep_test/samples/s06_manifold.aether_occt.stp");
+        std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+    }
+
+    #[test]
+    fn drafting_solid_from_step_rebuilds_an_occt_written_brep() {
+        let step = occt_written_step();
+        assert!(
+            step.contains("MANIFOLD_SOLID_BREP"),
+            "control: the fixture is a real solid B-Rep"
+        );
+        let solid = drafting_solid_from_step(&step).expect("the OCCT payload must rebuild");
+        assert!(!solid.faces.is_empty(), "the rebuilt body must carry faces");
+        assert!(
+            solid.volume_mm3 > 0.0,
+            "the rebuilt body must enclose volume, got {}",
+            solid.volume_mm3
+        );
+        assert!(
+            solid.exact_brep.is_some(),
+            "the drafting B-Rep must carry the exact model"
+        );
+        let exact = solid.exact_brep.as_ref().unwrap();
+        let cylinders = exact
+            .faces
+            .values()
+            .filter(|face| matches!(face.surface, ExactSurface3D::Cylindrical { .. }))
+            .count();
+        let circles = exact
+            .edges
+            .values()
+            .filter(|edge| matches!(edge.curve_3d, ExactCurve3D::Circle { .. }))
+            .count();
+        assert!(
+            cylinders >= 1,
+            "the fixture carries cylindrical faces; rebuilt {cylinders}"
+        );
+        assert!(circles >= 1, "the fixture carries circular edges; rebuilt {circles}");
+        assert_eq!(
+            solid.faces.len(),
+            exact.faces.len(),
+            "one mesh face per exact face is required for the drafting channels"
+        );
+    }
+
+    #[test]
+    fn drafting_solid_from_step_refuses_facets_and_garbage() {
+        let faceted = "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1 = FACETED_BREP('x',#2);\nENDSEC;\n\
+                       END-ISO-10303-21;\n";
+        let error = drafting_solid_from_step(faceted).expect_err("a faceted body has no exact drafting geometry");
+        assert!(
+            error.contains("FACETED_BREP"),
+            "the refusal must name the representation: {error}"
+        );
+        for garbage in ["", "not a step file", "ISO-10303-21;\nDATA;\nENDSEC;\n"] {
+            assert!(
+                drafting_solid_from_step(garbage).is_err(),
+                "garbage payload {garbage:?} must be refused"
+            );
+        }
+    }
+
+    #[test]
+    fn brep_with_voids_is_split_into_an_outer_shell_and_void_shells() {
+        // A hollow body is `BREP_WITH_VOIDS('name',#outer,(#oriented_void,...))`; the reader has to
+        // resolve the `ORIENTED_CLOSED_SHELL` to the `CLOSED_SHELL` before it can rebuild anything.
+        let text = "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n\
+                    #7 = BREP_WITH_VOIDS('hollow',#16,(#2722));\n\
+                    #2722 = ORIENTED_CLOSED_SHELL('',*,#2700,.F.);\n\
+                    #2700 = CLOSED_SHELL('',(#2701));\n\
+                    ENDSEC;\nEND-ISO-10303-21;\n";
+        let data = step_data_section(text).unwrap();
+        let decoded = step_brep_with_voids(data)
+            .unwrap()
+            .expect("BREP_WITH_VOIDS must decode");
+        assert_eq!(decoded.outer_shell, 16);
+        assert_eq!(
+            decoded.void_shells,
+            vec![2700],
+            "the oriented void must resolve to its shell"
+        );
+        let solid_text = "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1 = MANIFOLD_SOLID_BREP('x',#2);\nENDSEC;\n\
+                          END-ISO-10303-21;\n";
+        let data = step_data_section(solid_text).unwrap();
+        assert!(step_brep_with_voids(data).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_hollow_body_merges_without_an_id_collision() {
+        // Merge two bodies (a stand-in for an outer shell plus one cavity shell) and prove the merged
+        // model keeps every entity addressable: that is what the id remap is for.
+        let step = occt_written_step();
+        let outer = StepPart21Parser::parse_stp_to_solid(&step).expect("fixture parses");
+        let void = StepPart21Parser::parse_stp_to_solid(&step).expect("fixture parses twice");
+        let outer_faces = outer.faces.len();
+        let merged = merge_exact_breps(outer, vec![void]).expect("the merge must succeed");
+        assert_eq!(merged.faces.len(), outer_faces * 2, "both bodies' faces must survive");
+        assert_eq!(merged.void_shells.len(), 1, "the cavity shell must be kept as a void");
+        let unique: std::collections::BTreeSet<u32> = merged.faces.keys().copied().collect();
+        assert_eq!(
+            unique.len(),
+            merged.faces.len(),
+            "face ids must stay unique after the remap"
+        );
+        for face_id in &merged.void_shells[0].face_ids {
+            assert!(
+                merged.faces.contains_key(face_id),
+                "void shell references missing face {face_id}"
+            );
+        }
+        for face in merged.faces.values() {
+            for bound in &face.bounds {
+                for coedge in &bound.coedges {
+                    assert!(
+                        merged.edges.contains_key(&coedge.edge_id),
+                        "loop references missing edge {}",
+                        coedge.edge_id
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_occt_brep_projects_true_conic_arcs_instead_of_chords() {
+        let solid = drafting_solid_from_step(&occt_written_step()).expect("fixture rebuilds");
+        let mut arc_count = 0usize;
+        let mut chorded_curves = 0usize;
+        for view in [
+            OrthoProjectionView::Front,
+            OrthoProjectionView::Top,
+            OrthoProjectionView::Iso,
+        ] {
+            let projected = AnalyticalHlrEngine::project_view(&solid, view);
+            for curve in &projected.curves {
+                match curve {
+                    HlrCurve2D::Arc {
+                        semi_major, semi_minor, ..
+                    } => {
+                        arc_count += 1;
+                        assert!(semi_major.is_finite() && semi_minor.is_finite());
+                        assert!(*semi_minor > 0.0, "an emitted arc must not be edge-on");
+                    }
+                    HlrCurve2D::Polyline { .. } => chorded_curves += 1,
+                    _ => {}
+                }
+            }
+        }
+        assert!(
+            arc_count > 0,
+            "the OCCT B-Rep must project exact arcs (chords: {chorded_curves})"
+        );
+        // Every emitted arc's end points must be on its conic, i.e. a writer can draw it.
+        let projected = AnalyticalHlrEngine::project_view(&solid, OrthoProjectionView::Top);
+        for curve in &projected.curves {
+            if let HlrCurve2D::Arc {
+                center,
+                semi_major,
+                semi_minor,
+                rotation_rad,
+                start_angle_rad,
+                end_angle_rad,
+                ..
+            } = curve
+            {
+                let start =
+                    HlrCurve2D::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, *start_angle_rad);
+                let end = HlrCurve2D::arc_point_at(*center, *semi_major, *semi_minor, *rotation_rad, *end_angle_rad);
+                for point in [start, end] {
+                    let (s, c) = rotation_rad.sin_cos();
+                    let local = Vector2::new(
+                        (point.x - center.x) * c + (point.y - center.y) * s,
+                        -(point.x - center.x) * s + (point.y - center.y) * c,
+                    );
+                    let residual = (local.x / semi_major).powi(2) + (local.y / semi_minor).powi(2) - 1.0;
+                    assert!(residual.abs() < 1e-9, "arc end point off the conic: {residual:e}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_drawing_svg_of_an_occt_body_carries_arc_commands() {
+        let solid = drafting_solid_from_step(&occt_written_step()).expect("fixture rebuilds");
+        let spec = DrawingSpec {
+            part_name: "WP18_2".to_string(),
+            ..DrawingSpec::default()
+        };
+        let export = AnalyticalHlrEngine::export_drawing_svg(&solid, &[], &spec);
+        assert!(export.text.contains("<svg"), "control: the drawing must be SVG");
+        let arc_commands = export.text.matches(" A").count();
+        let curved_elements = export.text.matches("<circle").count() + export.text.matches("<ellipse").count();
+        assert!(
+            arc_commands > 0 || curved_elements > 0,
+            "the drawing must carry real curved geometry (<circle>/<ellipse>/A command), got {} bytes",
+            export.text.len()
+        );
     }
 }

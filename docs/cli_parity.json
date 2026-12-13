@@ -423,7 +423,7 @@
       "command_id": "inspect.measure",
       "cli": "measure --from <x,y,z> --to <x,y,z>",
       "status": "covered",
-      "reason": "GUI 用鼠标点选两点测距；CLI 用显式坐标 `measure --from <x,y,z> --to <x,y,z>`（MCP aether_measure_spatial_distance）。面-面最小距离不可用（见 context.*），`--faces` 会显式拒绝而不是给质心距离冒充。"
+      "reason": "GUI 用鼠标点选两点测距；CLI 用显式坐标 `measure --from <x,y,z> --to <x,y,z>`（MCP aether_measure_spatial_distance）。面-面最小距离自 WP-18.2 起可用：`measure --faces <a>,<b>` 走同一工具的 face_a/face_b，在句柄的精确 B-Rep 上量（`exact` + `error_bound_mm` 随结果返回）；只有非法面 id 或取不到精确 B-Rep 时才显式拒绝，绝不拿质心距离冒充。"
     },
     {
       "command_id": "inspect.dfm",
@@ -549,7 +549,7 @@
       "command_id": "context.face.metrics",
       "cli": "",
       "status": "not_applicable",
-      "reason": "需要 GUI 的选中面上下文（悬停/点选产生 face_id）。CLI 用显式 id 参数等价表达：面元数据在 eval 的 snapshots[].faces[] 里按 face_id 取（同一份 face_metadata 契约），距离用 `measure --from/--to`。"
+      "reason": "需要 GUI 的选中面上下文（悬停/点选产生 face_id）。CLI 用显式 id 参数等价表达：面元数据在 eval 的 snapshots[].faces[] 里按 face_id 取（同一份 face_metadata 契约），距离用 `measure --from/--to`；两个面之间的最小距离用 `measure --faces <a>,<b>`（WP-18.2，精确 B-Rep 上量）。"
     },
     {
       "command_id": "context.faces.centroidDistance",
@@ -561,7 +561,7 @@
       "command_id": "context.faces.minDistance",
       "cli": "",
       "status": "not_applicable",
-      "reason": "需要两个选中面 + G3 测量工具；内核没有面-面最小距离的路由/工具（UI 侧同为 pending），CLI 的 `measure --faces` 因此显式拒绝（exit 3）。"
+      "reason": "需要两个选中面（GUI 侧）。内核自 WP-18.2 起已具备面-面最小距离：`GeometryKernelTrait::min_distance_subshapes` + MCP `aether_measure_spatial_distance` 的 `face_a`/`face_b`，CLI 用 `measure --faces <a>,<b>` 调用（结果带 `exact` 与 `error_bound_mm`）；UI 侧的选中面接线仍是 pending（路由 WP-20.4 / WP-23.3）。"
     },
     {
       "command_id": "context.face.inspect",

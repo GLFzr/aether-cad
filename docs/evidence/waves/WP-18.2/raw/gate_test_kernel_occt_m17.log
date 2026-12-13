@@ -1,0 +1,25 @@
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.54s
+     Running unittests src\lib.rs (G:/newcad/target/wt/wp-18-2\debug\deps\aether_kernel-4cbf34269a4f7b91.exe)
+
+running 15 tests
+test auto_kernel::wp_18_2_m17_channel_tests::an_oblique_plane_pair_is_measured_exactly_or_not_at_all ... ok
+test auto_kernel::wp_18_2_m17_channel_tests::an_occt_handle_exposes_an_exact_verified_drafting_brep ... ok
+test auto_kernel::wp_18_2_m17_channel_tests::known_fillet_tessellation_defect_is_still_bounded_and_tracked ... ok
+test auto_kernel::wp_18_2_m17_channel_tests::the_fillet_rims_project_as_exact_arcs_of_the_model_radius ... ok
+test auto_kernel::wp_18_2_m17_channel_tests::the_five_channel_entries_answer_for_an_occt_owned_handle ... ok
+test auto_kernel::wp_18_2_m17_channel_tests::with_drafting_solid_answers_for_occt_and_keeps_with_analytic_solid_refusing ... ok
+test hlr_drafting::wp_18_2_drafting_bridge_tests::a_hollow_body_merges_without_an_id_collision ... ok
+test hlr_drafting::wp_18_2_drafting_bridge_tests::an_occt_brep_projects_true_conic_arcs_instead_of_chords ... ok
+test hlr_drafting::wp_18_2_drafting_bridge_tests::brep_with_voids_is_split_into_an_outer_shell_and_void_shells ... ok
+test hlr_drafting::wp_18_2_drafting_bridge_tests::drafting_solid_from_step_rebuilds_an_occt_written_brep ... ok
+test hlr_drafting::wp_18_2_drafting_bridge_tests::drafting_solid_from_step_refuses_facets_and_garbage ... ok
+test hlr_drafting::wp_18_2_drafting_bridge_tests::the_drawing_svg_of_an_occt_body_carries_arc_commands ... ok
+test iges_io::wp_18_2_exact_iges_tests::a_conic_arc_is_written_as_an_exact_rational_quadratic ... ok
+test iges_io::wp_18_2_exact_iges_tests::exact_iges_of_an_occt_body_carries_126_128_and_144 ... ok
+test iges_io::wp_18_2_exact_iges_tests::the_written_iges_is_read_back_by_the_crate_reader ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 1.98s
+
