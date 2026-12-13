@@ -1,0 +1,60 @@
+{
+  "note": "Destructive probes: break one implementation detail of WP-21.1, run the test that should catch it, restore. All six went red, so none of the three criteria is an empty assertion.",
+  "commit_before_probes": "working tree of task/wp-21-1 at base 8cbc5bb",
+  "probes": [
+    {
+      "probe": "D1: write a circular arc as ELLIPSE instead of a native ARC",
+      "mutation": "let is_circle = false;",
+      "test": "dxf_has_native_arc_ellipse_spline",
+      "went_red": true,
+      "exit_code": 101,
+      "output": "panicked at crates\\aether-kernel\\tests\\wp_21_1_drawing.rs:340: an open circular edge must be written as a native ARC, not chords"
+    },
+    {
+      "probe": "D2: stop emitting a native SPLINE for a B-spline edge",
+      "mutation": "exact_spline_curve(...) -> None",
+      "test": "dxf_has_native_arc_ellipse_spline",
+      "went_red": true,
+      "exit_code": 101,
+      "output": "panicked at crates\\aether-kernel\\tests\\wp_21_1_drawing.rs:258: a B-spline edge must be written as a native SPLINE, not chords"
+    },
+    {
+      "probe": "D3: never merge a polyline (the historical dedupe defect)",
+      "mutation": "find(|(existing, _)| *existing == key && !matches!(curve, HlrCurve2D::Polyline { .. }))",
+      "test": "dedupe_merges_coincident_curves_of_every_kind",
+      "went_red": true,
+      "exit_code": 101,
+      "output": "two coincident circles seen edge-on must yield exactly one polyline, got 2 ([[(7.0, 0.0), (13.0, 0.0)], [(7.0, 0.0), (13.0, 0.0)]])"
+    },
+    {
+      "probe": "D4: hatch every part of an assembly at the same angle",
+      "mutation": "assembly_hatch_angle -> base_angle_rad",
+      "test": "assembly_section_alternates_hatch_angles",
+      "went_red": true,
+      "exit_code": 101,
+      "output": "panicked at crates\\aether-kernel\\tests\\wp_21_1_views.rs:487: the second part is hatched at 90 deg"
+    },
+    {
+      "probe": "D5: cut every strip of a stepped section at the first plane",
+      "mutation": "stepped_section_view uses spec.steps.first().offset_mm for every step",
+      "test": "stepped_section_and_detail_view_valid",
+      "went_red": true,
+      "exit_code": 101,
+      "output": "panicked at crates\\aether-kernel\\tests\\wp_21_1_views.rs:245: each step must cut its own strip"
+    },
+    {
+      "probe": "D6: skip the detail-circle clipping (keep the whole parent view)",
+      "mutation": "detail_view clip radius -> 1e9",
+      "test": "stepped_section_and_detail_view_valid",
+      "went_red": true,
+      "exit_code": 101,
+      "output": "panicked at crates\\aether-kernel\\tests\\wp_21_1_views.rs:339: the detail circle must actually cut the model circle"
+    }
+  ],
+  "covered_by": {
+    "dxf_has_native_arc_ellipse_spline": ["D1", "D2"],
+    "stepped_section_and_detail_view_valid": ["D5", "D6"],
+    "assembly_section_alternates_hatch_angles": ["D4"],
+    "dedupe_merges_coincident_curves_of_every_kind": ["D3"]
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "work_package": "WP-21.1",
+  "baseline_commit": "8cbc5bb",
+  "branch": "task/wp-21-1",
+  "worktree": "G:/newcad/.worktrees/wp-21-1",
+  "method": "Tests were written first and run against the baseline source before the implementation. Two stages: (1) the tests that compile against the baseline public API, so their failure is a real behaviour failure; (2) the tests that need the new API, so their failure is the missing capability itself. After the implementation, six destructive probes re-broke one detail each and confirmed the matching test goes red (raw/destructive_probes.json).",
+  "stages": [
+    {
+      "stage": "1 - behavioural red on the baseline",
+      "test_file": "crates/aether-kernel/tests/wp_21_1_drawing.rs",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_21_1_drawing",
+      "exit_code": 101,
+      "log": "raw/proven_red_stage1.log",
+      "tests": [
+        {
+          "name": "dxf_has_native_arc_ellipse_spline",
+          "baseline_result": "FAILED",
+          "panic": "a B-spline edge must be written as a native SPLINE, not chords: 37561 DXF bytes carry no SPLINE record",
+          "meaning": "the baseline writes every curved edge as chords/LINE or as CIRCLE/ELLIPSE only: no ARC and no SPLINE entity exists, so criterion dxf_has_native_arc_ellipse_spline cannot pass"
+        },
+        {
+          "name": "dedupe_merges_coincident_curves_of_every_kind",
+          "baseline_result": "FAILED",
+          "panic": "two coincident circles seen edge-on must yield exactly one polyline, got 0 ([])",
+          "meaning": "on the baseline the edge-on projection of a radius-3 circle was drawn as a single line from -19.393877 to +39.393877 mm in view space, i.e. the segment is sqrt(2 * sum((du)^2)) = sqrt(2 * 96 * R^2 / 2) = R * sqrt(96) = 9.8 R too long (derived from the pre-fix formula in collinear_extremes; the debug run printed the -19.393877 / 39.393877 pair). Two coincident circles therefore produced two lines that were both wrong, and the duplicate-polyline merge (which did not exist) could not collapse them either."
+        }
+      ]
+    },
+    {
+      "stage": "2 - the new capabilities did not exist",
+      "test_file": "crates/aether-kernel/tests/wp_21_1_views.rs",
+      "command": "git stash push -- crates/aether-kernel/src/hlr_drafting.rs && cargo test -j 1 -p aether-kernel --test wp_21_1_views",
+      "exit_code": 101,
+      "log": "raw/proven_red_stage2_views.log",
+      "missing_api_errors": 17,
+      "samples": [
+        "error[E0432]: unresolved imports aether_kernel::hlr_drafting::{assembly_hatch_angle, assembly_section_hatch, center_marks, export_detail_view_dxf, export_stepped_section_dxf, simplified_thread_end_view, simplified_thread_lines, AssemblySectionPart, DetailViewSpec, HalfSectionSide, ProjectionAngle, SimplifiedThreadSpec, SteppedDirection, SteppedSectionSpec, SteppedSectionStep, ADJACENT_HATCH_ANGLE_STEP_RAD, SIMPLIFIED_THREAD_MINOR_DIAMETER_RATIO}",
+        "error[E0599]: no associated function or constant named `stepped_section_view` found for struct `AnalyticalHlrEngine`",
+        "error[E0422]: cannot find struct, variant or union type `DrawingLayoutOptions` in module `aether_kernel::hlr_drafting`"
+      ],
+      "meaning": "projection-angle switching, stepped section, detail view, assembly hatch alternation, center lines and the simplified thread representation did not exist, so criteria stepped_section_and_detail_view_valid and assembly_section_alternates_hatch_angles had no implementation to pass"
+    }
+  ],
+  "destructive_probes": {
+    "file": "raw/destructive_probes.json",
+    "all_red": true,
+    "count": 6,
+    "note": "Each probe re-introduced one defect in the committed implementation and ran the single test that must catch it; all six exited 101. This is the evidence that the three criteria are not satisfied by empty assertions."
+  },
+  "gates_after_fix": {
+    "cargo_fmt_check": "exit 0 (raw/gate_fmt.log)",
+    "clippy_default": "exit 0 (raw/gate_clippy_default.log)",
+    "clippy_no_default_features": "exit 0 (raw/gate_clippy_no_default.log)",
+    "test_default": "223 passed / 0 failed (raw/gate_test_kernel_default.log)",
+    "test_no_default_features": "223 passed / 0 failed (raw/gate_test_kernel_analytic.log)"
+  }
+}
