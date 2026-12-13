@@ -1,0 +1,42 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling num-traits v0.2.19
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.229
+   Compiling serde v1.0.229
+   Compiling bytemuck v1.25.2
+   Compiling safe_arch v0.7.4
+   Compiling wide v0.7.33
+   Compiling num-complex v0.4.6
+   Compiling approx v0.5.1
+   Compiling num-integer v0.1.47
+   Compiling syn v2.0.119
+   Compiling nalgebra-macros v0.2.2
+   Compiling num-rational v0.4.2
+   Compiling simba v0.9.1
+   Compiling nalgebra v0.33.3
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-contracts)
+   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-math)
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-1b\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 28s
+     Running tests\wp_21_1b_spline_knots.rs (G:/newcad/target/wt/wp-21-1b\debug\deps\wp_21_1b_spline_knots-178f43d1b935d6b3.exe)
+
+running 1 test
+test a_quadratic_bezier_edge_does_not_panic_in_the_svg_writer ... FAILED
+
+failures:
+
+---- a_quadratic_bezier_edge_does_not_panic_in_the_svg_writer stdout ----
+
+thread 'a_quadratic_bezier_edge_does_not_panic_in_the_svg_writer' (36204) panicked at crates\aether-kernel\src\hlr_drafting.rs:437:40:
+index out of bounds: the len is 3 but the index is 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_quadratic_bezier_edge_does_not_panic_in_the_svg_writer
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_1b_spline_knots`

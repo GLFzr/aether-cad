@@ -1,0 +1,75 @@
+{
+  "work_package": "WP-21.1b",
+  "branch": "task/wp-21-1b",
+  "baseline_commit": "6556389",
+  "worktree": "G:/newcad/.worktrees/wp-21-1b",
+  "defect": "usize index out of bounds in the Boehm knot insertion behind the SVG spline writer",
+  "gate": "aether-app::wp_k11_delivery_consistency::snapshot_mesh_and_stl_are_the_same_geometry",
+  "stages": [
+    {
+      "stage": "0 - reproduce the gate in the worktree",
+      "command": "cargo test -j 1 -p aether-app --test wp_k11_delivery_consistency",
+      "exit_code": 101,
+      "log": "raw/baseline_panic.log",
+      "output": "thread 'snapshot_mesh_and_stl_are_the_same_geometry' panicked at crates\\aether-kernel\\src\\hlr_drafting.rs:437:40: index out of bounds: the len is 3 but the index is 3",
+      "input_recovered_by_instrumentation": "degree=2 poles=3 knots=[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]",
+      "note": "the fixture that reaches it is a plain quadratic Bezier: multiplicity 3 at both ends and no interior knot"
+    },
+    {
+      "stage": "1 - behavioural red through the public API",
+      "test": "a_quadratic_bezier_edge_does_not_panic_in_the_svg_writer",
+      "command": "cargo test -j 1 -p aether-kernel --test wp_21_1b_spline_knots",
+      "exit_code": 101,
+      "log": "raw/proven_red_stage1.log",
+      "output": "panicked at crates\\aether-kernel\\src\\hlr_drafting.rs:437:40: index out of bounds: the len is 3 but the index is 3",
+      "meaning": "export_drawing_svg on a body with that edge aborts the process, exactly like the gate"
+    }
+  ],
+  "root_cause": {
+    "immediate": "inserted.push(poles[j]) ran with j == poles.len() because the branch condition was `j <= k - degree` and k (the last knot index <= value) could be knots.len()-1",
+    "real": "the interior-knot scan `knots.iter().take(n + 1).skip(degree + 1)` includes index `count` (the domain end knot), so a plain Bezier with multiplicity 3 at both ends reported its END value 1.0 as an interior knot and tried to insert it; inserting the end value pushes k to the last index and k - degree == poles.len()",
+    "also_wrong": "the insertion target was multiplicity `degree`; a Bezier decomposition needs `degree + 1`, otherwise the 'exact' SVG path silently deforms every spline that has an interior knot (found by the new curve-oracle test)"
+  },
+  "fix": {
+    "file": "crates/aether-kernel/src/hlr_drafting.rs",
+    "functions": [
+      "spline_bezier_segments (was spline_bezier_paths, now pub -> Result)",
+      "insert_knot_once (new, total Boehm insertion)",
+      "spline_point_at (hardened)"
+    ],
+    "rules": "every index via checked_sub/checked_add/get; every precondition reported as a named Err; the branch test is `j + degree <= span` so no subtraction can underflow; interior knots exclude the domain ends; multiplicity target is degree + 1; poles are split with chunks(degree + 1)"
+  },
+  "gates_after_fix": {
+    "cargo_fmt_check": "exit 0",
+    "cargo_clippy_kernel_all_targets": "exit 0",
+    "gate_test_re_run": "2 passed / 0 failed (raw/after_fix_k11.log)",
+    "kernel_spline_tests": "4 passed / 0 failed",
+    "workspace_default": "1065 passed / 0 failed (raw/ws_default.log)",
+    "workspace_no_default_features": "812 passed / 1 failed (raw/ws_analytic.log)",
+    "occt_bundle": "621 passed / 0 failed (raw/occt_bundle.log)"
+  },
+  "pre_existing_failure": {
+    "test": "aether-mcp::wp_s9_honesty::legit_polygon_extrusion_fillet_not_flagged",
+    "assertion": "|removed_fraction - 0.03046| < 5e-3, got 0.03624",
+    "proof": "reproduced with this work package's source change stashed (raw/baseline_wp_s9_analytic.log), i.e. on baseline 6556389",
+    "scope": "crates/aether-mcp (outside this work package's write scope), fillet volume in the analytic build, no relation to splines or drafting"
+  },
+  "geometry_probes": [
+    {
+      "probe": "P1: multiplicity target reverted to `degree` (the historical behaviour)",
+      "mutation": "for _ in multiplicity..=degree  ->  for _ in multiplicity..degree",
+      "result": "red",
+      "exit_code": 101,
+      "message": "cubic with one interior knot (...): the valid spline must decompose, got Err(spline_to_bezier: 7 control points do not split into blocks of 4)",
+      "log": "raw/proven_red_stage2_geometry.log"
+    },
+    {
+      "probe": "P2: segment extraction reverted to `windows` (the historical behaviour)",
+      "mutation": "poles.chunks(block)  ->  poles.windows(block)",
+      "result": "red",
+      "exit_code": 101,
+      "message": "one Bezier segment per knot span: left 5, right 2 (cubic with one interior knot)",
+      "log": "raw/proven_red_stage2b_windows.log"
+    }
+  ]
+}
