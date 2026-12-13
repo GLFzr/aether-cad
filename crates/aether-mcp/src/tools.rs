@@ -2956,7 +2956,21 @@ pub fn dispatch_mcp_tool(state: &mut McpWorkspaceState, name: &str, args: &Value
                 let face_b = u32::try_from(face_b).map_err(|_| format!("face_b {face_b} does not fit a face id"))?;
                 let measured = state
                     .kernel
-                    .min_distance_subshapes(handle, handle, &[face_a], &[face_b])?;
+                    .min_distance_subshapes(handle, handle, &[face_a], &[face_b])
+                    .map_err(|reason| {
+                        // A backend that does not implement the entry (the analytic kernel in a
+                        // `--no-default-features` build) is a **capability gap**, and the refusal has
+                        // to name it instead of leaving the caller with a bare "not implemented".
+                        // A real error (an unknown face id) keeps the kernel's own words untouched.
+                        if reason.contains("not implemented") {
+                            format!(
+                                "the face-pair minimum distance needs a backend that carries the exact B-Rep \
+                                 (contract v4.0 `min_distance_subshapes`); this build's kernel answered: {reason}"
+                            )
+                        } else {
+                            reason
+                        }
+                    })?;
                 return Ok(tool_ok(
                     name,
                     SOURCE_KERNEL,

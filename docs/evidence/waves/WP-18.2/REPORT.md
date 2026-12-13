@@ -92,7 +92,8 @@
 | 2 | `cargo clippy -j 2 --workspace --all-targets -- -D warnings` | exit 0，0 warning / 0 error | 见 `raw/gate_clippy_default.log` | **通过** |
 | 3 | `cargo clippy -j 2 --workspace --no-default-features --all-targets -- -D warnings` | exit 0 | 见 `raw/gate_clippy_no_default.log` | **通过** |
 | 4 | `cargo test -j 1 -p aether-kernel` | **216 passed / 0 failed**（默认特性；含本 WP 新增 9 条；OCCT 侧的 4 条见下） | `cargo test -j 1 -p aether-kernel` | **通过** |
-| 5 | `cargo test -j 1 -p aether-app` | **218 passed / 0 failed**（含 3 处被授权的断言升级，§4.3） | 同上 | **通过** |
+| 5 | `cargo test -j 1 -p aether-app`（**默认 / OCCT**） | **218 passed / 0 failed**（含 3 处被授权的断言升级，§4.3） | `cargo test -j 1 -p aether-app` | **通过** |
+| 5b | 同套件 **analytic 构建**（Wave 2 权威门禁的 `--no-default-features` 那一轮） | 两个构建各自诚实：`--test wp_w10_cli_selection` 默认 **20 passed / 0 failed**（`raw/gate_test_app_occt_selection.log`）、`--no-default-features` **20 passed / 0 failed**（`raw/gate_test_app_analytic_selection.log`） | `cargo test -j 1 -p aether-app --test wp_w10_cli_selection`<br>`cargo test -j 1 -p aether-app --no-default-features --test wp_w10_cli_selection` | **通过（两条都贴了日志）** |
 | 6 | `cargo test -j 1 -p aether-mcp` | **78 passed / 0 failed** | 同上 | **通过** |
 | 6b | `cargo test -j 1 -p aether-kernel --features occt --lib wp_18_2` | **15 passed / 0 failed**（OCCT 模块 6 条：五通道 + 缓存 + 体积自证 + R2 圆弧半径 + `OPEN-TESS-01` 绊线 + **斜交平面 37° 测距**；其余 9 条为 `hlr_drafting`/`iges_io` 的 WP-18.2 用例） | 见 `raw/gate_test_kernel_occt_m17.log` | **通过** |
 | 7 | R1 圆角盒：`drawing_svg` **exit 0** | **exit 0 / 130124 B** | `aether-app export drawing_svg --file <fixture> --out …` | **通过** |
@@ -334,6 +335,15 @@ SVG `A` 命令）、HLR DXF 里出现 `CIRCLE`/`ELLIPSE`/`ARC` 实体、IGES 里
 圆角弧投影出来**，而不只是"不再 501"。函数名保持不变（改函数名超出授权范围），函数上方补了说明性文档注释。
 
 #### 改动 3 — `crates/aether-app/tests/wp_w10_cli_selection.rs::face_pair_measurement_is_refused_instead_of_approximated`
+
+> **Wave 2 权威门禁修正（`--no-default-features` 那一轮）**：本节最初的写法把第 (2) 段写成"合法面对 → 必须 exit 0"，这在 **analytic 构建**里是假的（`HybridGeometryKernel` 没有 `min_distance_subshapes` 这个入口），于是门禁在 `:708` 红了。修正方式不是放宽，而是**按构建能力拆成两条、两个分支都有断言**（见下方 (2) 的 OCCT / analytic 两段），并把 `min_distance_subshapes` 的能力缺口在 `tools.rs` 里包上一层**点名原因**的包装：
+>
+> * OCCT 构建：`exit 0` + `ok:true` + `distance_mm == 10.0`（1e-12）+ `exact:true` + `error_bound_mm == 0`；
+> * analytic 构建：`exit != 0` + `ok:false` + reason 必须同时含 `exact B-Rep` 与 `min_distance_subshapes`（点名真实原因），且**不得**含 `no evaluated solid`（那是空工作区的理由）或 `unknown command`，信封里**不得**有 `distance_mm`（不许给 0 或近似值冒充）。
+>
+> 第 (1) 段（空工作区 → exit 3 + `no evaluated solid`）与第 (3) 段（非法面 id → 拒绝且**不带** `distance_mm`）**两个构建都保留、未 gate**；第 (3) 段里"点名 `99999` 不存在"这一条只在 OCCT 分支追加，因为只有实现了该入口的后端才会走到面 id 校验（analytic 构建在能力校验处就已按真实原因拒绝）。
+>
+> **另两处被授权测试的构建前提（非"碰巧没红"）**：`occt_mcp_smoke.rs` 整个文件以 `#![cfg(feature = "occt")]` 开头（analytic 构建下根本不编译）；`wp_k5_default_occt.rs` 里被改的 `occt_owned_handle_channel_refusal_is_explicit` 带 `#[cfg(feature = "occt")]`（第 272–273 行），analytic 构建下不编译。两条由此都不会在 analytic 轮里以"假绿"出现。
 
 旧断言（`−`）：`measure --faces 2,7` → `code == 3` + reason 含 `face pair` + detail 含 `内核未暴露该路由/工具`。
 

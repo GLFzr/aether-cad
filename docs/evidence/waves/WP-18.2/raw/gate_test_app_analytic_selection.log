@@ -1,0 +1,29 @@
+   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-mcp)
+   Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-app)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.87s
+     Running tests\wp_w10_cli_selection.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_w10_cli_selection-66118741973deeb8.exe)
+
+running 20 tests
+test a_single_body_interference_is_refused_not_reported_clear ... ok
+test anchors_list_is_an_honest_empty_list_and_add_writes_the_contract ... ok
+test dfm_and_audit_return_real_kernel_fields ... ok
+test eval_file_and_version_back_the_file_open_and_help_about_mappings ... ok
+test face_pair_measurement_is_refused_instead_of_approximated ... ok
+test help_json_lists_every_selection_command ... ok
+test interference_reports_a_real_interfering_pair ... ok
+test interference_reports_the_measured_clearance_for_separated_bodies ... ok
+test mass_density_argument_is_reported_as_an_argument ... ok
+test mass_matches_the_mcp_tool_on_the_same_program ... ok
+test measure_returns_the_exact_distance_between_two_points ... ok
+test measure_without_points_is_a_usage_error ... ok
+test params_lists_the_declared_parameters_with_their_values ... ok
+test parity_matrix_matches_the_ui_catalog_exactly ... ok
+test rollback_out_of_range_is_refused_with_the_valid_range ... ok
+test rollback_to_the_last_step_is_a_legal_no_op ... ok
+test rollback_truncates_the_timeline_and_reports_the_step_volume ... ok
+test scan_sweeps_a_design_table_and_refuses_an_empty_sweep ... ok
+test steps_backs_the_watertight_and_tree_mappings ... ok
+test unknown_part_names_are_listed_in_the_interference_refusal ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
