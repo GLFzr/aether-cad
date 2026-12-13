@@ -1,9 +1,9 @@
 {
-  "analytic": 794,
-  "default": 1014,
+  "analytic": 843,
+  "default": 1067,
   "note": "单一数据源：由 tools/docs_gate/update_test_counts.py 在门禁/CI 里按实测计数覆盖；docs_gate 只读本文件，不自带任何测试数。",
-  "occt": 601,
+  "occt": 621,
   "platform": "windows",
-  "source": "tools/lead_gate/gates.sh W2 @ 3678fdf (2026-12-13): default=cargo test --workspace; occt=-p app/kernel/kernel-occt --features occt; analytic=--workspace --no-default-features",
-  "updated_at": "2026-12-13T11:21:13+08:00"
+  "source": "tools/lead_gate/gates.sh W3 @ 349b830 (2026-12-13): default=cargo test --workspace; occt=-p app/kernel/kernel-occt --features occt; analytic=--workspace --no-default-features",
+  "updated_at": "2026-12-13T20:02:29+08:00"
 }

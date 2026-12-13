@@ -1,6 +1,6 @@
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.50s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.38s
      Running unittests src\lib.rs (target\debug\deps\aether_app-b2ba9c2587811256.exe)
 chassis::watertight_regression::non_watertight_part_is_reported_as_error_not_warning: test
 chassis::watertight_regression::rear_upright_lh_boolean_chain_stays_watertight: test
@@ -141,9 +141,10 @@ import_own_step_roundtrip_1e6: test
 import_payload_forms_and_argument_errors_are_explicit: test
 nist_ap203_import_reports_ap203_schema: test
 nist_benchmark_volume_within_tol: test
+nist_samples_that_exposed_the_cavity_probe_still_import: test
 unreadable_import_is_explicit: test
 
-5 tests, 0 benchmarks
+6 tests, 0 benchmarks
      Running tests\wp_d6_dxf_iges_import.rs (target\debug\deps\wp_d6_dxf_iges_import-f425979a3a9617e6.exe)
 drawing_import_does_not_replace_the_workspace_body: test
 dxf_json_forms_and_argument_errors_are_explicit: test
@@ -727,12 +728,13 @@ test_step_ap242_export_and_lossless_parser_roundtrip: test
 
 5 tests, 0 benchmarks
      Running tests\wp_18_3_tnp.rs (target\debug\deps\wp_18_3_tnp-7e2cdddfc7637263.exe)
+bore_wall_cavity_flag_witnesses_the_documented_backend_divergence: test
 every_published_name_is_unique_and_never_an_ordinal: test
+nist_samples_report_every_face_with_a_deterministic_cavity_verdict: test
 occt_box_with_fillet_and_hole_rebinds_persistent_ids_across_param_edit: test
 open_top_shell_recess_floor_cavity_is_a_measured_backend_divergence: test
-two_backends_inner_cavity_agree_on_a_drilled_plate: test
 
-4 tests, 0 benchmarks
+5 tests, 0 benchmarks
      Running tests\wp_18_4_disc32_performance.rs (target\debug\deps\wp_18_4_disc32_performance-97e54cacd93c41be.exe)
 disc32_boolean_subtract_many_rebuilds_within_budget: test
 
@@ -759,6 +761,13 @@ projection_angle_places_the_views_on_opposite_sides: test
 stepped_section_and_detail_view_valid: test
 
 6 tests, 0 benchmarks
+     Running tests\wp_21_1b_spline_knots.rs (target\debug\deps\wp_21_1b_spline_knots-e22275a344000e39.exe)
+a_quadratic_bezier_edge_does_not_panic_in_the_svg_writer: test
+malformed_knot_vectors_are_reported_by_name_and_never_panic: test
+spline_bezier_decomposition_matches_the_exact_curve: test
+the_gate_spline_is_one_segment_with_its_own_poles: test
+
+4 tests, 0 benchmarks
      Running tests\wp_d4_drawing.rs (target\debug\deps\wp_d4_drawing-3f62d31c15179add.exe)
 drawing_dims_match_3d_1e6: test
 dxf_has_dimension_and_text: test
@@ -1451,6 +1460,10 @@ mcp_decompile_duplicate_params_is_refused: test
 mcp_decompile_reports_lossy: test
 
 2 tests, 0 benchmarks
+     Running tests\wp_s9_determinism.rs (target\debug\deps\wp_s9_determinism-e1e57c8ecd968445.exe)
+the_same_sketch_source_yields_the_same_fillet_solid_every_time: test
+
+1 test, 0 benchmarks
      Running tests\wp_s9_honesty.rs (target\debug\deps\wp_s9_honesty-4015d2a95b43c9b1.exe)
 counterbore_volume_fields_agree: test
 dfm_no_false_positive_on_groove_tool: test
@@ -1463,6 +1476,10 @@ slanted_face_fillet_not_flagged: test
 unverifiable_fillet_is_reported_as_unknown: test
 
 9 tests, 0 benchmarks
+     Running tests\wp_s9_open_bevel_01.rs (target\debug\deps\wp_s9_open_bevel_01-39fb98e84b920feb.exe)
+ninth_bevel_is_still_dropped_and_that_is_tracked: test
+
+1 test, 0 benchmarks
      Running tests\wp_w10_kernel_channels.rs (target\debug\deps\wp_w10_kernel_channels-c1a13fadeb678894.exe)
 a_single_body_is_refused_not_reported_as_clear: test
 both_channels_are_reachable_through_the_jsonrpc_surface: test

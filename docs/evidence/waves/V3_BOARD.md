@@ -12,8 +12,8 @@
 |---|---|---|---|---|
 | **Wave 1** | WP-18.1 / WP-18.4 / WP-20.1 | 3 | ✅ `closed` | `W1/WAVE_SUMMARY.md`：gates ALL=1（977/763/586，台账丢失 0）+ fsec PASS（audit exit 0）|
 | Wave 2 | WP-18.2 / WP-20.2 | 2 | `dispatched` | — |
-| Wave 3 | WP-18.3 / WP-20.3 / WP-21.1 | 3 | `gates running` | `docs/evidence/waves/W3/` |
-| Wave 4 | WP-19.1 / WP-21.2 / WP-22.1 / WP-24.1 | 4 | `pending` | — |
+| Wave 3 | WP-18.3 / WP-20.3 / WP-21.1 | 3 | ✅ `closed` | `W3/WAVE_SUMMARY.md`：gates ALL=1（1067/843/621）+ fsec PASS；门禁红过 3 次，抓到 4 个真问题 |
+| Wave 4 | WP-19.1 / WP-21.2 / WP-22.1 / WP-24.1 | 4 | `dispatched` | — |
 | Wave 5 | WP-19.2 / WP-23.1 / WP-24.2+24.3 | 3 | `pending` | — |
 | Wave 6 | WP-19.3 / WP-20.4 / WP-21.3 / WP-22.2 / WP-23.2 / WP-24.5 | 6 | `pending` | — |
 | Wave 7 | WP-22.3 / WP-23.3 / WP-24.4 / WP-18.5 | 4 | `pending` | — |
