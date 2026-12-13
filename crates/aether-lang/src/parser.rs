@@ -475,11 +475,45 @@ impl<'a> Parser<'a> {
             TokenKind::Ident(kw) if kw == "surface" => {
                 let start = self.advance();
                 let sname = self.expect_ident(None)?;
-                let _ = self.skip_brace_block()?;
-                let block_end = self.tokens[self.pos.saturating_sub(1)].span;
+                // WP-22.1: the block is **active**. `surface <name> { <op>(...) ... }` parses its
+                // body as ordinary statements, so the pipelines inside build real geometry; each of
+                // them is marked `derived` (the same mechanism `fn` macros and `for` bodies use),
+                // which tells the lossless rewriter these steps are not addressable source regions.
+                //
+                // The legacy `surface <name> { <kind> }` form — a bare kind identifier such as
+                // `nurbs_g3`, no call — keeps its previous meaning (a declaration only), because
+                // activating it would invent an operation the author never wrote.
+                let activates = matches!(self.peek().kind, TokenKind::LBrace)
+                    && matches!(
+                        self.tokens.get(self.pos + 1).map(|token| &token.kind),
+                        Some(TokenKind::Ident(_))
+                    )
+                    && matches!(
+                        self.tokens.get(self.pos + 2).map(|token| &token.kind),
+                        Some(TokenKind::LParen)
+                    );
+                let block_end;
+                if activates {
+                    let first_feature = sink.features.len();
+                    self.expect_kind(&TokenKind::LBrace, "{")?;
+                    while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
+                        self.parse_statement(sink)?;
+                    }
+                    block_end = self.tokens[self.pos.saturating_sub(1)].span;
+                    self.expect_kind(&TokenKind::RBrace, "}")?;
+                    let origin = format!("surface '{}'", sname.lexeme);
+                    for feature in sink.features.iter_mut().skip(first_feature) {
+                        if feature.derived.is_none() {
+                            feature.derived = Some(origin.clone());
+                        }
+                    }
+                } else {
+                    let _ = self.skip_brace_block()?;
+                    block_end = self.tokens[self.pos.saturating_sub(1)].span;
+                }
                 sink.surfaces.push(SurfaceDecl {
                     name: sname.lexeme,
-                    kind: "G3Nurbs".into(),
+                    kind: if activates { "active".into() } else { "G3Nurbs".into() },
                     span: merge_span(start.span, block_end),
                 });
             }

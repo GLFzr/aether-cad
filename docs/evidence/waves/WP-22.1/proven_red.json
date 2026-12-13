@@ -1,0 +1,82 @@
+{
+  "wp": "WP-22.1",
+  "branch": "task/wp-22-1",
+  "baseline_commit": "d31ecfe4759f11385c8366fe96aecd12fc44a45f",
+  "summary": "The 14 acceptance witnesses of the free-form surfacing bridge compile to 3 hard errors on the baseline: the `features::surfacing` module does not exist and `OcctKernel` has none of the contract v3.10 D23 methods. Nothing in the run is a flake or an environment problem: `has_nurbs_ffi` / `has_analysis_ffi` were lit (the C++ toolchain was found and the existing bridges built), so the red is \"the capability does not exist\", not \"the toolchain is broken\".",
+  "how_recorded": {
+    "procedure": [
+      "git stash push -m wp-22-1-impl   # tracked implementation changes set aside, new files kept",
+      "cargo test -j 1 -p aether-kernel-occt --test wp_22_1_surfacing > raw/proven_red_compile.log 2>&1",
+      "git stash pop"
+    ],
+    "note": "The untracked files kept in place are exactly the test that proves the capability and the translation unit it drives; every tracked source change (contracts, build.rs, features.rs, lib.rs, parser.rs, evaluator.rs) was removed, which is what the baseline commit is."
+  },
+  "command": "cargo test -j 1 -p aether-kernel-occt --test wp_22_1_surfacing",
+  "exit_code": 101,
+  "raw_log": "raw/proven_red_compile.log",
+  "errors": [
+    {
+      "code": "E0432",
+      "text": "unresolved import `aether_kernel_occt::features::surfacing`",
+      "meaning": "the surfacing module does not exist on the baseline"
+    },
+    {
+      "code": "E0599",
+      "text": "no method named `surface_split` found for struct `OcctKernel` in the current scope",
+      "count": 1
+    },
+    {
+      "code": "E0599",
+      "text": "no method named `surface_brep_bytes` found for struct `OcctKernel` in the current scope",
+      "count": 1
+    }
+  ],
+  "environment": {
+    "occt_root": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "cargo_target_dir": "G:/newcad/target/wt/wp-22-1",
+    "rust_test_threads": 1,
+    "cargo_jobs": 1,
+    "native_bridges": "built (has_nurbs_ffi + has_analysis_ffi were lit on the baseline run)"
+  },
+  "cases_that_go_green_after_the_change": [
+    "pipe_shell_sweeps_a_circular_section_along_a_closed_path",
+    "filling_closes_an_n_sided_hole_watertight",
+    "fill_patch_refuses_a_g1_cap_on_perpendicular_supports",
+    "variable_radius_fillet_measures_a_linear_radius_law",
+    "fillet_variable_refuses_a_single_station_law",
+    "fillet_variable_refuses_a_non_positive_station",
+    "split_trims_a_box_with_a_drill",
+    "split_refuses_a_tool_that_never_reaches_the_object",
+    "thick_solid_hollows_a_cube_to_an_exact_wall",
+    "thick_solid_refuses_a_non_positive_thickness",
+    "draft_returns_a_shell_not_an_invented_solid",
+    "periodic_nurbs_tube_is_periodic_in_u",
+    "periodic_nurbs_refuses_a_net_that_does_not_close",
+    "nurbs_body_ssi_trim_exports_and_reads_back_ap242"
+  ],
+  "spike_reds": [
+    {
+      "case": "filling(N=4,G1,watertight)",
+      "before": "status=1 err=filling: OCCT exception: Geom_RectangularTrimmedSurface::U parameters out of range",
+      "then": "status=1 err=filling: OCCT exception: Add",
+      "after": "loops=1, constraints=4, G0=1.00486e-14 mm, G1=0 rad, solids=1, valid=1, volume=18000 mm3",
+      "root_cause": "a box with its lid removed has four PERPENDICULAR supports; no tangent-continuous cap exists there. The fixture also lacked 2D pcurves, which OCCT answers with a bare ConstructionError from Add.",
+      "log": "raw/spike_build.log (final green run; the quoted 'before' lines came from earlier runs of the same command)"
+    },
+    {
+      "case": "fillet radius measured",
+      "before": "z=1 -> r=-1 (arcs 0/5) z=10 -> r=-1 (arcs 0/5) z=19 -> r=-1 (arcs 0/5)",
+      "after": "z=1 -> r=2.102286, z=10 -> r=4.000000, z=19 -> r=5.897714 (all sampled circumradius; the section of a variable-radius fillet is a B-spline, never a GeomAbs_Circle)",
+      "root_cause": "the first instrument only accepted an exact GeomAbs_Circle section edge, so a variable-radius fillet (an approximated rolling ball) produced zero measurable arcs.",
+      "log": "raw/spike_build.log (final green run; the quoted 'before' lines came from earlier runs of the same command)"
+    },
+    {
+      "case": "filling_closes_an_n_sided_hole_watertight (cargo level)",
+      "before": "a +2 mm offset: \"decode_brep: the payload decoded to no solid\"",
+      "after": "the payload is re-wrapped as a compound of solids (cadrum's own write_brep layout) and decodes",
+      "root_cause": "several OCCT builders return a bare TopoDS_Solid or a compound with a different top-level layout; cadrum::Solid::read_brep expects the write_brep layout.",
+      "log": "raw/spike_build.log (final green run; the quoted 'before' lines came from earlier runs of the same command)"
+    }
+  ],
+  "raw_log_note": "`raw/spike_build.log` is the FINAL (green) spike run: it ships the exact command line, the 20-library link line and the 12 passing cases. The three spike reds below were captured in earlier iterations of that same command and are quoted verbatim from the session output; the log file itself was overwritten by the passing run, which is why the 'before' and 'after' strings are recorded here rather than only in the log."
+}

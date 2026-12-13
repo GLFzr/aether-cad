@@ -1031,6 +1031,162 @@ pub trait GeometryKernelTrait: Send + Sync {
         Err("torus_solid: unsupported by this kernel (contract v3.5 D18 #3)".into())
     }
 
+    // ========================================================================
+    // Contract v3.10 (D23, additive; WP-22.1): free-form surfacing.
+    //
+    // Every method below is **new** and every one carries a default `Err`, so no existing backend
+    // changes behaviour and no existing signature moves (D17 rule 1: a backend that cannot do the
+    // operation refuses, it does not return a faceted stand-in or the input handle).
+    //
+    // The results are **handles**, exactly like every other constructive operation: the body is a
+    // real `TopoDS_Solid` in the backend's table. An operation that legitimately produces more than
+    // one body (`surface_split`) returns one handle per piece — pieces are never merged or dropped.
+    //
+    // The `*_report` variants additionally return the measurements the backend actually made, so a
+    // caller can prove the result instead of trusting the return code:
+    //
+    // * `surface_fillet_report` — contours / fillet surfaces / measured volume;
+    // * `surface_patch_report` — boundary count, loops, and the builder's G0/G1/G2 residuals;
+    // * `surface_section_radii` — the radii of the arcs in a cross-section of the **finished**
+    //   body, which is how a variable-radius fillet is checked from the outside.
+    // ========================================================================
+
+    /// Guides a sweep: sweeps `profile` along `spine` (`BRepOffsetAPI_MakePipeShell`).
+    ///
+    /// `frame` is one of `"corrected_frenet"`, `"frenet"`, `"constant_binormal"`, `"discrete"`;
+    /// an unknown token is an `Err` (never a silent default). `make_solid` asks the backend to close
+    /// the swept shell into a solid; a backend that cannot hold a shell must refuse when it is
+    /// `false` rather than pretend the shell is a solid. The default is `Err`.
+    fn surface_pipe_shell(&self, _spine: u64, _profile: u64, _frame: &str, _make_solid: bool) -> Result<u64, String> {
+        Err("surface_pipe_shell: unsupported by this kernel (contract v3.10 D23.1)".into())
+    }
+
+    /// Patches a hole: removes `removed_faces` (1-based) then fills the resulting boundary loop
+    /// with an N-sided surface of the requested continuity (`BRepOffsetAPI_MakeFilling`).
+    ///
+    /// `continuity` is `"G0"`, `"G1"` or `"G2"`; an unknown token is an `Err`. `loop_index` picks
+    /// the free boundary loop when the opened body has more than one. `close_solid` sews the patch
+    /// back into the body. A continuity the supports cannot carry (G1 across perpendicular walls)
+    /// must be an `Err`, never a patch reported as G1. The default is `Err`.
+    fn surface_patch_hole(
+        &self,
+        _body: u64,
+        _removed_faces: &[u32],
+        _continuity: &str,
+        _loop_index: usize,
+        _close_solid: bool,
+    ) -> Result<u64, String> {
+        Err("surface_patch_hole: unsupported by this kernel (contract v3.10 D23.2)".into())
+    }
+
+    /// Same as [`Self::surface_patch_hole`], with the measured continuity residuals.
+    ///
+    /// `residual` is `[G0 mm, G1 rad, G2 1/mm]` as reported by the builder; a caller that needs to
+    /// publish a continuity claim must quote these numbers. The default is `Err`.
+    fn surface_patch_report(
+        &self,
+        _body: u64,
+        _removed_faces: &[u32],
+        _continuity: &str,
+        _loop_index: usize,
+        _close_solid: bool,
+    ) -> Result<(u64, [f64; 3]), String> {
+        Err("surface_patch_report: unsupported by this kernel (contract v3.10 D23.2)".into())
+    }
+
+    /// Splits `object` by `tool` and returns **every** piece.
+    ///
+    /// `Ok(vec![object])` is a lie: a tool that never reaches the object must be an `Err`, because
+    /// there is no trim to report. The default is `Err`.
+    fn surface_split(&self, _object: u64, _tool: u64) -> Result<Vec<u64>, String> {
+        Err("surface_split: unsupported by this kernel (contract v3.10 D23.3)".into())
+    }
+
+    /// Offsets `body` by `offset_mm` (`BRepOffsetAPI_MakeOffsetShape`). A zero or non-finite offset
+    /// is an `Err`. The default is `Err`.
+    fn surface_offset(&self, _body: u64, _offset_mm: f64) -> Result<u64, String> {
+        Err("surface_offset: unsupported by this kernel (contract v3.10 D23.4)".into())
+    }
+
+    /// Hollows `body` by `thickness_mm`, opening the 1-based `closing_faces`
+    /// (`BRepOffsetAPI_MakeThickSolid`). A non-positive thickness is an `Err`. The default is `Err`.
+    fn surface_thick_solid(&self, _body: u64, _thickness_mm: f64, _closing_faces: &[u32]) -> Result<u64, String> {
+        Err("surface_thick_solid: unsupported by this kernel (contract v3.10 D23.5)".into())
+    }
+
+    /// Fillets `edges` with a per-edge **radius law** (`BRepFilletAPI_MakeFillet`).
+    ///
+    /// `laws[i]` is the radius sequence along `edges[i]`, first vertex to last. A law with fewer
+    /// than two stations, or with a non-finite/non-positive radius, is an `Err` — a constant radius
+    /// is a different operation and is never substituted. The default is `Err`.
+    fn surface_variable_fillet(&self, _body: u64, _edges: &[u32], _laws: &[Vec<f64>]) -> Result<u64, String> {
+        Err("surface_variable_fillet: unsupported by this kernel (contract v3.10 D23.6)".into())
+    }
+
+    /// Same as [`Self::surface_variable_fillet`], with the contours, fillet-surface count and
+    /// measured volume the builder reported. The default is `Err`.
+    fn surface_fillet_report(
+        &self,
+        _body: u64,
+        _edges: &[u32],
+        _laws: &[Vec<f64>],
+    ) -> Result<(u64, u32, u32, f64), String> {
+        Err("surface_fillet_report: unsupported by this kernel (contract v3.10 D23.6)".into())
+    }
+
+    /// Drafts `body` about its largest planar face (`BRepOffsetAPI_MakeDraft`).
+    ///
+    /// A draft surface is open by nature; `as_solid` asks the backend to sew it into the body, and a
+    /// backend that cannot close it must refuse rather than cap it with an invented face. The
+    /// default is `Err`.
+    fn surface_draft(
+        &self,
+        _body: u64,
+        _direction: [f64; 3],
+        _angle_deg: f64,
+        _length_max_mm: f64,
+        _as_solid: bool,
+    ) -> Result<u64, String> {
+        Err("surface_draft: unsupported by this kernel (contract v3.10 D23.7)".into())
+    }
+
+    /// Builds a **periodic** NURBS body from `net` (`Geom_BSplineSurface::SetUPeriodic`).
+    ///
+    /// `periodic_u` selects the periodic direction; the control net must close in that direction,
+    /// and a net that does not is an `Err` (OCCT would otherwise build a torn shell and call it
+    /// periodic). `thickness_mm > 0` builds a wall solid, `<= 0` closes the patch into the solid it
+    /// encloses. The default is `Err`.
+    fn surface_periodic_nurbs(
+        &self,
+        _net: &NurbsPatchInput<'_>,
+        _periodic_u: bool,
+        _thickness_mm: f64,
+    ) -> Result<u64, String> {
+        Err("surface_periodic_nurbs: unsupported by this kernel (contract v3.10 D23.8)".into())
+    }
+
+    /// Section `body` with the plane `(origin, normal)` and return the radius of every arc in the
+    /// intersection, plus the number of section edges examined.
+    ///
+    /// This is the measurement channel for a variable-radius fillet: the radii come from the
+    /// finished body's cross-sections, so they cannot echo the radius law the builder was given.
+    /// The default is `Err`.
+    fn surface_section_radii(
+        &self,
+        _body: u64,
+        _origin: [f64; 3],
+        _normal: [f64; 3],
+    ) -> Result<(Vec<f64>, u32), String> {
+        Err("surface_section_radii: unsupported by this kernel (contract v3.10 D23.9)".into())
+    }
+
+    /// Serialises a handle into the backend's own B-Rep bytes, for external instruments.
+    ///
+    /// The default is `Err`: a backend without an exact B-Rep has nothing lossless to hand out.
+    fn surface_brep_bytes(&self, _handle: u64) -> Result<Vec<u8>, String> {
+        Err("surface_brep_bytes: unsupported by this kernel (contract v3.10 D23.10)".into())
+    }
+
     /// WP-K9 / R24 (contract v3.7 D20.1): the per-entity tolerance model of `handle`.
     ///
     /// The default is an explicit `Err` (D17 rule 1): a backend that cannot state its tolerances

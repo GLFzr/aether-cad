@@ -1,0 +1,37 @@
+   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-22-1\crates\aether-kernel-occt)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-22-1\crates\aether-contracts)
+error[E0432]: unresolved import `aether_kernel_occt::features::surfacing`
+  --> crates\aether-kernel-occt\tests\wp_22_1_surfacing.rs:28:35
+   |
+28 | use aether_kernel_occt::features::surfacing::{self, PatchContinuity, PeriodicNet, PipeFrame, SectionArc};
+   |                                   ^^^^^^^^^ could not find `surfacing` in `features`
+
+error[E0599]: no method named `surface_split` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\wp_22_1_surfacing.rs:606:10
+    |
+605 |       let pieces = kernel
+    |  __________________-
+606 | |         .surface_split(patch, drill)
+    | |         -^^^^^^^^^^^^^ method not found in `OcctKernel`
+    | |_________|
+    |
+
+error[E0599]: no method named `surface_brep_bytes` found for struct `OcctKernel` in the current scope
+   --> crates\aether-kernel-occt\tests\wp_22_1_surfacing.rs:623:50
+    |
+623 |             analysis_bridge::decode_brep(&kernel.surface_brep_bytes(*piece).expect("the piece must serialise"))
+    |                                                  ^^^^^^^^^^^^^^^^^^
+    |
+help: there is a method `occt_brep_bytes` with a similar name
+    |
+623 -             analysis_bridge::decode_brep(&kernel.surface_brep_bytes(*piece).expect("the piece must serialise"))
+623 +             analysis_bridge::decode_brep(&kernel.occt_brep_bytes(*piece).expect("the piece must serialise"))
+    |
+
+Some errors have detailed explanations: E0432, E0599.
+For more information about an error, try `rustc --explain E0432`.
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
+warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
+error: could not compile `aether-kernel-occt` (test "wp_22_1_surfacing") due to 3 previous errors

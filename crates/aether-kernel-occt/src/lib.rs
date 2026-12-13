@@ -566,6 +566,151 @@ impl GeometryKernelTrait for OcctKernel {
         primitives::torus_solid(self, major_radius, minor_radius, center, axis)
     }
 
+    // ---- Contract v3.10 (D23, WP-22.1): free-form surfacing ----------------------------------
+    //
+    // Every one of these forwards to `features::surfacing`, which owns the OCCT `TKOffset` /
+    // `TKFillet` / `TKTopAlgo` / `TKG3d` translation unit. The trait methods exist so the DSL and
+    // `AutoKernel` can reach them; the measurements live in the `*_report` variants so a caller can
+    // prove the result instead of trusting the return code.
+
+    fn surface_pipe_shell(&self, spine: u64, profile: u64, frame: &str, make_solid: bool) -> Result<u64, String> {
+        let frame = crate::features::surfacing::PipeFrame::parse(frame).ok_or_else(|| {
+            format!(
+                "surface_pipe_shell: unknown frame '{frame}' \
+                 (corrected_frenet, frenet, constant_binormal, discrete)"
+            )
+        })?;
+        crate::features::surfacing::pipe_shell(self, spine, profile, frame, make_solid).map(|body| body.handle)
+    }
+
+    fn surface_patch_hole(
+        &self,
+        body: u64,
+        removed_faces: &[u32],
+        continuity: &str,
+        loop_index: usize,
+        close_solid: bool,
+    ) -> Result<u64, String> {
+        self.surface_patch_report(body, removed_faces, continuity, loop_index, close_solid)
+            .map(|(handle, _)| handle)
+    }
+
+    fn surface_patch_report(
+        &self,
+        body: u64,
+        removed_faces: &[u32],
+        continuity: &str,
+        loop_index: usize,
+        close_solid: bool,
+    ) -> Result<(u64, [f64; 3]), String> {
+        let continuity = crate::features::surfacing::PatchContinuity::parse(continuity)
+            .ok_or_else(|| format!("surface_patch_hole: unknown continuity '{continuity}' (G0, G1, G2)"))?;
+        let report =
+            crate::features::surfacing::fill_patch(self, body, removed_faces, continuity, loop_index, close_solid)?;
+        Ok((
+            report.handle,
+            [report.g0_error_mm, report.g1_error_rad, report.g2_error_per_mm],
+        ))
+    }
+
+    fn surface_split(&self, object: u64, tool: u64) -> Result<Vec<u64>, String> {
+        crate::features::surfacing::split(self, object, tool).map(|report| report.pieces)
+    }
+
+    fn surface_offset(&self, body: u64, offset_mm: f64) -> Result<u64, String> {
+        crate::features::surfacing::offset_shape(self, body, offset_mm).map(|body| body.handle)
+    }
+
+    fn surface_thick_solid(&self, body: u64, thickness_mm: f64, closing_faces: &[u32]) -> Result<u64, String> {
+        crate::features::surfacing::thick_solid(self, body, thickness_mm, closing_faces).map(|body| body.handle)
+    }
+
+    fn surface_variable_fillet(&self, body: u64, edges: &[u32], laws: &[Vec<f64>]) -> Result<u64, String> {
+        self.surface_fillet_report(body, edges, laws)
+            .map(|(handle, _, _, _)| handle)
+    }
+
+    fn surface_fillet_report(
+        &self,
+        body: u64,
+        edges: &[u32],
+        laws: &[Vec<f64>],
+    ) -> Result<(u64, u32, u32, f64), String> {
+        let report = crate::features::surfacing::fillet_variable(self, body, edges, laws)?;
+        Ok((report.handle, report.contours, report.fillet_faces, report.volume_mm3))
+    }
+
+    fn surface_draft(
+        &self,
+        body: u64,
+        direction: [f64; 3],
+        angle_deg: f64,
+        length_max_mm: f64,
+        as_solid: bool,
+    ) -> Result<u64, String> {
+        crate::features::surfacing::draft(self, body, direction, angle_deg, length_max_mm, as_solid)
+            .map(|body| body.handle)
+    }
+
+    fn surface_periodic_nurbs(
+        &self,
+        net: &aether_contracts::NurbsPatchInput<'_>,
+        periodic_u: bool,
+        thickness_mm: f64,
+    ) -> Result<u64, String> {
+        // The contract carries the **expanded** clamped knot vectors (one entry per multiplicity);
+        // the OCCT constructor wants the distinct knots plus their multiplicities, so the runs are
+        // compressed here. Nothing is normalised or repaired: a vector whose multiplicities cannot
+        // be recovered as runs is refused.
+        fn compress(op: &str, name: &str, knots: &[f64]) -> Result<(Vec<f64>, Vec<i32>), String> {
+            let mut distinct: Vec<f64> = Vec::new();
+            let mut mults: Vec<i32> = Vec::new();
+            for knot in knots {
+                if !knot.is_finite() {
+                    return Err(format!("{op}: {name} contains a non-finite knot value"));
+                }
+                match distinct.last() {
+                    Some(last) if *last == *knot => *mults.last_mut().expect("mult tracks distinct") += 1,
+                    _ => {
+                        distinct.push(*knot);
+                        mults.push(1);
+                    }
+                }
+            }
+            Ok((distinct, mults))
+        }
+        let op = "surface_periodic_nurbs";
+        let (knots_u, mult_u) = compress(op, "knots_u", net.knots_u)?;
+        let (knots_v, mult_v) = compress(op, "knots_v", net.knots_v)?;
+        let mut poles: Vec<f64> = Vec::with_capacity(net.control_points.len() * 3);
+        for point in net.control_points {
+            poles.extend_from_slice(point);
+        }
+        let periodic = crate::features::surfacing::PeriodicNet {
+            poles: &poles,
+            nu: net.nu,
+            nv: net.nv,
+            degree_u: net.degree_u,
+            degree_v: net.degree_v,
+            knots_u: &knots_u,
+            mult_u: &mult_u,
+            knots_v: &knots_v,
+            mult_v: &mult_v,
+            weights: net.weights,
+        };
+        crate::features::surfacing::nurbs_periodic(self, &periodic, periodic_u, thickness_mm)
+            .map(|body| body.payload_handle)
+    }
+
+    fn surface_section_radii(&self, body: u64, origin: [f64; 3], normal: [f64; 3]) -> Result<(Vec<f64>, u32), String> {
+        let (arcs, edges) = crate::features::surfacing::section_arc_radii(self, body, origin, normal)?;
+        Ok((arcs.into_iter().map(|arc| arc.radius_mm).collect(), edges))
+    }
+
+    fn surface_brep_bytes(&self, handle: u64) -> Result<Vec<u8>, String> {
+        crate::features::surfacing::brep_bytes(self, handle)
+    }
+
     // ---- Contract v3.6 (D19): NURBS control-net input (WP-K8) ---------------
 
     fn nurbs_patch(

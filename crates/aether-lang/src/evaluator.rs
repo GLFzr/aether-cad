@@ -1231,6 +1231,32 @@ fn get_scalar(args: &[(String, EvalVal)], key: &str, default: f64) -> Result<f64
     Ok(default)
 }
 
+/// Reads an argument as a list of 1-based integer ids.
+///
+/// Accepts a scalar (`faces = 6`) or a list (`faces = [1, 2, 6]`); a non-integral or non-positive
+/// entry is an `Err`, because face/edge ids are 1-based ordinals and silently rounding one would
+/// act on the wrong entity.
+fn integer_list_argument(args: &[(String, EvalVal)], key: &str) -> Result<Vec<u32>, String> {
+    let Some(value) = args.iter().find(|(name, _)| name == key).map(|(_, value)| value) else {
+        return Ok(Vec::new());
+    };
+    let flattened: Vec<f64> = match value {
+        EvalVal::Scalar(number) => vec![*number],
+        EvalVal::Numbers(numbers) => numbers.clone(),
+        EvalVal::Vec3(point) => point.to_vec(),
+        other => return Err(format!("{key}: expected a number or a list of numbers, got {other:?}")),
+    };
+    flattened
+        .into_iter()
+        .map(|number| {
+            if !number.is_finite() || number.fract() != 0.0 || number < 1.0 {
+                return Err(format!("{key}: {number} is not a 1-based integer id"));
+            }
+            Ok(number as u32)
+        })
+        .collect()
+}
+
 fn get_vec3(args: &[(String, EvalVal)], key: &str, default: [f64; 3]) -> Result<[f64; 3], String> {
     for (k, v) in args {
         if k == key {
@@ -2978,6 +3004,116 @@ fn execute_call_on_kernel(
             let owned = nurbs_input_from_args(args, "nurbs_surface")?;
             let net = owned.as_input();
             let h = kernel.nurbs_surface_solid(&net, &tag)?;
+            Ok((h, ConstructiveOpKind::NurbsSurface, tag))
+        }
+        // ---- Contract v3.10 (D23): free-form surfacing (WP-22.1) ----------------------------
+        //
+        // These operators are the DSL face of `GeometryKernelTrait::surface_*`. The DSL validates
+        // only what it can see (a positive thickness, an integer edge/face id, a continuity token);
+        // everything geometric — whether the patch can honour G1, whether a radius law has two
+        // stations, whether the sweep closes into a solid — is decided by the backend, which returns
+        // an explicit `Err` rather than a faceted stand-in (contract D17 #3).
+        "pipe_shell" | "guide_sweep" => {
+            let op = call.op_name.as_str();
+            let spine = require_integer_argument(op, "spine", get_scalar(args, "spine", -1.0)?)?;
+            let profile = require_integer_argument(op, "profile", get_scalar(args, "profile", -1.0)?)?;
+            let frame = get_text(args, "frame", "corrected_frenet")?;
+            let make_solid = get_scalar(args, "make_solid", 1.0)? != 0.0;
+            let h = kernel.surface_pipe_shell(spine as u64, profile as u64, &frame, make_solid)?;
+            Ok((h, ConstructiveOpKind::SweepG2, tag))
+        }
+        "patch_hole" | "n_side_patch" => {
+            let base = cur_handle.ok_or("patch_hole requires an existing base solid")?;
+            let op = call.op_name.as_str();
+            let face = require_integer_argument(op, "face", get_scalar(args, "face", -1.0)?)?;
+            let continuity = get_text(args, "continuity", "G1")?;
+            let loop_index = get_scalar(args, "loop", 0.0)?.max(0.0) as usize;
+            let close_solid = get_scalar(args, "close_solid", 1.0)? != 0.0;
+            let (h, residual) = kernel.surface_patch_report(base, &[face], &continuity, loop_index, close_solid)?;
+            eprintln!(
+                "patch_hole: continuity {} residual G0 {:.3e} mm / G1 {:.3e} rad / G2 {:.3e} 1/mm",
+                continuity, residual[0], residual[1], residual[2]
+            );
+            Ok((h, ConstructiveOpKind::LoftClassA, tag))
+        }
+        "variable_fillet" | "fillet_law" => {
+            let base = cur_handle.ok_or("variable_fillet requires an existing base solid")?;
+            let op = call.op_name.as_str();
+            let edge = require_integer_argument(op, "edge", get_scalar(args, "edge", -1.0)?)?;
+            let low = positive_dimension(op, "radius_start", get_scalar(args, "radius_start", f64::NAN)?)?;
+            let high = positive_dimension(op, "radius_end", get_scalar(args, "radius_end", low)?)?;
+            let (h, contours, surfaces, volume) = kernel.surface_fillet_report(base, &[edge], &[vec![low, high]])?;
+            eprintln!(
+                "variable_fillet: edge {edge} r {low} -> {high} mm, {contours} contour(s), \
+                 {surfaces} fillet surface(s), volume {volume:.6} mm3"
+            );
+            Ok((h, ConstructiveOpKind::Fillet, tag))
+        }
+        "offset_surface" => {
+            let base = cur_handle.ok_or("offset_surface requires an existing base solid")?;
+            let op = call.op_name.as_str();
+            let offset = get_scalar(args, "offset", f64::NAN)?;
+            if !offset.is_finite() || offset == 0.0 {
+                return Err(format!("{op}: offset must be a finite non-zero length, got {offset}"));
+            }
+            Ok((
+                kernel.surface_offset(base, offset)?,
+                ConstructiveOpKind::ShellHollow,
+                tag,
+            ))
+        }
+        "thick_surface" | "hollow_surface" => {
+            let base = cur_handle.ok_or("thick_surface requires an existing base solid")?;
+            let op = call.op_name.as_str();
+            let thickness = positive_dimension(op, "thickness", get_scalar(args, "thickness", f64::NAN)?)?;
+            let faces = integer_list_argument(args, "faces")?;
+            Ok((
+                kernel.surface_thick_solid(base, thickness, &faces)?,
+                ConstructiveOpKind::ShellHollow,
+                tag,
+            ))
+        }
+        "draft_surface" => {
+            let base = cur_handle.ok_or("draft_surface requires an existing base solid")?;
+            let op = call.op_name.as_str();
+            let direction = get_vec3(args, "direction", [0.0, 0.0, 1.0])?;
+            let angle = get_scalar(args, "angle", f64::NAN)?;
+            if !angle.is_finite() || angle == 0.0 {
+                return Err(format!("{op}: angle must be a finite non-zero angle, got {angle}"));
+            }
+            let length = positive_dimension(op, "length", get_scalar(args, "length", f64::NAN)?)?;
+            let as_solid = get_scalar(args, "as_solid", 1.0)? != 0.0;
+            Ok((
+                kernel.surface_draft(base, direction, angle, length, as_solid)?,
+                ConstructiveOpKind::Extrude,
+                tag,
+            ))
+        }
+        "surface_section_radii" | "section_radii" => {
+            let base = cur_handle.ok_or("surface_section_radii requires an existing base solid")?;
+            // A measuring step, not a body: the arcs of a cross-section of the *finished* body are
+            // reported and the body passes through unchanged. That is how a variable-radius fillet
+            // is checked from the outside (see `variable_fillet` above).
+            let origin = get_vec3(args, "origin", [0.0, 0.0, 0.0])?;
+            let normal = get_vec3(args, "normal", [0.0, 0.0, 1.0])?;
+            let (radii, edges) = kernel.surface_section_radii(base, origin, normal)?;
+            let rounded: Vec<String> = radii.iter().map(|r| format!("{r:.6}")).collect();
+            eprintln!(
+                "surface_section_radii: {edges} section edge(s), arc radii [{}] mm",
+                rounded.join(", ")
+            );
+            Ok((base, ConstructiveOpKind::Sketch2D, tag))
+        }
+        "periodic_nurbs" => {
+            let owned = nurbs_input_from_args(args, "periodic_nurbs")?;
+            let net = owned.as_input();
+            let periodic_u = match get_text(args, "periodic", "u")?.as_str() {
+                "u" | "U" => true,
+                "v" | "V" => false,
+                other => return Err(format!("periodic_nurbs: periodic must be 'u' or 'v', got '{other}'")),
+            };
+            let thickness = get_scalar(args, "thickness", 1.0)?;
+            let h = kernel.surface_periodic_nurbs(&net, periodic_u, thickness)?;
             Ok((h, ConstructiveOpKind::NurbsSurface, tag))
         }
         // ---- Contract v3.9 (D22): involute gears / helical sweeps / metric threads (WP-I8) ----

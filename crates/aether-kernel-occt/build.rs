@@ -58,7 +58,12 @@ use std::path::{Path, PathBuf};
 const ARCHIVE: &str = "aether_nurbs_ffi";
 
 /// The translation units shipped by this crate.
-const CPP_SOURCES: [&str; 3] = ["src/nurbs_ffi.cpp", "src/gear_ffi.cpp", "src/analysis_ffi.cpp"];
+const CPP_SOURCES: [&str; 4] = [
+    "src/nurbs_ffi.cpp",
+    "src/gear_ffi.cpp",
+    "src/analysis_ffi.cpp",
+    "src/surfacing_ffi.cpp",
+];
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
@@ -77,6 +82,7 @@ fn main() {
     }
     println!("cargo:rustc-check-cfg=cfg(has_nurbs_ffi)");
     println!("cargo:rustc-check-cfg=cfg(has_analysis_ffi)");
+    println!("cargo:rustc-check-cfg=cfg(has_surfacing_ffi)");
 
     // The bridge is only meaningful together with the OCCT backend.
     if env::var_os("CARGO_FEATURE_OCCT").is_none() {
@@ -111,6 +117,7 @@ fn main() {
         Ok(()) => {
             println!("cargo:rustc-cfg=has_nurbs_ffi");
             println!("cargo:rustc-cfg=has_analysis_ffi");
+            println!("cargo:rustc-cfg=has_surfacing_ffi");
             println!(
                 "cargo:warning=aether-kernel-occt: native bridges built: OCCT_ROOT={} (headers {}), target {}/{}",
                 occt.root.display(),
