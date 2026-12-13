@@ -705,28 +705,70 @@ fn face_pair_measurement_is_refused_instead_of_approximated() {
     });
     std::fs::write(&script_path, script.to_string()).expect("write the script");
     let run = invoke(&["script", script_path.to_str().expect("utf-8 path")]);
-    assert_eq!(run.code, 0, "a legal face pair must be measured; stderr={}", run.stderr);
-    let envelope = run.json();
-    let results = envelope["data"]["results"].as_array().expect("per-command results");
-    let measured = &results[1];
-    assert_eq!(measured["ok"], Value::Bool(true), "{measured}");
-    let distance = measured["data"]["distance_mm"].as_f64().expect("a measured distance");
-    assert!(
-        (distance - 10.0).abs() < 1e-12,
-        "the block is exactly 10 mm tall, so a top-to-bottom measurement is 10.0; got {distance}"
-    );
-    assert_eq!(
-        measured["data"]["exact"],
-        Value::Bool(true),
-        "two planar faces are measured exactly: {measured}"
-    );
-    assert_eq!(
-        measured["data"]["error_bound_mm"].as_f64(),
-        Some(0.0),
-        "an exact answer carries a zero bound: {measured}"
-    );
+    // (2) With geometry and a legal face pair, each build must tell the truth about itself:
+    // the OCCT-backed product build really measures the pair on the handle's exact B-Rep, while a
+    // `--no-default-features` (analytic) build has no such entry and must refuse with the reason —
+    // never a fabricated 0, and never with the "no evaluated solid" wording (which is reserved for
+    // an empty workspace, section 1).
+    #[cfg(feature = "occt")]
+    {
+        assert_eq!(run.code, 0, "a legal face pair must be measured; stderr={}", run.stderr);
+        let envelope = run.json();
+        let results = envelope["data"]["results"].as_array().expect("per-command results");
+        let measured = &results[1];
+        assert_eq!(measured["ok"], Value::Bool(true), "{measured}");
+        let distance = measured["data"]["distance_mm"].as_f64().expect("a measured distance");
+        assert!(
+            (distance - 10.0).abs() < 1e-12,
+            "the block is exactly 10 mm tall, so a top-to-bottom measurement is 10.0; got {distance}"
+        );
+        assert_eq!(
+            measured["data"]["exact"],
+            Value::Bool(true),
+            "two planar faces are measured exactly: {measured}"
+        );
+        assert_eq!(
+            measured["data"]["error_bound_mm"].as_f64(),
+            Some(0.0),
+            "an exact answer carries a zero bound: {measured}"
+        );
+    }
+    #[cfg(not(feature = "occt"))]
+    {
+        assert_ne!(
+            run.code, 0,
+            "the analytic build has no face-pair entry, so a legal pair is a refusal, not a number"
+        );
+        let envelope = run.json();
+        let results = envelope["data"]["results"].as_array().expect("per-command results");
+        assert_eq!(
+            results[0]["ok"],
+            Value::Bool(true),
+            "the fixture must still evaluate: {}",
+            results[0]
+        );
+        let refused = &results[1];
+        assert_eq!(refused["ok"], Value::Bool(false), "{refused}");
+        let reason = refused["error"]["reason"].as_str().unwrap_or("");
+        assert!(
+            reason.contains("exact B-Rep") && reason.contains("min_distance_subshapes"),
+            "the refusal must name the real cause (no exact B-Rep / no such kernel entry); got {reason:?}"
+        );
+        assert!(
+            !reason.contains("no evaluated solid"),
+            "the workspace does carry a solid, so that wording would be false; got {reason:?}"
+        );
+        assert!(
+            !reason.contains("unknown command") && !reason.contains("no such command"),
+            "the command exists; the capability does not: {reason:?}"
+        );
+        assert!(
+            refused["data"].get("distance_mm").is_none(),
+            "a refusal must not carry a distance (0 or otherwise): {refused}"
+        );
+    }
 
-    // (3) With geometry but an invalid face id: still refused, and it names the pair.
+    // (3) With geometry but an invalid face id: still refused, and it never invents a number.
     let bad_slots = std::env::temp_dir().join(format!("wp_w10_measure_bad_{}.json", std::process::id()));
     let bad_script = json!({
         "commands": [
@@ -743,10 +785,18 @@ fn face_pair_measurement_is_refused_instead_of_approximated() {
     assert_eq!(refused["ok"], Value::Bool(false), "{refused}");
     let reason = refused["error"]["reason"].as_str().unwrap_or("");
     assert!(
+        !reason.contains("no evaluated solid"),
+        "the workspace carries a solid; an invalid id must not be reported as an empty workspace: {reason:?}"
+    );
+    // Only a backend that actually implements the entry can reach the face-id validation, so only
+    // that build can name the offending id. The `?` in `min_distance_subshapes` stops earlier in a
+    // build without the capability, and the refusal above already proves it does not invent a value.
+    #[cfg(feature = "occt")]
+    assert!(
         reason.contains("99999") && reason.contains("does not exist"),
         "the refusal must name the invalid face and reject it; got {reason:?}"
     );
-    // No distance may leak out of a refused measurement.
+    // No distance may leak out of a refused measurement, in either build.
     assert!(
         refused["data"].get("distance_mm").is_none(),
         "a refusal must not carry a distance: {refused}"

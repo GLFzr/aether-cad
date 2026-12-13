@@ -1,16 +1,7 @@
-   Compiling aether-contracts v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-contracts)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: Visual Studio toolset 14.44.35207 taken from the standard install path (C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe)
 warning: aether-kernel-occt@0.1.0: aether-kernel-occt: native bridges built: OCCT_ROOT=G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD (headers G:\newcad\target\occt-prebuilt\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD\inc), target x86_64/msvc
-   Compiling aether-kernel-occt v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-kernel-occt)
-   Compiling aether-math v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-math)
-   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-kernel)
-   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-lang)
-   Compiling aether-assembly v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-assembly)
-   Compiling aether-render v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-render)
-   Compiling aether-decompiler v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-decompiler)
-   Compiling aether-mcp v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-mcp)
    Compiling aether-app v0.1.0 (G:\newcad\.worktrees\wp-18-2\crates\aether-app)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 17s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 32s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-18-2\debug\deps\aether_app-b2ba9c2587811256.exe)
 
 running 27 tests
@@ -42,7 +33,7 @@ test ui::tests::integrity_check_rejects_a_same_length_corruption ... ok
 test ui::tests::query_string_does_not_break_asset_lookup ... ok
 test ui::tests::real_bundle_is_embedded_and_served_at_root ... ok
 
-test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
 
      Running unittests src\main.rs (G:/newcad/target/wt/wp-18-2\debug\deps\aether_app-e4337e326557878f.exe)
 
@@ -56,7 +47,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test run_capability_and_boundary_evaluation ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.22s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.23s
 
      Running tests\catia_volume_regression.rs (G:/newcad/target/wt/wp-18-2\debug\deps\catia_volume_regression-f2b41e6dbf51c15f.exe)
 
@@ -64,14 +55,14 @@ running 2 tests
 test catia_volume_baseline_gate ... ok
 test fixture_totals_and_derived_gates_are_self_consistent ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests\chassis_boundary_eval.rs (G:/newcad/target/wt/wp-18-2\debug\deps\chassis_boundary_eval-91ecca2a2ee597ef.exe)
 
 running 1 test
 test run_chassis_and_suspension_boundary_evaluation ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.06s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.30s
 
      Running tests\export_roundtrip_gate.rs (G:/newcad/target/wt/wp-18-2\debug\deps\export_roundtrip_gate-f9465165917ea6a3.exe)
 
@@ -92,7 +83,7 @@ test fsec_l3_whole_pack_z_max_within_254 ... ok
 test fsec_l4_derived_review_payloads_are_shipped ... ok
 test fsec_spec_validation_enforces_ev_rules_and_clearances ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 86.99s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 86.92s
 
      Running tests\golden_cad_benchmarks.rs (G:/newcad/target/wt/wp-18-2\debug\deps\golden_cad_benchmarks-8d54e5616d982c42.exe)
 
@@ -167,7 +158,7 @@ test porsche_wheel_end_sweeps_stay_watertight_with_monotone_volume ... ok
 test turbofan_module_sweeps_stay_watertight_with_monotone_volume ... ok
 test turbofan_spec_validation_rejects_invalid_and_accepts_boundary_values ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.91s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.90s
 
      Running tests\wp_d1_mass_properties.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_d1_mass_properties-8baab62b629a4faa.exe)
 
@@ -179,7 +170,7 @@ test density_argument_and_null_reset_are_honoured ... ok
 test occt::inertia_world_origin_consistent ... ok
 test occt::occt_workspace_still_reports_analytic_inertia_as_unavailable ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
      Running tests\wp_d4_drawing_export.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_d4_drawing_export-21808266897ab63f.exe)
 
@@ -200,7 +191,7 @@ test nist_ap203_import_reports_ap203_schema ... ok
 test nist_benchmark_volume_within_tol ... ok
 test unreadable_import_is_explicit ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.57s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.95s
 
      Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_d6_dxf_iges_import-f425979a3a9617e6.exe)
 
@@ -212,7 +203,7 @@ test import_iges_curves ... ok
 test own_iges_export_is_refused_as_surface_only ... ok
 test unreadable_dxf_iges_is_explicit ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
      Running tests\wp_i5_offline_ui.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_i5_offline_ui-30783d9787829297.exe)
 
@@ -226,7 +217,7 @@ test packaged_ui_has_no_external_cdn_dependency ... ok
 test ui_handler_stays_out_of_the_api_namespace ... ok
 test ui_is_served_from_embedded_bytes_only ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
 
      Running tests\wp_k11_delivery_consistency.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_k11_delivery_consistency-6b542a6ff5ce8d9f.exe)
 
@@ -244,14 +235,14 @@ test forty_eight_holes_under_2s ... ok
 test nary_boolean_volume_matches_sequential_subtract ... ok
 test twenty_nine_step_chain_under_2s ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.70s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.76s
 
      Running tests\wp_k5_baseline_ledger.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_k5_baseline_ledger-7117721b0e720c5f.exe)
 
 running 1 test
 test baseline_changes_ledger_complete ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
      Running tests\wp_k5_default_occt.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_k5_default_occt-1047510407698714.exe)
 
@@ -260,7 +251,7 @@ test default_build_manifold_step_for_fillet ... ok
 test occt_owned_handle_channel_refusal_is_explicit ... ok
 test six_channels_available_in_occt_mode ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
 
      Running tests\wp_k9_tolerance_product.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_k9_tolerance_product-db3f227a4d022623.exe)
 
@@ -367,7 +358,7 @@ test serve_documents_itself_and_rejects_a_bad_port ... ok
 test the_sheet_metal_dxf_channel_refuses_honestly_instead_of_writing_an_empty_file ... ok
 test unknown_export_kind_and_unknown_import_format_are_usage_errors ... ok
 
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
      Running tests\wp_w10_cli_docs.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_w10_cli_docs-f94aae96a1d78116.exe)
 
@@ -378,7 +369,7 @@ test parity_summary_matches_the_matrix ... ok
 test the_document_mentions_no_ghost_command ... ok
 test usage_strings_match_the_binary_verbatim_once_each ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
 
      Running tests\wp_w10_cli_script.rs (G:/newcad/target/wt/wp-18-2\debug\deps\wp_w10_cli_script-520fcb408cd3b354.exe)
 
