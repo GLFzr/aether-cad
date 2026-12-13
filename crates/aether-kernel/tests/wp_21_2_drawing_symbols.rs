@@ -241,6 +241,14 @@ fn angle_between(u: (f64, f64), v: (f64, f64)) -> f64 {
     (dot / (nu * nv)).clamp(-1.0, 1.0).acos().to_degrees()
 }
 
+/// Evidence writer: the exported documents are kept under the wave directory so a reader (and the
+/// independent reviewer) can re-measure them without running the test.
+fn write_evidence(name: &str, text: &str) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/evidence/waves/WP-21.2/raw");
+    std::fs::create_dir_all(&dir).expect("evidence directory");
+    std::fs::write(dir.join(name), text).expect("evidence file");
+}
+
 fn sub(a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
     (a.0 - b.0, a.1 - b.1)
 }
@@ -296,6 +304,7 @@ fn gdt_roughness_title_block_and_bom_in_dxf_svg() {
         "the anti-overlap pass must leave no conflicting dimension text"
     );
     assert_eq!(export.sheet, sheet);
+    write_evidence("wp_21_2_annotation.dxf", &export.text);
 
     let entities = parse_dxf(&export.text);
     let (frame_min, frame_max) = sheet.frame_rect();
@@ -538,6 +547,7 @@ fn gdt_roughness_title_block_and_bom_in_dxf_svg() {
     let svg = AnalyticalHlrEngine::export_drawing_svg_with_extras(&solid, &plate_seeds(), &spec(), &options, &extras)
         .expect("the SVG drawing must export")
         .text;
+    write_evidence("wp_21_2_annotation.svg", &svg);
     assert!(svg.starts_with("<svg"), "the drawing SVG must be a real SVG document");
     assert!(
         svg.contains("ASME Y14.1 A2"),
@@ -800,6 +810,7 @@ fn unsupported_annotations_and_impossible_boms_are_refused_by_name() {
 fn every_sheet_size_and_standard_draws_its_own_frame() {
     let solid = plate();
     let mut checked = 0usize;
+    let mut sheet_measurements: Vec<String> = Vec::new();
     for size in SheetSize::ALL {
         for standard in SheetStandard::ALL {
             let sheet = SheetFormat::new(size, standard);
@@ -871,8 +882,25 @@ fn every_sheet_size_and_standard_draws_its_own_frame() {
                 }
             }
             assert!(export.view_count >= 3, "{size:?}/{standard:?}: views missing");
+            sheet_measurements.push(format!(
+                "{:?}/{:?} sheet={:.1}x{:.1} frame=({:.3},{:.3})..({:.3},{:.3}) title=({:.3},{:.3})..({:.3},{:.3}) scale=1/{}",
+                size,
+                standard,
+                sheet.width_mm(),
+                sheet.height_mm(),
+                frame_min.x,
+                frame_min.y,
+                frame_max.x,
+                frame_max.y,
+                title_min.x,
+                title_min.y,
+                title_max.x,
+                title_max.y,
+                export.scale_denominator
+            ));
             checked += 1;
         }
     }
     assert_eq!(checked, 15, "five sizes x three standards");
+    write_evidence("wp_21_2_frames.log", &sheet_measurements.join("\n"));
 }

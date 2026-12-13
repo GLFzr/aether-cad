@@ -1,0 +1,23 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 01s
+     Running tests\wp_21_2_value_collision.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_value_collision-7ef09ad48b800510.exe)
+
+running 2 tests
+test an_unambiguous_seed_still_binds_by_value ... ok
+test value_collision_between_a_bore_and_the_plate_thickness_is_refused ... FAILED
+
+failures:
+
+---- value_collision_between_a_bore_and_the_plate_thickness_is_refused stdout ----
+
+thread 'value_collision_between_a_bore_and_the_plate_thickness_is_refused' (28504) panicked at crates\aether-kernel\tests\wp_21_2_value_collision.rs:57:5:
+a seed whose value collides across two different kinds of quantity must not bind: got [("hole_d", Vertical, 40.0)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    value_collision_between_a_bore_and_the_plate_thickness_is_refused
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_2_value_collision`

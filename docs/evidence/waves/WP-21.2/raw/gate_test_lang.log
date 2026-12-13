@@ -1,5 +1,5 @@
    Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-lang)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.78s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.02s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-21-2\debug\deps\aether_lang-4b07a455453a9d6a.exe)
 
 running 29 tests
@@ -33,7 +33,7 @@ test tolerance::tests::unknown_pmi_kind_is_refused_on_the_ap242_channel ... ok
 test tolerance::tests::unknown_pmi_tag_is_reported_not_silently_dropped ... ok
 test tolerance::tests::upper_below_lower_is_an_error ... ok
 
-test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
 
      Running tests\wp202_acceptance.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp202_acceptance-5e7645e0bf551276.exe)
 
@@ -95,7 +95,7 @@ test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 running 1 test
 test measurements ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 
      Running tests\wp203_proven_red.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp203_proven_red-e59a0b24af13cb9d.exe)
 
@@ -148,7 +148,7 @@ test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test parameter_perturbation_regression_over_the_deep_test_corpus ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.80s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.34s
 
      Running tests\wp_i8_gear_dsl.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_i8_gear_dsl-9315a3127ce0a01e.exe)
 
@@ -230,7 +230,7 @@ test overlapping_fillet_request_is_hard_error ... ok
 test slanted_face_fillet_not_rejected ... ok
 test structural_bbox_evidence_refuses_cut_through_fillet ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
 
      Running tests\wp_s6_param_validation.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_s6_param_validation-26d7429db70d3110.exe)
 
@@ -244,7 +244,7 @@ test pattern_count_over_32_is_error ... ok
 test thread_is_rejected_with_hint ... ok
 test unknown_unit_is_error ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.12s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.29s
 
    Doc-tests aether_lang
 

@@ -1,5 +1,5 @@
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 37s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.41s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-21-2\debug\deps\aether_kernel-f123f1b138da9f77.exe)
 
 running 73 tests
@@ -77,7 +77,7 @@ test tolerance::tests::sew_absorbs_gaps_within_target_and_reports_tolerance ... 
 test tolerance::tests::sew_partial_success_carries_warning_and_rejects_bad_targets ... ok
 test tolerance::tests::sew_refuses_to_absorb_gaps_above_target_and_says_so ... ok
 
-test result: ok. 73 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s
+test result: ok. 73 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.26s
 
      Running tests\analytic_shell.rs (G:/newcad/target/wt/wp-21-2\debug\deps\analytic_shell-4b1b2dbe5ee56e8c.exe)
 
@@ -86,7 +86,7 @@ test analytic_shell_of_conical_frustum_has_constant_wall ... ok
 test analytic_shell_of_hollow_tube_has_constant_wall ... ok
 test analytic_shell_of_sphere_is_exactly_offset ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
      Running tests\auto_kernel.rs (G:/newcad/target/wt/wp-21-2\debug\deps\auto_kernel-0763c1f770df2ae7.exe)
 
@@ -119,7 +119,7 @@ test test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades .
 test test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent ... ok
 test test_zero_tnp_under_topology_mutation ... ok
 
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.04s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.93s
 
      Running tests\exact_boolean_multiaxis.rs (G:/newcad/target/wt/wp-21-2\debug\deps\exact_boolean_multiaxis-003f1af2114458f0.exe)
 
@@ -152,7 +152,7 @@ test surface_nets_resolution_24_builds_in_reasonable_time ... ok
 test surface_nets_sphere_envelope_fit ... ok
 test surface_nets_vertex_attributes_are_geometric ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
 
      Running tests\shell_export_honesty.rs (G:/newcad/target/wt/wp-21-2\debug\deps\shell_export_honesty-a7e3fe11d9fac31b.exe)
 
@@ -161,7 +161,7 @@ test shelled_solid_declares_no_parent_analytic_brep ... ok
 test shelled_solid_exports_its_own_geometry_not_the_parent_block ... ok
 test un_shelled_analytic_parts_still_export_real_analytic_brep ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests\step_ap242_roundtrip.rs (G:/newcad/target/wt/wp-21-2\debug\deps\step_ap242_roundtrip-d3a0358408728e6e.exe)
 
@@ -187,7 +187,7 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test disc32_boolean_subtract_many_rebuilds_within_budget ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
 
      Running tests\wp_18_4_shell_hardening.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_18_4_shell_hardening-9e47ed47e6d29972.exe)
 
@@ -267,7 +267,7 @@ test iso_view_basis_is_a_valid_camera ... ok
 test section_view_exists ... ok
 test view_layout_is_projection_aligned ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
 
      Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_d6_dxf_iges_import-b42e45f0993a17a7.exe)
 
@@ -282,7 +282,7 @@ test iges_surfaces_only_and_garbage_are_refused ... ok
 test imported_plate_profile_carries_its_hole_into_the_extrusion_form ... ok
 test imported_profile_extrudes_to_area_times_height ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
      Running tests\wp_i1_persistent_id.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_i1_persistent_id-e64ae62a89e477d4.exe)
 
@@ -309,7 +309,7 @@ test pmi_entity_graph_is_closed_and_typed ... ok
 test pmi_is_refused_on_a_non_ap242_payload ... ok
 test step_pmi_entities_count ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
      Running tests\wp_i8_gear.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_i8_gear-3fda4385a0a33b72.exe)
 
@@ -451,7 +451,7 @@ test concave_fillet_noop_is_error ... ok
 test edge_truncation_is_error_or_complete ... ok
 test faceted_export_file_declares_degraded ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests\wp_s2_representation_honesty.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_s2_representation_honesty-9a61f9298e20fd56.exe)
 

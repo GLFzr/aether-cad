@@ -1,0 +1,11 @@
+build A: id_left=537421e8ad0e7212 x=30.000000 / id_right=1400ff4df8e0798d x=90.000000 (two identical Ø16 bores)
+A seeds 16/16: label=bore_left binding=TNP id=537421e8ad0e7212 anchor_x=30.000000 measured=16.000000 model=16.000000 residual=0.000000 kind=Diameter
+A seeds 16/16: label=bore_right binding=TNP id=1400ff4df8e0798d anchor_x=90.000000 measured=16.000000 model=16.000000 residual=0.000000 kind=Diameter
+A seeds 16/16: stale=[] unmatched=[] lost=[]
+B stale 16/16: label=bore_left binding=TNP id=537421e8ad0e7212 anchor_x=30.000000 measured=20.000000 model=16.000000 residual=4.000000 kind=Diameter
+B stale 16/16: label=bore_right binding=TNP id=1400ff4df8e0798d anchor_x=90.000000 measured=16.000000 model=16.000000 residual=0.000000 kind=Diameter
+B stale 16/16: stale=["bore_left"] unmatched=[] lost=[]
+B fresh 20/16: label=bore_left binding=TNP id=537421e8ad0e7212 anchor_x=30.000000 measured=20.000000 model=20.000000 residual=0.000000 kind=Diameter
+B fresh 20/16: label=bore_right binding=TNP id=1400ff4df8e0798d anchor_x=90.000000 measured=16.000000 model=16.000000 residual=0.000000 kind=Diameter
+B fresh 20/16: stale=[] unmatched=[] lost=[]
+value-only control on build B: dimensions=1 (labels ["bore_left"])

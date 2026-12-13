@@ -96,6 +96,14 @@ fn bore_walls(solid: &BRepSolid) -> Vec<(PersistentId, f64)> {
     out
 }
 
+/// Evidence writer: the measured rebind values are kept next to the report so the numbers can be
+/// checked without re-running the test.
+fn write_evidence(lines: &[String]) {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/evidence/waves/WP-21.2/raw");
+    std::fs::create_dir_all(&dir).expect("evidence directory");
+    std::fs::write(dir.join("wp_21_2_rebind.log"), lines.join("\n")).expect("evidence file");
+}
+
 fn bore_seeds(left: PersistentId, right: PersistentId, left_value: f64, right_value: f64) -> Vec<DimensionSeed> {
     vec![
         DimensionSeed::parameter("bore_left", left_value)
@@ -274,6 +282,50 @@ fn drawing_dimensions_rebind_by_tnp_not_scalar_collision() {
         DimensionSeed::parameter("bore_right", 16.0).with_kind(DrawingDimensionKind::Diameter),
     ];
     let report_value = match_dimension_seeds(&solid_b, &value_only);
+    let mut evidence: Vec<String> = Vec::new();
+    evidence.push(format!(
+        "build A: id_left={} x={:.6} / id_right={} x={:.6} (two identical Ø16 bores)",
+        id_left.to_hex(),
+        x_left_a,
+        id_right.to_hex(),
+        x_right_a
+    ));
+    for (round, report) in [
+        ("A seeds 16/16", &report_a),
+        ("B stale 16/16", &report_b_stale),
+        ("B fresh 20/16", &report_b),
+    ] {
+        for dimension in &report.dimensions {
+            evidence.push(format!(
+                "{round}: label={} binding={} id={} anchor_x={:.6} measured={:.6} model={:.6} residual={:.6} kind={:?}",
+                dimension.label,
+                dimension.binding.label(),
+                dimension
+                    .persistent_id
+                    .map(|id| id.to_hex())
+                    .unwrap_or_else(|| "-".to_string()),
+                dimension.anchor_a[0],
+                dimension.measured_value_mm,
+                dimension.value_mm,
+                dimension.residual_mm,
+                dimension.kind
+            ));
+        }
+        evidence.push(format!(
+            "{round}: stale={:?} unmatched={:?} lost={:?}",
+            report.stale_dimensions, report.unmatched_seeds, report.lost_targets
+        ));
+    }
+    evidence.push(format!(
+        "value-only control on build B: dimensions={} (labels {:?})",
+        report_value.dimensions.len(),
+        report_value
+            .dimensions
+            .iter()
+            .map(|dimension| dimension.label.clone())
+            .collect::<Vec<_>>()
+    ));
+    write_evidence(&evidence);
     assert!(
         report_value
             .dimensions
@@ -351,6 +403,23 @@ fn tnp_target_that_disappears_is_reported_not_remapped() {
         "the control must show a value match is available on the rebuilt solid"
     );
     assert!((value_report.dimensions[0].anchor_a[0] - 90.0).abs() < 1e-6);
+    let mut loss_evidence = vec![format!(
+        "left bore deleted: lost={:?} dims={:?} value-only control dims={}",
+        report
+            .lost_targets
+            .iter()
+            .map(|lost| (lost.label.clone(), lost.persistent_id.map(|id| id.to_hex())))
+            .collect::<Vec<_>>(),
+        report
+            .dimensions
+            .iter()
+            .map(|dimension| (dimension.label.clone(), dimension.anchor_a[0]))
+            .collect::<Vec<_>>(),
+        value_report.dimensions.len()
+    )];
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/evidence/waves/WP-21.2/raw");
+    std::fs::create_dir_all(&dir).expect("evidence directory");
+    std::fs::write(dir.join("wp_21_2_lost.log"), loss_evidence.pop().unwrap()).expect("evidence file");
 }
 
 #[test]

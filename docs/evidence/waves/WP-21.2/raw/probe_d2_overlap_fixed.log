@@ -1,0 +1,23 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running tests\wp_21_2_drawing_symbols.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_drawing_symbols-696dd06d022614b3.exe)
+
+running 1 test
+test gdt_roughness_title_block_and_bom_in_dxf_svg ... FAILED
+
+failures:
+
+---- gdt_roughness_title_block_and_bom_in_dxf_svg stdout ----
+
+thread 'gdt_roughness_title_block_and_bom_in_dxf_svg' (37724) panicked at crates\aether-kernel\tests\wp_21_2_drawing_symbols.rs:294:5:
+assertion `left == right` failed: the anti-overlap pass must leave no conflicting dimension text
+  left: 2
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    gdt_roughness_title_block_and_bom_in_dxf_svg
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p aether-kernel --test wp_21_2_drawing_symbols`

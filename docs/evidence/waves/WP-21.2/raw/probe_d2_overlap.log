@@ -1,0 +1,9 @@
+   Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 44.32s
+     Running tests\wp_21_2_drawing_symbols.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_21_2_drawing_symbols-696dd06d022614b3.exe)
+
+running 1 test
+test gdt_roughness_title_block_and_bom_in_dxf_svg ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+

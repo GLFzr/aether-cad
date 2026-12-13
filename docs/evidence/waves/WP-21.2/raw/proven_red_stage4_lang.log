@@ -1,0 +1,24 @@
+   Compiling aether-lang v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-lang)
+error[E0432]: unresolved imports `aether_kernel::hlr_drafting::GeometricCharacteristic`, `aether_kernel::hlr_drafting::MaterialCondition`
+ --> crates\aether-lang\tests\wp_21_2_tolerance_symbols.rs:7:35
+  |
+7 | use aether_kernel::hlr_drafting::{GeometricCharacteristic, MaterialCondition};
+  |                                   ^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^ no `MaterialCondition` in `hlr_drafting`
+  |                                   |
+  |                                   no `GeometricCharacteristic` in `hlr_drafting`
+
+error[E0432]: unresolved import `aether_lang::tolerance::drafting_symbols_from_module`
+ --> crates\aether-lang\tests\wp_21_2_tolerance_symbols.rs:9:30
+  |
+9 | use aether_lang::tolerance::{drafting_symbols_from_module, pmi_from_module};
+  |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no `drafting_symbols_from_module` in `tolerance`
+
+error[E0425]: cannot find type `DraftingSymbols` in module `aether_lang::tolerance`
+  --> crates\aether-lang\tests\wp_21_2_tolerance_symbols.rs:11:53
+   |
+11 | fn symbols(source: &str) -> aether_lang::tolerance::DraftingSymbols {
+   |                                                     ^^^^^^^^^^^^^^^ not found in `aether_lang::tolerance`
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `aether-lang` (test "wp_21_2_tolerance_symbols") due to 3 previous errors

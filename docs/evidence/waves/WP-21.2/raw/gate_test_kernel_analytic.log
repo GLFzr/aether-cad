@@ -1,5 +1,5 @@
    Compiling aether-kernel v0.1.0 (G:\newcad\.worktrees\wp-21-2\crates\aether-kernel)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 23s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.57s
      Running unittests src\lib.rs (G:/newcad/target/wt/wp-21-2\debug\deps\aether_kernel-73ae6dc492e3b88c.exe)
 
 running 73 tests
@@ -86,7 +86,7 @@ test analytic_shell_of_conical_frustum_has_constant_wall ... ok
 test analytic_shell_of_hollow_tube_has_constant_wall ... ok
 test analytic_shell_of_sphere_is_exactly_offset ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
      Running tests\auto_kernel.rs (G:/newcad/target/wt/wp-21-2\debug\deps\auto_kernel-ee95dc427c79e5d0.exe)
 
@@ -100,7 +100,7 @@ running 2 tests
 test builds_in_fresh_processes_are_identical ... ok
 test repeated_builds_in_one_process_are_identical ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
      Running tests\brep_ssi_suite.rs (G:/newcad/target/wt/wp-21-2\debug\deps\brep_ssi_suite-371ee35f297a0215.exe)
 
@@ -119,7 +119,7 @@ test test_rigid_transform_planar_annular_exact_boolean_and_ybc_spring_upgrades .
 test test_thickened_sheet_ruled_side_wall_pcurves_are_parameter_consistent ... ok
 test test_zero_tnp_under_topology_mutation ... ok
 
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.77s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.86s
 
      Running tests\exact_boolean_multiaxis.rs (G:/newcad/target/wt/wp-21-2\debug\deps\exact_boolean_multiaxis-795f26ce7c0d35c0.exe)
 
@@ -137,7 +137,7 @@ test plane_torus_section_is_bspline_with_stated_residual ... ok
 test seed_discovery_finds_cross_bore_the_hardcoded_grid_misses ... ok
 test seed_discovery_is_domain_aware_for_oblique_cylinders ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
 
      Running tests\sdf_surface_nets.rs (G:/newcad/target/wt/wp-21-2\debug\deps\sdf_surface_nets-a589fdf45706a702.exe)
 
@@ -267,7 +267,7 @@ test iso_view_basis_is_a_valid_camera ... ok
 test section_view_exists ... ok
 test view_layout_is_projection_aligned ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
 
      Running tests\wp_d6_dxf_iges_import.rs (G:/newcad/target/wt/wp-21-2\debug\deps\wp_d6_dxf_iges_import-76f2ae289fd2b121.exe)
 
@@ -509,7 +509,7 @@ test facet_tolerance_is_reported ... ok
 test step_roundtrip_rel_error_below_1e6 ... ok
 test volume_triangulates_consistently ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
 
    Doc-tests aether_kernel
 
