@@ -62,8 +62,15 @@ fn inertia_row_major(m: DMat3) -> [[f64; 3]; 3] {
 //
 // * `FaceMetadataContract.provenance_feature` is always `""`: cadrum records a face-level
 //   `[post, src]` history for one operation, not the feature that produced a face.
-// * `FaceMetadataContract.is_inner_cavity` is always `false`: cadrum exposes no shell ownership at
-//   all (a `[post, src]` history cannot tell an inner cavity from an outer face).
+// * `FaceMetadataContract.is_inner_cavity` is **measured** (WP-18.3), not a placeholder: cadrum
+//   exposes no shell ownership, so the flag is decided by a ray-parity probe against the solid's
+//   own tessellation ([`CavityProbe`]). Definition used here — and stated in
+//   [`FaceMetadataContract::is_inner_cavity`] consumers: *going outwards along the face's own
+//   outward normal, does the body meet itself again?* If yes, the void on that side is bounded by
+//   material (a bore wall, a pocket wall, a sealed cavity wall) and the face is flagged; if the
+//   body is never met again the face looks at open space (an outer skin, the bottom of an open
+//   recess). A probe whose three jittered rays disagree is an explicit `Err`: a cavity flag is
+//   never guessed `false`.
 // * `FaceMetadataContract.normal` is the **sampled** outward normal
 //   `Face::project(Face::center()).1`; on a curved face that is the normal at one point, not a
 //   single face normal.
@@ -106,6 +113,18 @@ const POINT_MERGE_TOL_MM: f64 = 1e-6;
 const DIHEDRAL_SMOOTH_TOL_DEG: f64 = 0.5;
 /// Non-zero length for a direction vector to count as usable.
 const MIN_DIRECTION_LENGTH: f64 = 1e-12;
+/// Ray origin offset of the cavity probe, as a fraction of the body's bbox diagonal.
+///
+/// It has to clear the tessellation's own chord error (a mesh triangle can sit up to one linear
+/// deflection *inside* the true surface) and stay far below the smallest feature a part is expected
+/// to carry, so `0.2 %` of the diagonal — 0.25 mm on a 100 x 80 x 50 plate — with a 1 µm floor and
+/// a 0.5 mm ceiling.
+const CAVITY_PROBE_OFFSET_FRACTION: f64 = 2e-3;
+const CAVITY_PROBE_OFFSET_MIN_MM: f64 = 1e-3;
+const CAVITY_PROBE_OFFSET_MAX_MM: f64 = 0.5;
+/// Tilt of the two jitter rays of the cavity probe, in radians (~1.15°). They exist so a ray that
+/// grazes a tessellation triangle edge cannot decide the answer alone: all three rays must agree.
+const CAVITY_PROBE_JITTER_RAD: f64 = 0.02;
 
 /// Axis-aligned bounds of one face: `(min, max)`, in mm.
 pub(crate) type FaceBBox = ([f64; 3], [f64; 3]);
@@ -151,17 +170,196 @@ pub(crate) fn face_bboxes(mesh: &Mesh) -> Result<HashMap<u64, FaceBBox>, String>
     Ok(bboxes)
 }
 
+// ============================================================================
+// WP-18.3: inner-cavity probe (ray parity against the solid's own tessellation)
+// ============================================================================
+//
+// cadrum exposes no shell ownership, and `[post, src]` history cannot distinguish a cavity wall
+// from an outer skin, so `is_inner_cavity` is **measured**. The rule is stated once, here and in
+// [`FaceMetadataContract::is_inner_cavity`]'s consumers:
+//
+// > Start just outside the face, on the side its outward normal points to, and look further that
+// > way. If the body is never met again, the face looks at open space (`false`). If the body *is*
+// > met again, the void on that side is bounded by material — a bore wall, a pocket wall, a sealed
+// > cavity wall — and the face is flagged `true`.
+//
+// This includes the walls of a through bore (the ray crosses the opposite wall) and the interior
+// walls of a shell with an open top, which is exactly what the DFM channel asks the flag for. It
+// does *not* flag a face whose normal points away from the body into free space even when that face
+// sits in a concave notch whose normal ray happens to cross another boss — the three-ray unanimity
+// check turns that case into an explicit `Err` rather than a guess.
+//
+// The probe tests the real tessellation (Möller–Trumbore), so it needs one mesh of the body; that
+// mesh is built here instead of being threaded through `mesh.rs` so the metadata channel keeps its
+// signature (and the snapshot path still tessellates once for its own contract).
+
+/// One triangle of the probe's triangle soup, tagged with its cadrum face id.
+#[derive(Debug, Clone, Copy)]
+struct CavityTriangle {
+    face_id: u64,
+    a: DVec3,
+    b: DVec3,
+    c: DVec3,
+}
+
+/// The measured inner-cavity classifier of one body (see the block comment above).
+#[derive(Debug, Clone)]
+struct CavityProbe {
+    triangles: Vec<CavityTriangle>,
+    /// How far outside the face the probe rays start, in mm.
+    offset_mm: f64,
+}
+
+impl CavityProbe {
+    /// Tessellates `solid` and prepares the triangle soup.
+    ///
+    /// The triangle build is strict: a mesh whose index buffer is not a triangle list, or whose
+    /// face-id buffer does not match one id per triangle, is an `Err` (the probe would otherwise
+    /// answer from a partial body).
+    fn build(solid: &Solid) -> Result<Self, String> {
+        let mesh = Solid::mesh(std::iter::once(solid), crate::mesh::occt_default_tessellation()).map_err(|error| {
+            format!("face_metadata: OCCT failed to tessellate this solid for the cavity probe: {error}")
+        })?;
+        if !mesh.indices.len().is_multiple_of(3) {
+            return Err(format!(
+                "face_metadata: the cavity probe mesh has {} indices, which is not a triangle buffer",
+                mesh.indices.len()
+            ));
+        }
+        let triangle_count = mesh.indices.len() / 3;
+        if mesh.face_ids.len() != triangle_count {
+            return Err(format!(
+                "face_metadata: the cavity probe mesh has {} face ids for {triangle_count} triangles",
+                mesh.face_ids.len()
+            ));
+        }
+        let bbox = solid.bounding_box();
+        let diagonal = (bbox[1] - bbox[0]).length();
+        if !diagonal.is_finite() || diagonal <= 0.0 {
+            return Err(format!(
+                "face_metadata: the cavity probe needs a finite, positive body diagonal, got {diagonal}"
+            ));
+        }
+        let offset_mm =
+            (diagonal * CAVITY_PROBE_OFFSET_FRACTION).clamp(CAVITY_PROBE_OFFSET_MIN_MM, CAVITY_PROBE_OFFSET_MAX_MM);
+        let mut triangles = Vec::with_capacity(triangle_count);
+        for (triangle, &face_id) in mesh.face_ids.iter().enumerate() {
+            let mut corner = [DVec3::ZERO; 3];
+            for (slot, &index) in mesh.indices[triangle * 3..triangle * 3 + 3].iter().enumerate() {
+                corner[slot] = *mesh.vertices.get(index).ok_or_else(|| {
+                    format!(
+                        "face_metadata: cavity probe triangle {triangle} references vertex {index}, but the mesh has {} vertices",
+                        mesh.vertices.len()
+                    )
+                })?;
+            }
+            triangles.push(CavityTriangle {
+                face_id,
+                a: corner[0],
+                b: corner[1],
+                c: corner[2],
+            });
+        }
+        if triangles.is_empty() {
+            return Err("face_metadata: the cavity probe received an empty tessellation".into());
+        }
+        Ok(Self { triangles, offset_mm })
+    }
+
+    /// `true` when the face looks at a bounded void, `false` when it looks at open space, `Err`
+    /// when the three probe rays disagree (the answer is then genuinely unknown).
+    ///
+    /// `cadrum_face_id` is `Face::id()`; the face's own triangles are skipped so the ray cannot
+    /// re-enter the patch it starts from.
+    fn is_inner_cavity(&self, face_id: u32, cadrum_face_id: u64, center: DVec3, normal: DVec3) -> Result<bool, String> {
+        let Some(outward) = normal.try_normalize() else {
+            return Err(format!(
+                "face_metadata: face {face_id} has a degenerate outward normal ({normal:?}); its inner-cavity state cannot be measured"
+            ));
+        };
+        let origin = center + outward * self.offset_mm;
+        // Two perpendicular directions so the jitter rays are not collinear with the main one.
+        let helper = if outward.x.abs() < 0.9 { DVec3::X } else { DVec3::Y };
+        let first = outward.cross(helper).normalize();
+        let second = outward.cross(first).normalize();
+        let jitter = CAVITY_PROBE_JITTER_RAD;
+        let directions = [
+            outward,
+            (outward + first * jitter).normalize(),
+            (outward + second * jitter).normalize(),
+        ];
+        let mut meeting = 0_usize;
+        for direction in directions {
+            if self.ray_meets_body(origin, direction, cadrum_face_id) > 0 {
+                meeting += 1;
+            }
+        }
+        match meeting {
+            0 => Ok(false),
+            3 => Ok(true),
+            disagreeing => Err(format!(
+                "face_metadata: the inner-cavity probe is undecided for face {face_id}: {disagreeing} of 3 outward rays meet the body again, {}/3 do not (a grazing or contradictory configuration); the flag is never guessed",
+                3 - disagreeing
+            )),
+        }
+    }
+
+    /// Number of triangles of the body (other than `skip_face`) that the ray hits at `t > 0`.
+    fn ray_meets_body(&self, origin: DVec3, direction: DVec3, skip_face: u64) -> usize {
+        let mut hits = 0_usize;
+        for triangle in &self.triangles {
+            if triangle.face_id == skip_face {
+                continue;
+            }
+            let edge1 = triangle.b - triangle.a;
+            let edge2 = triangle.c - triangle.a;
+            let pvec = direction.cross(edge2);
+            let determinant = edge1.dot(pvec);
+            // A ray parallel to the triangle's plane cannot cross it; `det == 0` is that case (and
+            // also the numerically grazing one, where the answer would be noise).
+            if determinant.abs() <= MIN_DIRECTION_LENGTH {
+                continue;
+            }
+            let inverse = 1.0 / determinant;
+            let tvec = origin - triangle.a;
+            let u = tvec.dot(pvec) * inverse;
+            if !(0.0..=1.0).contains(&u) {
+                continue;
+            }
+            let qvec = tvec.cross(edge1);
+            let v = direction.dot(qvec) * inverse;
+            if v < 0.0 || u + v > 1.0 {
+                continue;
+            }
+            let distance = edge2.dot(qvec) * inverse;
+            if distance > 0.0 {
+                hits += 1;
+            }
+        }
+        hits
+    }
+}
+
 /// Builds one [`FaceMetadataContract`] per face of `solid`, in `iter_face()` order.
 ///
 /// `face_index` is T1's dense remapping for the same handle version, so `face_id` is the exact same
 /// `u32` that [`crate::selector::query_selector`] returns for `Faces`-domain queries (contract D7.3).
 /// `bboxes` is [`face_bboxes`] of a mesh of the same solid; see the module comment for the fallback
 /// when a face has no triangles.
+///
+/// Two measured quantities are added here (WP-18.3):
+///
+/// * `is_inner_cavity` — the ray-parity verdict of [`CavityProbe`];
+/// * `persistent_id` — the TNP name of the face inside this body's population, stamped by
+///   [`aether_contracts::persistent_ids::assign_face_persistent_ids`] from the metadata channel
+///   itself (surface kind, direction class, cavity flag), so a parameter edit that renumbers every
+///   face still re-binds the same face.
 pub(crate) fn face_metadata_from(
     solid: &Solid,
     face_index: &FaceIndex,
     bboxes: &HashMap<u64, FaceBBox>,
 ) -> Result<Vec<FaceMetadataContract>, String> {
+    let probe = CavityProbe::build(solid)?;
     let mut metadata: Vec<FaceMetadataContract> = Vec::with_capacity(face_index.len());
     for face in solid.iter_face() {
         let face_id = dense_face_id(face_index, face.id())?;
@@ -173,14 +371,17 @@ pub(crate) fn face_metadata_from(
         }
         let area_mm2 = face.area();
         let centroid = face.center();
-        // The only public way to get a face normal: the outward normal at the centroid. On a
-        // curved face this is a *sampled* normal (contract D9.2), not the normal of the whole face.
-        let (_, normal) = face.project(centroid);
-        if !area_mm2.is_finite() || !centroid.is_finite() || !normal.is_finite() {
+        // The only public way to get a face normal: the outward normal at the closest surface point
+        // to the area centroid. On a curved face this is a *sampled* normal (contract D9.2) and the
+        // centroid itself can sit off the surface (a full bore's centroid is its axis), so the probe
+        // below starts from the **projected** point, never from the centroid.
+        let (surface_point, normal) = face.project(centroid);
+        if !area_mm2.is_finite() || !centroid.is_finite() || !normal.is_finite() || !surface_point.is_finite() {
             return Err(format!(
-                "face_metadata: face {face_id} produced a non-finite area/centroid/normal ({area_mm2}, {centroid:?}, {normal:?})"
+                "face_metadata: face {face_id} produced a non-finite area/centroid/normal ({area_mm2}, {centroid:?}, {normal:?}, {surface_point:?})"
             ));
         }
+        let is_inner_cavity = probe.is_inner_cavity(face_id, face.id(), surface_point, normal)?;
         let (surface_kind, cylinder_radius_mm) = match face.surface() {
             // `None` is cadrum's bucket for non-analytic faces (B-spline/Bezier/offset); the
             // contract's `NurbsFreeform` is the honest tag for all of them (survey §1.5).
@@ -205,10 +406,12 @@ pub(crate) fn face_metadata_from(
             normal: normal.to_array(),
             bbox_min_mm,
             bbox_max_mm,
-            // Contract D9.2 placeholders: cadrum has no feature provenance and no shell ownership.
+            // Contract D9.2 placeholder: cadrum has no feature provenance (only a per-operation
+            // `[post, src]` history), so the feature name stays empty instead of invented.
             provenance_feature: String::new(),
-            is_inner_cavity: false,
+            is_inner_cavity,
             cylinder_radius_mm,
+            persistent_id: None,
         });
     }
     if metadata.len() != face_index.len() {
@@ -218,6 +421,12 @@ pub(crate) fn face_metadata_from(
             face_index.len()
         ));
     }
+    let bbox = solid.bounding_box();
+    aether_contracts::persistent_ids::assign_face_persistent_ids(
+        &mut metadata,
+        (bbox[0].to_array(), bbox[1].to_array()),
+    )
+    .map_err(|error| format!("face_metadata: TNP names: {error}"))?;
     Ok(metadata)
 }
 
@@ -264,6 +473,7 @@ pub(crate) fn edge_metadata_from(
                 dihedral_angle_deg: 180.0,
                 convexity: EdgeConvexityTag::SmoothTangent,
                 adjacent_face_ids,
+                persistent_id: None,
             });
             continue;
         };
@@ -290,6 +500,7 @@ pub(crate) fn edge_metadata_from(
             dihedral_angle_deg,
             convexity,
             adjacent_face_ids,
+            persistent_id: None,
         });
     }
     if metadata.len() != edge_index.len() {
@@ -299,6 +510,12 @@ pub(crate) fn edge_metadata_from(
             edge_index.len()
         ));
     }
+    let bbox = solid.bounding_box();
+    aether_contracts::persistent_ids::assign_edge_persistent_ids(
+        &mut metadata,
+        (bbox[0].to_array(), bbox[1].to_array()),
+    )
+    .map_err(|error| format!("edge_metadata: TNP names: {error}"))?;
     Ok(metadata)
 }
 

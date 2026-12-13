@@ -2783,6 +2783,7 @@ pub fn to_face_metadata(faces: &[BRepFace]) -> Vec<FaceMetadataContract> {
             provenance_feature: f.provenance_feature.clone(),
             is_inner_cavity: f.is_inner_cavity,
             cylinder_radius_mm: f.cylinder_radius_mm,
+            persistent_id: None,
         })
         .collect()
 }
@@ -2798,6 +2799,7 @@ pub fn to_edge_metadata(edges: &[BRepEdge]) -> Vec<EdgeMetadataContract> {
             dihedral_angle_deg: e.dihedral_angle_deg,
             convexity: e.convexity,
             adjacent_face_ids: e.adjacent_face_ids.clone(),
+            persistent_id: None,
         })
         .collect()
 }

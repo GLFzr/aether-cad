@@ -27,6 +27,19 @@ pub use contract_v3_7::tolerance::{
     SNAPSHOT_TOLERANCES_FIELD,
 };
 
+// TNP addendum (WP-18.3, register M08 / R55): persistent topology names in the metadata channel.
+// Additive only — the D1–D20 items keep their meaning. Normative prose lives in the module docs and
+// in `docs/evidence/waves/WP-18.3/REPORT.md`; the pinned tests are
+// `crates/aether-contracts/src/persistent_ids.rs` (unit) and
+// `crates/aether-kernel/tests/wp_18_3_tnp.rs` (measured behaviour on both backends).
+pub mod persistent_ids;
+
+pub use persistent_ids::{
+    assign_edge_persistent_ids, assign_face_persistent_ids, edge_signature, face_signature,
+    PersistentIdBindingContract, PersistentIdMapContract, PersistentRebindContract, PersistentRebindEntryContract,
+    PERSISTENT_ID_SCHEMA,
+};
+
 // ============================================================================
 // 1. Source Span & Physical Units Contracts
 // ============================================================================
@@ -181,6 +194,19 @@ pub struct FaceMetadataContract {
     pub provenance_feature: String,
     pub is_inner_cavity: bool,
     pub cylinder_radius_mm: Option<f64>,
+    /// TNP persistent name of this face inside the solid's population (WP-18.3, register M08/R55).
+    ///
+    /// This is the field [`GeometryKernelTrait::persistent_ids`] publishes: unlike `face_id` (a
+    /// handle-scoped **ordinal**, contract D7.3) it survives a parameter edit, so a stored selection
+    /// can be re-bound after a rebuild. The signature it is derived from — surface kind, direction
+    /// class of `normal`, `is_inner_cavity`, the *presence* (never the value) of
+    /// `cylinder_radius_mm` — is documented in [`crate::persistent_ids`].
+    ///
+    /// `None` means **this backend assigned no name** for this entity (it has no TNP channel, or it
+    /// refused). It is never a guess, never an alias of `face_id`, and it is not comparable across
+    /// backends: a name is only meaningful inside the population that produced it.
+    #[serde(default)]
+    pub persistent_id: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -192,6 +218,12 @@ pub struct EdgeMetadataContract {
     pub dihedral_angle_deg: f64,
     pub convexity: EdgeConvexityTag,
     pub adjacent_face_ids: Vec<u32>,
+    /// TNP persistent name of this edge (WP-18.3). Same contract as
+    /// [`FaceMetadataContract::persistent_id`]: derived from the convexity class, the direction
+    /// class of `tangent` and the number of adjacent faces, so a parameter edit that renumbers the
+    /// edges still re-binds the same edge. `None` = not assigned by this backend.
+    #[serde(default)]
+    pub persistent_id: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -1252,6 +1284,41 @@ pub trait GeometryKernelTrait: Send + Sync {
         Err("edge_metadata not implemented".into())
     }
 
+    /// TNP (register M08 / R55; WP-18.3): the persistent names of `h`'s faces and edges.
+    ///
+    /// The default implementation is the shared rule of [`crate::persistent_ids`]: it reads the
+    /// [`Self::face_metadata`] / [`Self::edge_metadata`] channel of the *same* handle version and
+    /// collects the names each backend stamped into `persistent_id`. It therefore **adds no new
+    /// obligation to a backend**: a backend that publishes names answers for free, and one that
+    /// does not fails inside [`PersistentIdMapContract::from_metadata`] with a stated reason
+    /// ("this backend publishes no TNP names") instead of an empty map that reads as "nothing to
+    /// bind" (contract D17). A backend that can name topology by a stronger scheme (a real feature
+    /// history) may override this, but the map must keep the same meaning: unique names, one per
+    /// entity, comparable only inside the population that produced them.
+    fn persistent_ids(&self, h: u64) -> Result<crate::persistent_ids::PersistentIdMapContract, String> {
+        let faces = self.face_metadata(h)?;
+        let edges = self.edge_metadata(h)?;
+        crate::persistent_ids::PersistentIdMapContract::from_metadata(&faces, &edges)
+    }
+
+    /// TNP re-bind (WP-18.3): carry the names of `before` onto `rebuilt`.
+    ///
+    /// `before` and `rebuilt` must be two handle versions of the **same** body (the same backend,
+    /// typically a body and its parameter-edited rebuild). The answer is a per-entity report:
+    /// `bound` entries carry the rebuilt ordinal, `lost` entries say a name could not be re-bound.
+    /// Losing a name is a recoverable event (the caller re-selects); silently binding a feature to
+    /// a different face is not, so nothing here is ever matched by ordinal or by coordinates. The
+    /// default reads both maps through [`Self::persistent_ids`] and applies the shared rule.
+    fn rebind_persistent_ids(
+        &self,
+        before: u64,
+        rebuilt: u64,
+    ) -> Result<crate::persistent_ids::PersistentRebindContract, String> {
+        let old = self.persistent_ids(before)?;
+        let new = self.persistent_ids(rebuilt)?;
+        Ok(crate::persistent_ids::rebind(&old, &new))
+    }
+
     /// Serialises `h` to ISO 10303-21 STEP bytes (contract D11 — OCCT is the export authority).
     fn write_step(&self, _h: u64) -> Result<Vec<u8>, String> {
         Err("write_step not implemented".into())
@@ -1421,6 +1488,7 @@ impl GeometryKernelTrait for DeterministicMockKernel {
                 provenance_feature: feature_name.to_string(),
                 is_inner_cavity: false,
                 cylinder_radius_mm: None,
+                persistent_id: None,
             }],
             edges: vec![EdgeMetadataContract {
                 edge_id: 1,
@@ -1430,6 +1498,7 @@ impl GeometryKernelTrait for DeterministicMockKernel {
                 dihedral_angle_deg: 270.0,
                 convexity: EdgeConvexityTag::Convex,
                 adjacent_face_ids: vec![1, 2],
+                persistent_id: None,
             }],
             healing_warning: None,
             // The deterministic mock carries no material and no integrator: both facts are

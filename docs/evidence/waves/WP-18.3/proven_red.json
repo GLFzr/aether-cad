@@ -1,0 +1,51 @@
+{
+  "wp": "WP-18.3",
+  "baseline_commit": "8cbc5bb",
+  "baseline_branch": "task/wp-18-3",
+  "environment": {
+    "CARGO_TARGET_DIR": "G:/newcad/target/wt/wp-18-3",
+    "OCCT_ROOT": "G:\\newcad\\target\\occt-prebuilt\\occt-8_0_1_rev4-x86_64_pc_windows_msvc_MD",
+    "RUST_TEST_THREADS": "1",
+    "cargo_jobs": 1
+  },
+  "note": "Both criterion tests are written against the *fixed* API, so on the baseline they do not compile (the contract field and the fallible AAG constructor do not exist yet). To record a measurable red instead of only a compile error, each criterion was additionally probed with a baseline-compatible test of the same name and the same assertions; those probes were deleted again after the run. Both probe runs are recorded below.",
+  "cases": [
+    {
+      "case": "decompiler_aag_reads_real_step_face_areas_and_dihedrals",
+      "file": "crates/aether-decompiler/tests/wp_18_3_aag.rs",
+      "probe": "crates/aether-decompiler/tests/wp_18_3_aag_probe.rs",
+      "command": "cargo test -j 1 -p aether-decompiler --test wp_18_3_aag_probe",
+      "exit_code": 101,
+      "failure_kind": "assertion",
+      "output_excerpt": [
+        "thread 'decompiler_aag_reads_real_step_face_areas_and_dihedrals' panicked at crates\\aether-decompiler\\tests\\wp_18_3_aag_probe.rs:26:5:",
+        "assertion `left == right` failed: the six planar areas of a 100 x 80 x 50 box, measured from the parsed STEP geometry",
+        "  left: [100.0, 100.0, 100.0, 100.0, 100.0, 100.0]",
+        " right: [4000.0, 4000.0, 5000.0, 5000.0, 8000.0, 8000.0]",
+        "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out"
+      ],
+      "measured_state_at_baseline": "aag.rs::from_exact_step_solid writes area_mm2 = 100.0 for every face (and centroid [0,0,0], bbox 0..10 mm, dihedral_angle_deg = 270.0, convexity = Convex, length_mm = chord.max(1.0)); is_inner_cavity is already `!face.same_sense`, so that one field was NOT a constant",
+      "why_the_final_test_cannot_compile_at_baseline": "from_exact_step_solid is infallible at baseline (`-> Self`); the fix makes it `Result<Self, String>` so an unmeasurable face is an Err instead of a constant"
+    },
+    {
+      "case": "occt_box_with_fillet_and_hole_rebinds_persistent_ids_across_param_edit",
+      "file": "crates/aether-kernel/tests/wp_18_3_tnp.rs",
+      "probe": "crates/aether-kernel/tests/wp_18_3_tnp_probe.rs",
+      "command": "cargo test -j 1 -p aether-kernel --features occt --test wp_18_3_tnp_probe",
+      "exit_code": 101,
+      "failure_kind": "assertion",
+      "output_excerpt": [
+        "WP-18.3 probe: bore face 8 area 3141.592654 cavity false",
+        "thread 'occt_box_with_fillet_and_hole_rebinds_persistent_ids_across_param_edit' panicked at crates\\aether-kernel\\tests\\wp_18_3_tnp_probe.rs:66:5:",
+        "the bore wall of a drilled plate is a bounded void: the metadata flips must say so (baseline writes `false`)",
+        "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out"
+      ],
+      "measured_state_at_baseline": "aether-kernel-occt/src/metrics.rs sets is_inner_cavity: false unconditionally; neither FaceMetadataContract nor EdgeMetadataContract has a persistent_id field, and GeometryKernelTrait has no persistent_ids / rebind_persistent_ids method, so an OCCT-owned body publishes no TNP names at all",
+      "why_the_final_test_cannot_compile_at_baseline": "FaceMetadataContract::persistent_id / EdgeMetadataContract::persistent_id do not exist (E0609) and GeometryKernelTrait::rebind_persistent_ids does not exist (E0599)"
+    }
+  ],
+  "after_fix": {
+    "decompiler_aag_reads_real_step_face_areas_and_dihedrals": "pass (see REPORT.md §2)",
+    "occt_box_with_fillet_and_hole_rebinds_persistent_ids_across_param_edit": "pass with `--features occt` (see REPORT.md §2)"
+  }
+}

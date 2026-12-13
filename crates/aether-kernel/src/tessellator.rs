@@ -974,6 +974,26 @@ impl HybridGeometryKernel {
     }
 }
 
+/// Stamps the analytic face channel with TNP names (WP-18.3).
+///
+/// The name is computed by the shared rule of [`aether_contracts::persistent_ids`] — the same one
+/// the OCCT channel uses — from the metadata the backend publishes, so
+/// `GeometryKernelTrait::persistent_ids` answers identically for both backends even though they
+/// build geometry in completely different ways. The richer WP-I1 audit map
+/// ([`crate::persistent_id::SolidPersistentIds`], reachable through
+/// [`HybridGeometryKernel::persistent_ids`] and [`HybridGeometryKernel::rebind_selection`]) keeps
+/// its own namespace: it is a per-solid signature map with evidence rows, not the contract field.
+fn stamp_face_persistent_ids(solid: &BRepSolid, faces: &mut [FaceMetadataContract]) -> Result<(), String> {
+    aether_contracts::persistent_ids::assign_face_persistent_ids(faces, (solid.bbox_min, solid.bbox_max))
+        .map_err(|error| format!("face_metadata: TNP names: {error}"))
+}
+
+/// Stamps the analytic edge channel with TNP names (WP-18.3); see [`stamp_face_persistent_ids`].
+fn stamp_edge_persistent_ids(solid: &BRepSolid, edges: &mut [EdgeMetadataContract]) -> Result<(), String> {
+    aether_contracts::persistent_ids::assign_edge_persistent_ids(edges, (solid.bbox_min, solid.bbox_max))
+        .map_err(|error| format!("edge_metadata: TNP names: {error}"))
+}
+
 impl GeometryKernelTrait for HybridGeometryKernel {
     fn create_box(&self, dx: f64, dy: f64, dz: f64, feature_tag: &str) -> Result<u64, String> {
         // S15: a non-positive extent would build a degenerate or negative-volume solid.
@@ -1401,8 +1421,13 @@ impl GeometryKernelTrait for HybridGeometryKernel {
             self.store_facet_tolerance_report(handle, report);
         }
         let ghost_mesh = st.ghost.as_ref().map(tessellate_brep_solid);
-        let faces = to_face_metadata(&st.solid.faces);
-        let edges = to_edge_metadata(&st.solid.edges);
+        let mut faces = to_face_metadata(&st.solid.faces);
+        let mut edges = to_edge_metadata(&st.solid.edges);
+        // WP-18.3: the snapshot carries the TNP names of this handle version in both channels, so a
+        // stored selection can be re-bound after a rebuild (see `GeometryKernelTrait::
+        // rebind_persistent_ids`).
+        stamp_face_persistent_ids(&st.solid, &mut faces)?;
+        stamp_edge_persistent_ids(&st.solid, &mut edges)?;
         // WP-S8 review B2: audit the delivered triangles themselves. A solid whose B-Rep claims a
         // closed body but whose delivered mesh is open must not be reported as watertight; the
         // gap is disclosed in `representation_honesty` as well (see below).
@@ -1548,12 +1573,16 @@ impl GeometryKernelTrait for HybridGeometryKernel {
 
     fn face_metadata(&self, handle: u64) -> Result<Vec<FaceMetadataContract>, String> {
         let st = self.get_solid(handle)?;
-        Ok(to_face_metadata(&st.solid.faces))
+        let mut faces = to_face_metadata(&st.solid.faces);
+        stamp_face_persistent_ids(&st.solid, &mut faces)?;
+        Ok(faces)
     }
 
     fn edge_metadata(&self, handle: u64) -> Result<Vec<EdgeMetadataContract>, String> {
         let st = self.get_solid(handle)?;
-        Ok(to_edge_metadata(&st.solid.edges))
+        let mut edges = to_edge_metadata(&st.solid.edges);
+        stamp_edge_persistent_ids(&st.solid, &mut edges)?;
+        Ok(edges)
     }
 
     fn tolerance_report(&self, handle: u64) -> Result<aether_contracts::ToleranceReportContract, String> {

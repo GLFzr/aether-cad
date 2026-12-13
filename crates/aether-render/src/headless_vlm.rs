@@ -389,6 +389,7 @@ mod tests {
                 dihedral_angle_deg: 270.0,
                 convexity: EdgeConvexityTag::Convex,
                 adjacent_face_ids: vec![1, 2],
+                persistent_id: None,
             }],
             healing_warning: Some(SelfHealingWarningContract {
                 feature_name: "fillet".into(),

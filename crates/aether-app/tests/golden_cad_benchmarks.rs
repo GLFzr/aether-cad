@@ -282,6 +282,7 @@ fn gold_08_step_dumb_solid_aag_decompile_and_recompile() {
             provenance_feature: "step".into(),
             is_inner_cavity: false,
             cylinder_radius_mm: None,
+            persistent_id: None,
         },
         FaceMetadataContract {
             face_id: 2,
@@ -294,6 +295,7 @@ fn gold_08_step_dumb_solid_aag_decompile_and_recompile() {
             provenance_feature: "step".into(),
             is_inner_cavity: false,
             cylinder_radius_mm: None,
+            persistent_id: None,
         },
     ];
     let edges = vec![EdgeMetadataContract {
@@ -304,6 +306,7 @@ fn gold_08_step_dumb_solid_aag_decompile_and_recompile() {
         dihedral_angle_deg: 270.0,
         convexity: EdgeConvexityTag::Convex,
         adjacent_face_ids: vec![1, 2],
+        persistent_id: None,
     }];
     let mut aag = AttributedAdjacencyGraph::from_contracts(&faces, &edges);
     let feats = FeatureRecognizer::recognize_features(&mut aag);
