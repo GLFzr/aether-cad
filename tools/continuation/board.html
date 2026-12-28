@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER-CAD · 并行研发计划</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#142d3c;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1220px;margin:auto;padding:24px}button,select,input{font:inherit;color:inherit;border:1px solid #ced9df;background:white;border-radius:6px;padding:8px 12px;cursor:pointer}
+button:hover,select:hover{background:#e6f4f3}button:focus-visible{outline:3px solid #efab46}input{cursor:text;min-width:120px;flex:1}header{background:#102c3b;color:white;padding:24px 30px;border-radius:14px}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.between{justify-content:space-between}strong,code,b{font-weight:650}
+small,aside{font-size:13px;color:#526975}header small{color:#a1ded8;letter-spacing:1px}
+h1,h2,h3,p{margin:0}h1{font-size:26px}h2{font-size:22px}h3{font-size:14px;color:#176765;margin:16px 0 4px}header p{color:#d4e4eb;font-size:14px;margin-top:6px}
+.accent,.accent:hover{background:#087772;color:white;border-color:#087772}header button{background:#a2e8da;color:#0c3739;border:0;font-weight:600}
+.stats,.layout{display:grid;gap:16px}.stats{grid-template-columns:1fr 1fr 1.5fr;margin:16px 0}
+section,article,nav,dialog{background:white;border:1px solid #dce4e9;border-radius:12px;padding:18px 22px;min-width:0}
+section b{font-size:23px}section b span{font-size:14px;font-weight:400}section .row{gap:8px}section select{padding:4px 8px}
+label{cursor:pointer}#scope{padding:10px 0}.layout{grid-template-columns:36% 1fr}nav{padding:0;overflow:hidden}#list{max-height:650px;overflow:auto}
+#count{padding:10px 16px;border-bottom:1px solid #dce4e9;background:#fafbfc}#scope select{max-width:100%}
+#list button{padding:11px 14px;border:0;border-bottom:1px solid #edf0f2;border-radius:0;text-align:left;width:100%;display:block}
+#list button.chosen{background:#e3f4f1;box-shadow:inset 4px 0 #07807a;color:#084f50}#list button strong{display:block}
+#list small{display:flex;justify-content:space-between}#list i{font-style:normal;color:#007567;font-weight:600}
+article{overflow-wrap:anywhere;padding:22px 26px}#wave{color:#087772;font-size:14px}#path,pre{background:#f1f5f7;border-radius:7px;padding:12px;font:13px/1.7 Consolas,"Microsoft YaHei",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#links button{font-size:13px;padding:4px 9px;margin:2px 4px 2px 0;color:#076960}#actions{border-top:1px solid #dde6ea;margin-top:18px;padding-top:16px}aside{padding-top:12px}
+dialog{width:min(730px,96vw);color:inherit}dialog::backdrop{background:#102c3b99}pre{max-height:55vh;overflow:auto;user-select:text}#tip{color:#11605b}
+@media(max-width:800px){main{padding:10px}.layout,.stats{grid-template-columns:1fr}.stats{gap:6px}.stats section{padding:10px 14px}.stats b{font-size:18px}#list{max-height:220px}article,header{padding:16px}h1{font-size:21px}}
+</style>
+<main>
+<header><div class="row between"><div><small>AETHER-CAD　/　研发调度</small><h1>多代理并行工作计划</h1></div>
+<button id="lead">查看总控启动指令</button></div>
+<p>12 轮 · 36 组验收目标 · 108 个模块 · 每项独立复核　｜　离线初始计划，执行状态以集成树中的 plan.py next 为准。</p></header>
+<div class="stats">
+<section><div class="row between"><strong>子代理席位</strong><select id="slots" aria-label="子代理席位"><option>3</option><option>6</option><option selected>9</option><option>12</option><option>18</option></select></div><small>不含总控，按宿主上限调整</small></section>
+<section><b id="pool"></b><br><small>初始可开工 18 项，其余等待依赖或决策</small></section>
+<section><small>逐轮等待 → 滚动补位</small><div><b id="duration"></b></div><small>等长实现与复核，忽略构建、返工和决策耗时</small></section>
+</div>
+<div id="scope" class="row">
+<select id="filter" aria-label="查看范围"><option value="all">全部轮次</option><option value="first">只看首批</option><option value="ready">初始可开工</option></select>
+<input type="search" id="q" placeholder="搜索模块编号、职责、文件或验收条件" aria-label="搜索模块">
+<button id="reset">重置</button></div>
+<div class="layout">
+<nav><div id="count"></div><div id="list"></div></nav>
+<article id="detail">
+<div id="wave"></div><h2 id="name"></h2><small id="parent"></small>
+<h3>必须先签收</h3><div id="links"></div>
+<h3>独占写入范围</h3><div id="path"></div>
+<h3>交付物</h3><p id="out"></p>
+<h3>验收与反例</h3><p id="check"></p>
+<h3>直接依赖本项的模块</h3><div id="after"></div>
+<div id="actions" class="row"><button id="impl" class="accent">查看实现指令</button><button id="review">查看复核指令</button></div>
+<aside>派发前先核对当前状态、真实目录、基线、待审提交和资源窗口。W04、W07、W10 的继续决定分别开放下一阶段。W11 只形成候选。</aside>
+</article></div>
+<aside>每个模块交给一名实现者。复核人不能参与同轮实现。已在执行的项目先读 status 和 next，勿按初始顺序重复派工。</aside>
+</main>
+<dialog id="popup"><div class="row between"><h2 id="role"></h2><button id="close">关闭</button></div><pre id="message"></pre><div class="row"><button class="accent" id="copy">复制指令</button><small id="tip" role="status"></small></div></dialog>
+<script>
+const {lead,cards,ready,stats,waves}=__PAYLOAD__;
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v, keys=Object.keys(cards);
+let current=ready[0];
+for(const [key,value] of Object.entries(waves)) $('filter').add(new Option(key+'　'+value,key));
+function links(id,ids,empty){
+  const target=$(id);target.replaceChildren();
+  if(!ids.length){target.textContent=empty;return}
+  for(const k of ids){
+    const btn=document.createElement('button');btn.textContent=k;btn.title=cards[k].title;
+    btn.onclick=()=>{current=k;$('q').value='';$('filter').value=k.slice(0,3);render();$('list').querySelector('.chosen').scrollIntoView({block:'nearest'})};
+    target.append(btn)
+  }
+}
+function render(){
+  const n=Number($('slots').value), [a,b]=stats[n], first=ready.slice(0,n), mode=$('filter').value, q=$('q').value.toLowerCase().trim();
+  put('pool','首批 '+first.length+' 项　候补 '+(ready.length-first.length)+' 项');
+  put('duration',a+' → '+b+' 个模拟时段');
+  const order=ready.concat(keys.filter(k=>!ready.includes(k)));
+  const rows=(mode.startsWith('W')?keys:order).filter(k=>(mode==='all'||mode==='ready'&&ready.includes(k)||mode==='first'&&first.includes(k)||k.startsWith(mode))
+    && [k,cards[k].title,cards[k].paths,cards[k].output,cards[k].check,cards[k].parent].join(' ').toLowerCase().includes(q));
+  if(!rows.includes(current)) current=rows[0];
+  put('count',rows.length?'匹配 '+rows.length+' 项　/　共 108 项':'没有匹配项，请更换关键词');
+  $('list').replaceChildren();$('detail').hidden=!current;
+  for(const k of rows){
+    let el=document.createElement('button'), top=document.createElement('small'), flag=document.createElement('i'), title=document.createElement('strong');
+    top.textContent=k;flag.textContent=first.includes(k)?'首批 '+(1+first.indexOf(k)):ready.includes(k)?'候补':k.slice(0,3)>'W04'?'待阶段决策':'待前置签收';
+    top.append(flag);title.textContent=cards[k].title;el.append(top,title);el.className=k===current?'chosen':'';
+    el.onclick=()=>{current=k;render()};$('list').append(el)
+  }
+  if(!current)return;
+  const t=cards[current], w=current.slice(0,3);
+  put('wave',w+'　'+waves[w]);put('name',current+'　'+t.title);put('parent','验收目标　'+t.parent);
+  links('links',t.needs,w>'W04'?'没有模块前置，需先通过上一阶段决策。':'无模块前置，可按已冻结样例开工。');
+  put('path',t.paths.join('\n')||'仅提交本模块证据');put('out',t.output);put('check',t.check);
+  links('after',keys.filter(k=>cards[k].needs.includes(current)),'无直接后继，仍需完成本组和本轮验收。')
+}
+for(const id of ['q','filter','slots'])$(id).oninput=()=>{render();$('list').scrollTop=0};
+$('reset').onclick=()=>{$('q').value='';$('filter').value='all';current=ready[0];render();$('list').scrollTop=0};
+for(const id of ['impl','review','lead'])$(id).onclick=()=>{
+ put('role',id==='lead'?'总控启动指令':current+(id==='impl'?' 实现预览':' 复核预览'));
+ put('message',id==='lead'?lead:cards[current][id]);put('tip','');$('popup').showModal()
+};
+$('close').onclick=()=>$('popup').close();
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('message').textContent);put('tip','已复制')}
+ catch{const r=document.createRange();r.selectNodeContents($('message'));const s=window.getSelection();s.removeAllRanges();s.addRange(r);put('tip','已选中文本，请按 Ctrl+C')}
+};
+render()
+</script></html>

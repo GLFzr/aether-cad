@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHER-CAD | 双平台研发计划</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;color:#173549;background:#f1f4f6}
+main{max-width:1260px;padding:26px;margin:auto}section,article,header,aside,dialog{border:1px solid #d4dfe6;border-radius:12px;padding:22px;background:#fff;min-width:0}
+header{background:#102f3e;color:white;border:0}.flex{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.split{justify-content:space-between}
+h1,h2,h3,p{margin:0}h1{font-size:26px}h2{font-size:21px}h3{font-size:15px;margin:14px 0 4px;color:#066a69}
+small{color:#556f80;font-size:13px}header small{color:#8ee1d1;letter-spacing:1px}header p{color:#d3e2ea;font-size:14px;margin-top:5px}header button{background:#9ce3d5;border:0;color:#133c42;font-weight:600}
+button,input,select{font:inherit;color:inherit;padding:8px 12px;border:1px solid #ccdae0;background:#fff;border-radius:7px;cursor:pointer;max-width:100%}
+button:hover{background:#e3f3f1}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #eb9b29}
+.on,.on:hover{background:#08726c;color:white;border-color:#08726c}.grid{display:grid;gap:15px;margin:15px 0}.top{grid-template-columns:1.05fr 1fr}.demo{display:grid;grid-template-columns:40% 1fr;align-items:center;gap:12px}
+#stages{grid-template-columns:repeat(5,1fr);gap:8px}#stages button{text-align:left;font-size:14px}#stages b,#stages span{display:block}#stages span{font-size:12px;opacity:.9}
+#gate{background:#e6f2f1;border-left:4px solid #09807b;padding:12px 15px;border-radius:5px;margin:12px 0}
+#layout{grid-template-columns:33% 1fr}aside{padding:0;overflow:hidden}#list{overflow:auto;max-height:545px}#list button{border:0;border-radius:0;text-align:left;width:100%;border-top:1px solid #e1e8ec;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#list button.active{box-shadow:inset 4px 0 #067870;background:#e2f5f0;color:#085651}#list small{margin-left:auto}#count{padding:10px 15px;color:#556f80}#search{width:100%;min-width:0;cursor:text}
+code,pre{font:14px/1.65 Consolas,"Microsoft YaHei",monospace;display:block;overflow-wrap:anywhere;white-space:pre-wrap;background:#f3f6f8;padding:10px;border-radius:6px}
+#before button,#after button{padding:3px 9px;margin:2px}#links{border-top:1px solid #dae5e7;margin-top:15px;padding-top:12px}#decision{font-size:18px;font-weight:700;margin:6px 0}
+#chooser{font-size:14px;width:100%;margin-top:7px}#detail{overflow-wrap:anywhere}svg{width:100%;max-height:136px}dialog{width:min(680px,95vw);color:inherit}dialog::backdrop{background:#102f3e99}
+pre{max-height:55vh;overflow:auto}footer{color:#566976;font-size:13px;display:flex;gap:15px;flex-wrap:wrap}a{color:#066a69}
+@media(max-width:830px){main{padding:12px}.grid.top,#layout{grid-template-columns:1fr}#stages{grid-template-columns:repeat(2,1fr)}#list{max-height:210px}.demo{grid-template-columns:1fr}.demo svg{max-height:110px}header,article,section{padding:15px}h1{font-size:22px}}
+</style>
+<main>
+<header><div class="flex split"><div><small>AETHER-CAD　/　SOLIDWORKS + CATIA V5</small><h1>改版验收工具 · 研发执行计划</h1></div><button id="lead">查看总控指令</button></div><p>首月验证人工收益　·　后八周按证据决定　·　45 张实施卡　·　只读规划，当前未启动实施</p></header>
+<div class="grid top">
+<section><h2>下一步先验什么</h2><p>同一组旧件和待交件，按不同工单给出不同结论。保留原 CAD 工作流程，先证明比现有宏和独立脚本更省人力。</p>
+<h3>首批执行者</h3><div class="flex"><select id="slots" aria-label="可用并发席位"><option>3</option><option>6</option><option>9</option></select><small>个子代理席位，另设总控</small></div>
+<p id="batch"></p><small>有提交时先安排独立复核。执行中的任务以本地台账为准。</small></section>
+<section><div class="flex split"><h2>改版判定演练</h2><small>固定训练样件</small></div>
+<select id="chooser" aria-label="演练用例"></select>
+<div class="demo">
+<svg viewBox="0 0 180 126" aria-label="主孔位置示意图"><rect x="15" y="9" width="150" height="90" rx="1" fill="#e1eaed" stroke="#4f778a"/>
+<g stroke="#578295" fill="white"><circle cx="30" cy="24" r="5.5"/><circle cx="30" cy="84" r="5.5"/><circle cx="150" cy="24" r="5.5"/><circle cx="150" cy="84" r="5.5"/></g>
+<g id="holes"><circle id="new" cy="54" r="21" fill="white" stroke="#0c8278" stroke-width="2"/><circle id="old" cy="54" r="21" fill="none" stroke="#aa5a26" stroke-width="1.5" stroke-dasharray="4 3"/></g>
+<text id="caption" x="90" y="117" font-size="10" text-anchor="middle" fill="#345267">虚线为旧孔，实线为新孔</text></svg>
+<div><div id="decision"></div><p id="reason"></p></div></div>
+<small>预载记录。未标定的真实件须转人工，以上结果不覆盖原生文档。</small></section>
+</div>
+<div class="flex split"><h2>分阶段派工</h2><small>点阶段选任务 · 点卡片查依赖与指令</small></div>
+<div id="stages" class="grid"></div><div id="gate"></div>
+<div class="grid" id="layout"><aside><input id="search" type="search" placeholder="搜索所有任务、路径或测试" aria-label="搜索任务"><div id="count"></div><div id="list"></div></aside>
+<article id="detail"><small id="resource"></small><h2 id="title"></h2><h3>前置签收</h3><div id="before"></div><h3>开发与交付</h3><p id="out"></p><h3>独占目录</h3><code id="path"></code><h3>验收与反例</h3><p id="test"></p><h3>直接影响</h3><div id="after"></div>
+<div class="flex" id="links"><button class="on" id="work">实施指令</button><button id="review">复核指令</button><small>预览不代表已获准开工</small></div></article></div>
+<footer>解压后可读 <a href="../docs/host-plan/README.md">整体路线</a><a href="../docs/host-plan/LEAD.md">总控流程</a><a href="../docs/host-plan/PILOT.md">试点口径</a><a href="../docs/host-plan/PROTOCOL.md">接口协议</a><a href="../docs/host-plan/GEOMETRY.md">几何判定</a><a href="../docs/host-plan/SOLIDWORKS.md">SolidWorks</a><a href="../docs/host-plan/CATIA.md">CATIA</a><a href="../docs/host-plan/EXTENSIONS.md">后续扩展</a></footer>
+</main>
+<dialog id="dialog"><div class="flex split"><b id="head"></b><button id="close">关闭</button></div><pre id="body"></pre><div class="flex"><button id="copy" class="on">复制到剪贴板</button><small id="tip" role="status"></small></div></dialog>
+<script>
+const {tasks,lead,scenarios}=__DATA__;
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v;
+const phases=[
+['准备与冻结','第 1–3 天','核对编译、确定样本来源、冻结协议。首月的开发和试验都要有独立证据。'],
+['SW 文件闭环','第 4–10 天','隔离实机验证。没有真实工单或没有可检验的增益就暂停。'],
+['人工收益验证','第 11–20 天','3 队、10 单、2 队复用、1 队愿付费试点，人工节省中位数至少 30%，关键误放行零。另验侧栏收益。'],
+['CATIA 与跨源','第 5–8 周','仅在真实需求出现后开启。双向试件与版本单独验收，许可和宏策略必须实测。'],
+['限定发布候选','第 9–12 周','干净机验装卸、恢复、独立复用。只形成已验证范围内的候选，不自动发布。']];
+const resources={desk:'独占 · CAD 桌面',bench:'独占 · 基准测量',field:'现场与授权',light:'独立执行'};
+const labels=['允许向右移动 6 mm','冻结几何，仍移了孔','方向相反','批准向左移动 6 mm','同版不同分面','跨来源授权移孔','遗漏改版','缺批准工单','沉孔超范围','沉孔超范围','沉孔超范围','未知文件'];
+const msg={hole_x_changed:'中心孔位置不符合本次工单',checked_dimensions_only:'训练样件的核对项满足要求',evidence_mismatch:'没有对应的原始文件证据',order_unconfirmed:'缺少批准的改版要求',unsupported:'该件超出五通孔板范围'};
+scenarios.forEach((s,i)=>$('chooser').add(new Option((i+1)+' · '+s.args[0]+' → '+s.args[1]+'　'+labels[i],i)));
+function demo(){
+ const s=scenarios[+$('chooser').value],ok=['pass','block'].includes(s.decision);
+ const x=k=>k.endsWith('-C')?81:75;
+ $('holes').style.display=ok?'':'none';$('old').setAttribute('cx',15+x(s.args[0]));$('new').setAttribute('cx',15+x(s.args[1]));
+ put('caption',ok?'虚线旧孔 · 实线新孔':'示意轮廓，未核定孔位');
+ put('decision',({pass:'通过',block:'阻断',review:'待核对'})[s.decision]+(ok?' · ΔX = '+(x(s.args[1])-x(s.args[0]))+' mm':''));
+ $('decision').style.color=({pass:'#08726c',block:'#b13932',review:'#8d570e'})[s.decision];put('reason',msg[s.reason]);
+}
+$('chooser').onchange=demo;demo();
+$('slots').onchange=()=>put('batch',tasks.slice(0,+$('slots').value).map(t=>t.key+' '+t.name).join('、'));$('slots').onchange();
+let stage=0,card=tasks[0];
+function btn(text,f){const b=document.createElement('button');b.textContent=text;b.onclick=f;return b}
+function jump(key){stage=+key[1];$('search').value='';card=tasks.find(t=>t.key===key);render();$('list').querySelector('.active').scrollIntoView({block:'nearest'})}
+function links(id,keys,empty){$(id).replaceChildren();if(keys.length)keys.forEach(k=>$(id).append(btn(k,()=>jump(k))));else put(id,empty)}
+function render(){
+ const q=$('search').value.trim().toLowerCase();
+ const rows=tasks.filter(t=>q?[t.key,t.name,t.scope,t.deliver,t.test].join(' ').toLowerCase().includes(q):Number(t.key[1])===stage);
+ if(!rows.includes(card))card=rows[0];
+ if(card)stage=+card.key[1];
+ $('stages').replaceChildren();
+ phases.forEach((p,i)=>{const b=btn('',()=>jump('R'+i+'1')),t=document.createElement('b'),w=document.createElement('span');t.textContent='R'+i+' · '+p[0];w.textContent=p[1];b.append(t,w);b.className=i===stage?'on':'';$('stages').append(b)});
+ put('gate',phases[stage][2]);put('count',rows.length+' 项 · '+(q?'全局搜索':'R'+stage+' 阶段'));
+ $('list').replaceChildren();$('detail').hidden=!card;
+ for(const t of rows){const b=btn(t.key+'　'+t.name,()=>{card=t;render()}),r=document.createElement('small');r.textContent=t.resource;b.append(r);b.className=t===card?'active':'';$('list').append(b)}
+ if(!card)return;
+ put('resource',resources[card.resource]);put('title',card.key+'　'+card.name);put('out',card.deliver);put('test',card.test);put('path',card.scope);
+ links('before',card.needs,'本阶段开放后可独立启动');links('after',tasks.filter(t=>t.needs.includes(card.key)).map(t=>t.key),'本阶段集成和验收');
+}
+$('search').oninput=()=>{render();$('list').scrollTop=0};
+for(const key of ['work','review','lead'])$(key).onclick=()=>{put('head',key==='lead'?'实际研发获授权后使用':card.key+' 派工预览');put('body',key==='lead'?lead:card[key]);put('tip','');$('dialog').showModal()};
+$('close').onclick=()=>$('dialog').close();
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('body').textContent);put('tip','已复制')}catch{let r=document.createRange();r.selectNodeContents($('body'));let s=window.getSelection();s.removeAllRanges();s.addRange(r);put('tip','已选中，请按 Ctrl+C')}};
+render();
+</script></html>

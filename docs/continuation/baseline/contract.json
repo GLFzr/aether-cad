@@ -1,0 +1,87 @@
+{
+  "units": "mm",
+  "datum": "min corner (0,0,0), Z thickness",
+  "description": "One solid. Four equal through-bores inset from respective edges + one central through-bore with X offset. Optional coaxial counterbore from top.",
+  "columns": [
+    "L",
+    "W",
+    "T",
+    "inset",
+    "mountD",
+    "boreD",
+    "offsetX",
+    "counterD",
+    "counterDepth"
+  ],
+  "tasks": {
+    "A": [
+      120,
+      80,
+      10,
+      12,
+      9,
+      36,
+      0,
+      0,
+      0
+    ],
+    "B": [
+      150,
+      90,
+      14,
+      15,
+      11,
+      42,
+      0,
+      0,
+      0
+    ],
+    "C": [
+      150,
+      90,
+      14,
+      15,
+      11,
+      42,
+      6,
+      0,
+      0
+    ],
+    "D": [
+      150,
+      90,
+      14,
+      15,
+      11,
+      42,
+      6,
+      56,
+      4
+    ]
+  },
+  "sweepA": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+  ],
+  "accept": {
+    "bbox_mm": 0.001,
+    "diameter_mm": 0.001,
+    "axis_mm": 0.001,
+    "depth_mm": 0.001,
+    "volume_relative": 0.00001,
+    "extra_or_missing_material_mm3": 0.01,
+    "valid": true,
+    "solids": 1
+  },
+  "timing": "Warm session, from first tool request through STEP file. Rebuild from same parameters, no user edit time. Three full series, plus native thickness loop."
+}

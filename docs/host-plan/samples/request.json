@@ -1,0 +1,11 @@
+{
+  "schema": "host-request/1",
+  "job_id": "6d603fd3-7d07-4381-a09e-e40586ef6c46",
+  "order_sha256": "eb86a6d55dd821488276fc70a810f736e50dd5b1de41364fc45f81a461a71be5",
+  "before_sha256": "73195f9761c34d98d5c4750f2ccc0d432d4c5ed28ecde115be279328e60a187d",
+  "after_sha256": "20701628012ea135ef028d843a2c245d070394904d2b09c83d638159a9c1731a",
+  "origin": "standalone",
+  "host_context": null,
+  "scope": "files_only",
+  "training": true
+}

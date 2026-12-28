@@ -1,0 +1,38 @@
+{
+  "ae-B": {
+    "path": "exports/value-study/trial/ae/B.stp",
+    "sha256": "a04c13fd4ef5042044fb6ffbbe12072e91937a25101943e1faaa8ecd7f7644e4"
+  },
+  "ae-C": {
+    "path": "exports/value-study/trial/ae/C.stp",
+    "sha256": "20701628012ea135ef028d843a2c245d070394904d2b09c83d638159a9c1731a"
+  },
+  "ae-D": {
+    "path": "exports/value-study/trial/ae/D.stp",
+    "sha256": "32d6d87cda97107c9ff09906df417df4e205901a991fe1865e9d5cc269683216"
+  },
+  "cq-B": {
+    "path": "exports/value-study/trial/cq/B.stp",
+    "sha256": "45586e88340ef9e3ae6b5988dd7b254bfd8a952aba15cf85596d7b228c217ae0"
+  },
+  "cq-C": {
+    "path": "exports/value-study/trial/cq/C.stp",
+    "sha256": "59f21c7633b462d5a83bf2da14e84beb8f20d5d6cb17d5fc4869608a8a08dae3"
+  },
+  "cq-D": {
+    "path": "exports/value-study/trial/cq/D.stp",
+    "sha256": "1bc18f9f23e851f218b5d3492d12162549f84194b2b7e06aabc40ed98198ea48"
+  },
+  "sw-B": {
+    "path": "exports/mcp-benchmark-1224/run1/sw/B/PLATE-B.stp",
+    "sha256": "73195f9761c34d98d5c4750f2ccc0d432d4c5ed28ecde115be279328e60a187d"
+  },
+  "sw-C": {
+    "path": "exports/mcp-benchmark-1224/run1/sw/C/PLATE-C.stp",
+    "sha256": "525d48522cb540661a4c9d1709c33026b5d3a25adb39e436d7554bd556458932"
+  },
+  "sw-D": {
+    "path": "exports/mcp-benchmark-1224/run1/sw/D/PLATE-D.stp",
+    "sha256": "e1b0a90f561a468d1f3c33841afe357d602ba40e2551a0d06559f4848ced4e7d"
+  }
+}

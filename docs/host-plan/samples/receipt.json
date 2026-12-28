@@ -1,0 +1,9 @@
+{
+  "schema": "host-receipt/1",
+  "job_id": "6d603fd3-7d07-4381-a09e-e40586ef6c46",
+  "request_sha256": "3a74e9c358e24ae53799dd26e2b83a1819f649cefd2e396ea8859cfdd0d79bc0",
+  "report_sha256": "aeb5d453ff62e5a523e8757043fe313c1c05a07a4fcf834c9d75405988f92b48",
+  "terminal": "completed",
+  "exit_code": 20,
+  "training": true
+}

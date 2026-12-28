@@ -1,0 +1,14 @@
+[
+  {"id":"sw_to_ae","args":["sw-B","ae-C",6],"expected":"pass"},
+  {"id":"same_files_frozen","args":["sw-B","ae-C",0],"expected":"block"},
+  {"id":"wrong_direction","args":["ae-C","sw-B",6],"expected":"block"},
+  {"id":"approved_reverse","args":["ae-C","sw-B",-6],"expected":"pass"},
+  {"id":"split_faces","args":["sw-C","ae-C",0],"expected":"pass"},
+  {"id":"cq_to_sw","args":["cq-B","sw-C",6],"expected":"pass"},
+  {"id":"missing_change","args":["ae-B","cq-B",6],"expected":"block"},
+  {"id":"order_missing","args":["sw-B","ae-C",6,false],"expected":"review"},
+  {"id":"unsupported_counterbore","args":["ae-B","sw-D",6],"expected":"review"},
+  {"id":"unsupported_cq","args":["ae-B","cq-D",6],"expected":"review"},
+  {"id":"unsupported_ae","args":["ae-B","ae-D",6],"expected":"review"},
+  {"id":"unresolved_document","args":["sw-B","cat-C",6],"expected":"review"}
+]

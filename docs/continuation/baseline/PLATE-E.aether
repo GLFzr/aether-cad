@@ -1,0 +1,10 @@
+@param(group = "plate", min = 5mm, max = 24mm)
+param thick = 14.0mm;
+let plate = box(dx = 150mm, dy = 90mm, dz = thick)
+  |> drill_hole(center = [15mm, 15mm, -1mm], diameter = 11mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [135mm, 15mm, -1mm], diameter = 11mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [135mm, 75mm, -1mm], diameter = 11mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [15mm, 75mm, -1mm], diameter = 11mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [81.0mm, 45.0mm, -1mm], diameter = 42mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [81.0mm, 45.0mm, thick - 4mm], diameter = 56mm, depth = 5mm, axis = [0mm, 0mm, 1mm])
+  |> fillet(target = edges(convex && parallel(+Z)), radius = 8.0mm);

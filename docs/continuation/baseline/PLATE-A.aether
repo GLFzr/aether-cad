@@ -1,0 +1,8 @@
+@param(group = "plate", min = 5mm, max = 24mm)
+param thick = 10.0mm;
+let plate = box(dx = 120mm, dy = 80mm, dz = thick)
+  |> drill_hole(center = [12mm, 12mm, -1mm], diameter = 9mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [108mm, 12mm, -1mm], diameter = 9mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [108mm, 68mm, -1mm], diameter = 9mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [12mm, 68mm, -1mm], diameter = 9mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm])
+  |> drill_hole(center = [60.0mm, 40.0mm, -1mm], diameter = 36mm, depth = thick + 2mm, axis = [0mm, 0mm, 1mm]);

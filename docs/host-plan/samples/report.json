@@ -1,0 +1,37 @@
+{
+  "schema": "host-report/1",
+  "job_id": "6d603fd3-7d07-4381-a09e-e40586ef6c46",
+  "request_sha256": "3a74e9c358e24ae53799dd26e2b83a1819f649cefd2e396ea8859cfdd0d79bc0",
+  "order_sha256": "eb86a6d55dd821488276fc70a810f736e50dd5b1de41364fc45f81a461a71be5",
+  "before_sha256": "73195f9761c34d98d5c4750f2ccc0d432d4c5ed28ecde115be279328e60a187d",
+  "after_sha256": "20701628012ea135ef028d843a2c245d070394904d2b09c83d638159a9c1731a",
+  "training": true,
+  "engine": "protocol-example-only",
+  "file_status": "review",
+  "native_status": "review",
+  "reason": "UNCALIBRATED",
+  "scope": "files_only",
+  "findings": [
+    {
+      "rule": "center",
+      "item": "main_bore.x",
+      "expected": 81.0,
+      "observed": 81.0,
+      "unit": "mm",
+      "tolerance": 0.001,
+      "uncertainty": null,
+      "status": "review",
+      "reason": "UNCALIBRATED",
+      "evidence": "proof/axes.json"
+    }
+  ],
+  "missing": [
+    "identity",
+    "scope",
+    "frame",
+    "outer",
+    "mounts",
+    "through",
+    "residual"
+  ]
+}

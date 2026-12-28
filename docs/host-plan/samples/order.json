@@ -1,0 +1,59 @@
+{
+  "schema": "host-order/1",
+  "order_id": "TRAIN-06",
+  "revision": 1,
+  "training": true,
+  "part": "PLATE",
+  "baseline_sha256": "73195f9761c34d98d5c4750f2ccc0d432d4c5ed28ecde115be279328e60a187d",
+  "approval_ref": "exercise-only",
+  "package_mode": "reexport",
+  "family": "rect_through_5",
+  "units": "mm",
+  "frame": "minimum_xyz_corner_axes_positive_z_thickness",
+  "outer_xyz": [
+    150,
+    90,
+    14
+  ],
+  "mount_xy": [
+    [
+      15,
+      15
+    ],
+    [
+      15,
+      75
+    ],
+    [
+      135,
+      15
+    ],
+    [
+      135,
+      75
+    ]
+  ],
+  "mount_diameter": 11,
+  "center_diameter": 42,
+  "old_center_xy": [
+    75,
+    45
+  ],
+  "target_center_xy": [
+    81,
+    45
+  ],
+  "through_z": true,
+  "dimension_tolerance_mm": 0.001,
+  "residual_limit_mm3": 0.01,
+  "required": [
+    "identity",
+    "scope",
+    "frame",
+    "outer",
+    "mounts",
+    "center",
+    "through",
+    "residual"
+  ]
+}
